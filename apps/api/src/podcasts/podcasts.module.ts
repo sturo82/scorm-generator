@@ -8,7 +8,7 @@ import { RssFeedProvider } from '@scorm/adapters/rss';
 import type { AppConfig } from '../config/configuration.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { LLM_PROVIDER, SPEECH_PROVIDER } from '../providers/provider.constants.js';
-import { PODCAST_FEED, PODCAST_HEYGEN_SPEECH, PODCAST_LLM, PODCAST_SPEECH } from './podcast.constants.js';
+import { PODCAST_FEED, PODCAST_HEYGEN_SPEECH, PODCAST_LLM, PODCAST_SPEECH, heygenTtsEngine } from './podcast.constants.js';
 import { PodcastGenerationService } from './podcast-generation.service.js';
 import { PodcastPublishService } from './podcast-publish.service.js';
 import { PodcastVoicesService } from './podcast-voices.service.js';
@@ -40,8 +40,6 @@ const podcastSpeech = {
   },
 };
 
-/** Motore delle voci HeyGen: ElevenLabs v3 (scelto all'ascolto); HEYGEN_TTS_ENGINE="" torna a heygen-voice-1. */
-const heygenTtsEngine = (): string => process.env['HEYGEN_TTS_ENGINE'] ?? 'elevenlabs_v3';
 /** Voci HeyGen (anche quelle proprie, clonate con gli avatar): solo se c'è la chiave API. */
 const podcastHeygenSpeech = {
   provide: PODCAST_HEYGEN_SPEECH,

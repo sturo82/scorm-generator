@@ -5,7 +5,7 @@ import { podcastVoiceKey, type PodcastVoiceOption, type PodcastVoiceProvider, ty
 import type { AppConfig } from '../config/configuration.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { OBJECT_STORAGE } from '../providers/provider.constants.js';
-import { PODCAST_HEYGEN_SPEECH, PODCAST_SPEECH } from './podcast.constants.js';
+import { PODCAST_HEYGEN_SPEECH, PODCAST_SPEECH, heygenTtsEngine } from './podcast.constants.js';
 
 /** Locale per la sintesi: le voci generative sono per locale (it-IT, en-US, …). */
 const LOCALES: Record<string, string> = {
@@ -165,13 +165,18 @@ export class PodcastVoicesService {
     return (await this.list(language, tenantId)).some((v) => v.key === key);
   }
 
-  /** Anteprima di una voce: audio di prova già pronto del fornitore, o breve sintesi conservata per riusarla. */
+  /**
+   * Anteprima di una voce, uguale a come suonerà nella puntata. L'audio di prova di HeyGen è letto dal
+   * suo motore originale: se le puntate usano un altro motore (ElevenLabs v3) si sintetizza una breve
+   * prova con quel motore e la si conserva per riusarla.
+   */
   async preview(tenantId: string, voice: Pick<PodcastVoiceRef, 'provider' | 'id'>, language: string): Promise<{ url: string }> {
     const locale = podcastLocale(language);
     const option = (await this.list(locale, tenantId)).find((v) => v.key === podcastVoiceKey(voice));
     if (!option) throw new NotFoundException('Voce non disponibile per questa lingua');
-    if (option.previewUrl) return { url: option.previewUrl };
-    const key = `podcast-previews/${tenantId}/${locale}-${option.provider}-${option.id}.mp3`;
+    const engine = option.provider === 'heygen' ? heygenTtsEngine().trim() : '';
+    if (option.previewUrl && !engine) return { url: option.previewUrl };
+    const key = `podcast-previews/${tenantId}/${locale}-${option.provider}-${option.id}${engine ? `-${engine}` : ''}.mp3`;
     if (!(await this.storage.exists(key))) {
       const cfg = this.config.get('podcast', { infer: true });
       const text = SAMPLES[locale] ?? SAMPLES['en-US']!;

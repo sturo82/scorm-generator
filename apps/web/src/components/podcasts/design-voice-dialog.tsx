@@ -62,7 +62,12 @@ export function DesignVoiceDialog({
         if (st.status === 'FAILED') throw new Error('HeyGen non è riuscito a creare la voce: prova con un\u2019altra descrizione.');
         if (st.status === 'ACTIVE') {
           await qc.invalidateQueries({ queryKey: ['podcasts', 'voices'] });
-          setReady({ id: voiceId, previewUrl: st.previewUrl });
+          // Anteprima letta dal motore delle puntate (quella di HeyGen usa il suo motore originale).
+          const previewUrl = await api
+            .previewPodcastVoice(voiceId, 'heygen', language)
+            .then((p) => p.url)
+            .catch(() => st.previewUrl);
+          setReady({ id: voiceId, previewUrl });
           setPhase('ready');
           return;
         }
