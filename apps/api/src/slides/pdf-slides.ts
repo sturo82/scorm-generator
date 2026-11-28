@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -21,12 +21,15 @@ export interface PdfSlidesOptions {
   widthPx: number;
   /** Timeout per ciascun comando poppler (ms). */
   timeoutMs: number;
+  /** Processi di conversione in parallelo (pagine divise in blocchi). Default: CPU disponibili, max 4. */
+  concurrency?: number;
 }
 
 export const DEFAULT_PDF_SLIDES_OPTIONS: PdfSlidesOptions = {
   maxPages: 80,
   widthPx: 1920,
-  timeoutMs: 120_000,
+  // La conversione gira in background (fuori dalla richiesta HTTP): c'è tempo anche per PDF lunghi.
+  timeoutMs: 600_000,
 };
 
 /** Errore di input (PDF non valido, troppo lungo): da mappare su 400. */
@@ -103,17 +106,34 @@ export async function pdfToSlides(
       throw new PdfSlidesInputError(`Troppe pagine: ${pages} (massimo ${opts.maxPages})`);
     }
 
-    await run('pdftoppm', ['-png', '-scale-to-x', String(opts.widthPx), '-scale-to-y', '-1', inPath, join(dir, 'p')]);
-    const { stdout: rawText } = await run('pdftotext', ['-enc', 'UTF-8', inPath, '-']);
+    // Le pagine si dividono in blocchi convertiti in parallelo (un processo pdftoppm per blocco).
+    const workers = Math.max(1, Math.min(pages, opts.concurrency ?? Math.min(4, availableParallelism())));
+    const per = Math.ceil(pages / workers);
+    const [{ stdout: rawText }] = await Promise.all([
+      run('pdftotext', ['-enc', 'UTF-8', inPath, '-']),
+      ...Array.from({ length: workers }, (_, w) => {
+        const first = w * per + 1;
+        const last = Math.min(pages, first + per - 1);
+        return first > last
+          ? Promise.resolve()
+          : run('pdftoppm', ['-png', '-f', String(first), '-l', String(last), '-scale-to-x', String(opts.widthPx), '-scale-to-y', '-1', inPath, join(dir, `c${w}`)]);
+      }),
+    ]);
     const texts = stripRepeatedLines(splitPdfText(rawText, pages));
-
-    const files = (await readdir(dir)).filter((f) => /^p-\d+\.png$/.test(f)).sort();
-    if (files.length !== pages) {
-      throw new Error(`Conversione incompleta: ${files.length} immagini su ${pages} pagine`);
+    // Nomi "c<blocco>-<pagina>.png": il numero di pagina (con zeri davanti) dà l'ordine.
+    const byPage = new Map<number, string>();
+    for (const f of await readdir(dir)) {
+      const m = /^c\d+-(\d+)\.png$/.exec(f);
+      if (m) byPage.set(Number(m[1]), f);
+    }
+    if (byPage.size !== pages) {
+      throw new Error(`Conversione incompleta: ${byPage.size} immagini su ${pages} pagine`);
     }
     const out: PdfSlidePage[] = [];
-    for (let i = 0; i < files.length; i++) {
-      out.push({ index: i + 1, png: await readFile(join(dir, files[i]!)), text: texts[i]! });
+    for (let i = 1; i <= pages; i++) {
+      const f = byPage.get(i);
+      if (!f) throw new Error(`Conversione incompleta: manca la pagina ${i}`);
+      out.push({ index: i, png: await readFile(join(dir, f)), text: texts[i - 1]! });
     }
     return out;
   } finally {

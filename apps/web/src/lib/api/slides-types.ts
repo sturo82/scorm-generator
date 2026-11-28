@@ -33,6 +33,10 @@ export interface SlideImportView {
   /** Lingua dei copioni (solo import di libreria). */
   language?: string;
   kind?: 'slides' | 'videos';
+  /** Conversione del PDF in corso o non riuscita (assente = pronto). */
+  status?: 'processing' | 'failed';
+  error?: string;
+  pages?: number;
   slides: SlideImportSlide[];
 }
 /** Come combaciano video e voce di un elemento, a clip generate. */

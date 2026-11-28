@@ -138,7 +138,7 @@ export function NewFromSlides({
             />
             {importSlides.isPending && (
               <p className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" /> Converto le slide in immagini…
+                <Loader2 className="size-3.5 animate-spin" /> Converto le slide in immagini… Con molte pagine può volerci qualche minuto: non chiudere la pagina.
               </p>
             )}
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

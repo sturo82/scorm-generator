@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { ObjectStorage } from '@scorm/domain';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -10,6 +10,10 @@ import { VIDEO_SCRIPT, type UpdateVideoImport, type VideoScriptSource } from '@s
 /** Dimensione massima del PDF caricato. */
 export const SLIDES_MAX_PDF_BYTES = 50 * 1024 * 1024;
 const PREVIEW_URL_TTL_SEC = 6 * 3600;
+/** Oltre questo tempo una conversione ancora «in corso» si considera interrotta (es. riavvio del servizio). */
+const PROCESSING_STALE_MS = 20 * 60_000;
+/** Immagini caricate in parallelo sullo storage. */
+const UPLOAD_CONCURRENCY = 6;
 
 /** Slide importata, come salvata nel manifest. */
 export interface ImportedSlide {
@@ -62,6 +66,12 @@ export interface SlideImportManifest {
   language?: string;
   /** 'videos' = import da video: ogni elemento è un video al posto della slide. */
   kind?: 'slides' | 'videos';
+  /** Conversione del PDF: 'processing' finché le pagine non sono pronte, 'failed' se non è riuscita. Assente = pronto. */
+  status?: 'processing' | 'failed';
+  /** Messaggio d'errore della conversione (status 'failed'). */
+  error?: string;
+  /** Numero di pagine del PDF (noto durante la conversione). */
+  pages?: number;
   slides: ImportedSlide[];
 }
 
@@ -85,6 +95,7 @@ const VIDEO_TYPES: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 
  */
 @Injectable()
 export class SlidesService {
+  private readonly logger = new Logger(SlidesService.name);
   constructor(
     private readonly prisma: PrismaService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
@@ -107,38 +118,50 @@ export class SlidesService {
       throw new BadRequestException(`PDF troppo grande (max ${SLIDES_MAX_PDF_BYTES / 1024 / 1024} MB)`);
     }
     await this.requireOwner(input.tenantId, input.courseId);
+    if (input.content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BadRequestException('Il file non è un PDF valido');
 
-    let pages;
-    try {
-      pages = await pdfToSlides(input.content);
-    } catch (e) {
-      if (e instanceof PdfSlidesInputError) throw new BadRequestException(e.message);
-      throw e;
-    }
-
+    // La conversione (pdftoppm) di un PDF lungo dura più del limite di una richiesta HTTP (120 s):
+    // si registra l'import «in conversione», si risponde subito e si converte in background.
+    // Il browser controlla lo stato finché le pagine non sono pronte.
     const importId = randomUUID();
-    const prefix = this.prefix(input.tenantId, input.courseId, importId);
-    const slides: ImportedSlide[] = [];
-    for (const p of pages) {
-      const imageKey = `${prefix}/${String(p.index).padStart(3, '0')}.png`;
-      await this.storage.putObject(imageKey, p.png, {
-        contentType: 'image/png',
-        custom: { tenantId: input.tenantId, importId },
-      });
-      slides.push({ index: p.index, imageKey, text: p.text });
-    }
     const manifest: SlideImportManifest = {
       importId,
       courseId: input.courseId,
       filename: input.filename,
       createdAt: new Date().toISOString(),
       language: isLibrary(input.courseId) ? (input.language || 'it').slice(0, 8) : undefined,
-      slides,
+      status: 'processing',
+      slides: [],
     };
-    await this.storage.putObject(`${prefix}/manifest.json`, Buffer.from(JSON.stringify(manifest)), {
-      contentType: 'application/json',
-    });
+    await this.saveManifest(input.tenantId, manifest);
+    void this.convertPdf(input.tenantId, manifest, input.content);
     return this.toView(manifest);
+  }
+
+  /** Converte il PDF in immagini e testo, le salva e aggiorna il manifest (pronto o non riuscito). */
+  private async convertPdf(tenantId: string, manifest: SlideImportManifest, content: Buffer): Promise<void> {
+    const started = Date.now();
+    const prefix = this.prefix(tenantId, manifest.courseId, manifest.importId);
+    try {
+      const pages = await pdfToSlides(content);
+      const slides: ImportedSlide[] = pages.map((p) => ({ index: p.index, imageKey: `${prefix}/${String(p.index).padStart(3, '0')}.png`, text: p.text }));
+      for (let i = 0; i < pages.length; i += UPLOAD_CONCURRENCY) {
+        await Promise.all(
+          pages.slice(i, i + UPLOAD_CONCURRENCY).map((p, j) =>
+            this.storage.putObject(slides[i + j]!.imageKey, p.png, { contentType: 'image/png', custom: { tenantId, importId: manifest.importId } }),
+          ),
+        );
+      }
+      const ready: SlideImportManifest = { ...manifest, pages: pages.length, slides };
+      delete ready.status;
+      delete ready.error;
+      await this.saveManifest(tenantId, ready);
+      this.logger.log(`PDF ${manifest.importId}: ${pages.length} pagine convertite in ${Math.round((Date.now() - started) / 1000)} s`);
+    } catch (e) {
+      const message = e instanceof PdfSlidesInputError ? e.message : 'Conversione del PDF non riuscita: riprova o esporta il PDF di nuovo (meno immagini pesanti aiutano).';
+      this.logger.error(`PDF ${manifest.importId} non convertito dopo ${Math.round((Date.now() - started) / 1000)} s: ${(e as Error).message.split('\n')[0]}`);
+      await this.saveManifest(tenantId, { ...manifest, status: 'failed', error: message }).catch(() => undefined);
+    }
   }
 
   /**
@@ -471,7 +494,12 @@ export class SlidesService {
   }
 
   async get(tenantId: string, courseId: string, importId: string): Promise<SlideImportView> {
-    return this.toView(await this.loadManifest(tenantId, courseId, importId));
+    const m = await this.loadManifest(tenantId, courseId, importId);
+    // Conversione rimasta «in corso» troppo a lungo: il servizio si è riavviato nel frattempo.
+    if (m.status === 'processing' && Date.now() - Date.parse(m.createdAt) > PROCESSING_STALE_MS) {
+      return this.toView({ ...m, status: 'failed', error: 'La conversione del PDF si è interrotta: caricalo di nuovo.' });
+    }
+    return this.toView(m);
   }
 
   /** Manifest di un import (usato anche dalle fasi successive della pipeline). */
