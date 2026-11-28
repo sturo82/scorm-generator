@@ -151,6 +151,7 @@ model Tenant {
   creditCharges CreditCharge[]
   creditReservations CreditReservation[]
   avatarConsents AvatarConsentRecord[]
+  podcastVoices PodcastVoice[]
 }
 
 model User {
@@ -850,6 +851,29 @@ model AvatarConsentRecord {
   attestedAt DateTime @default(now())
 
   @@unique([tenantId, groupId])
+}
+
+/// Voce creata da un utente nello studio voci (HeyGen, da descrizione o clonata da una
+/// registrazione). La vede solo chi l'ha creata (e Knowkube, che gestisce l'account HeyGen).
+model PodcastVoice {
+  id          String    @id @default(cuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// Utente che l'ha creata (User.id).
+  userId      String
+  provider    String    @default("heygen")
+  /// Identificativo della voce presso il fornitore.
+  voiceId     String    @unique
+  name        String
+  language    String
+  /// 'design' (da descrizione) | 'clone' (da registrazione).
+  mode        String
+  description String?
+  /// Clonazione: dichiarazione che la voce è dell'utente o che la persona ha dato il consenso.
+  consentAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId, userId])
 }
 
 

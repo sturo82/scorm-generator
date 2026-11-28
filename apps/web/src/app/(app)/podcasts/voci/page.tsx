@@ -32,7 +32,7 @@ export default function VoiceStudioPage() {
           ) : caps.data?.design ? (
             <VoiceStudio showLibrary />
           ) : (
-            <p className="text-sm text-muted-foreground">Lo studio voci è disponibile solo per gli utenti Knowkube.</p>
+            <p className="text-sm text-muted-foreground">Lo studio voci non è disponibile in questo momento.</p>
           )}
         </CardContent>
       </Card>

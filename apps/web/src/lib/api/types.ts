@@ -1,4 +1,4 @@
-import type { VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
+import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteItem, CreditQuoteView, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import type {
   Brief,
@@ -838,7 +838,8 @@ export interface ApiClient {
   estimatePodcast(id: string): Promise<PodcastEstimateView>;
   listPodcastVoices(language: string): Promise<PodcastVoiceOption[]>;
   previewPodcastVoice(voiceId: string, provider: PodcastVoiceProvider, language: string): Promise<{ url: string }>;
-  getPodcastVoiceCapabilities(): Promise<{ design: boolean }>;
+  getPodcastVoiceCapabilities(): Promise<{ design: boolean; manageAll?: boolean }>;
+  getVoiceLibrary(): Promise<VoiceLibraryItem[]>;
   designPodcastVoice(input: { name: string; description: string; language: string }): Promise<{ voiceId: string }>;
   getPodcastVoiceDesignStatus(voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }>;
   getVoiceStudioEstimate(): Promise<VoiceStudioEstimate>;

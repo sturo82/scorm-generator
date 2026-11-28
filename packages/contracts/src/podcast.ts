@@ -310,6 +310,8 @@ export const PodcastVoiceOption = z.object({
   accent: z.boolean().default(false),
   /** Audio di prova già pronto, se il fornitore lo offre. */
   previewUrl: z.string().optional(),
+  /** Solo per Knowkube: chi ha creato la voce (utente e azienda). */
+  owner: z.string().optional(),
 });
 export type PodcastVoiceOption = z.infer<typeof PodcastVoiceOption>;
 
@@ -384,6 +386,19 @@ export interface PodcastListItem {
   readyCount: number;
   publishedCount: number;
   updatedAt: string;
+}
+
+/** Una voce dello studio voci, con chi l'ha creata (l'autore lo vede solo Knowkube). */
+export interface VoiceLibraryItem {
+  voiceId: string;
+  name: string;
+  language?: string;
+  /** 'design' (da descrizione), 'clone' (da registrazione), 'account' (dell'account, senza autore registrato). */
+  mode: 'design' | 'clone' | 'account';
+  status: string;
+  createdAt?: string;
+  /** Solo per Knowkube. null = voce dell'account senza autore registrato. */
+  owner?: { userId: string; name: string; email?: string; tenantId: string; tenantName: string } | null;
 }
 
 /** Preventivo dello studio voci: creare e ascoltare una voce, e quanto costa usarla in una puntata. */

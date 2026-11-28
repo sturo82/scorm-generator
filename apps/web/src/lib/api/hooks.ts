@@ -1245,8 +1245,24 @@ export function useUploadModuleCover(courseId: string) {
 // --- Video-lezione da slide (PDF + avatar) ----------------------------------
 
 
+/**
+ * Carica il PDF e aspetta che le pagine siano convertite: il server risponde subito con
+ * l'import «in conversione» e converte in background (i PDF lunghi superano il limite di una
+ * richiesta), quindi qui si controlla lo stato ogni 3 secondi, fino a 15 minuti.
+ */
 export const useImportSlides = (courseId: string) =>
-  useMutation({ mutationFn: (input: { file: File; language?: string }) => api.importSlides(courseId, input.file, input.language) });
+  useMutation({
+    mutationFn: async (input: { file: File; language?: string }) => {
+      let view = await api.importSlides(courseId, input.file, input.language);
+      for (let i = 0; view.status === 'processing' && i < 300; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        view = await api.getSlideImport(courseId, view.importId).catch(() => view);
+      }
+      if (view.status === 'failed') throw new Error(view.error ?? 'Conversione del PDF non riuscita');
+      if (view.status === 'processing') throw new Error('La conversione del PDF ci sta mettendo troppo: riprova più tardi.');
+      return view;
+    },
+  });
 
 export const useSlideScripts = (courseId: string, importId: string | null) =>
   useQuery({
@@ -1453,6 +1469,11 @@ export function usePodcastVoices(language: string) {
 }
 
 /** Se l'utente può creare voci nuove (HeyGen). */
+/** Voci dello studio (Knowkube: tutte, con l'autore). */
+export function useVoiceLibrary() {
+  return useQuery({ queryKey: ['podcasts', 'voices', 'library'], queryFn: () => api.getVoiceLibrary(), staleTime: 30_000 });
+}
+
 /** Preventivo dello studio voci (creare, ascoltare, usare in una puntata). */
 export function useVoiceStudioEstimate(enabled = true) {
   return useQuery({ queryKey: ['podcasts', 'voices', 'studio-estimate'], queryFn: () => api.getVoiceStudioEstimate(), staleTime: 5 * 60_000, enabled });

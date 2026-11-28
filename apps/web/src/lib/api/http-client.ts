@@ -1,4 +1,4 @@
-import type { VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
+import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, Assessment, Block, Brief, BriefDraft, CreditQuoteItem, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteView, FeedCategory, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import { confirmOverBudget, notifyInsufficientCredits, parseOverBudget } from '../billing-events';
 import { getSession, handleSessionExpired } from '../auth';
@@ -914,13 +914,16 @@ export class HttpApiClient implements ApiClient {
     return this.request<{ url: string }>('/podcasts/voices/preview', { method: 'POST', body: JSON.stringify({ voiceId, provider, language }) });
   }
   getPodcastVoiceCapabilities() {
-    return this.request<{ design: boolean }>('/podcasts/voices/capabilities');
+    return this.request<{ design: boolean; manageAll?: boolean }>('/podcasts/voices/capabilities');
   }
   designPodcastVoice(input: { name: string; description: string; language: string }) {
     return this.request<{ voiceId: string }>('/podcasts/voices/design', { method: 'POST', body: JSON.stringify(input) });
   }
   getPodcastVoiceDesignStatus(voiceId: string) {
     return this.request<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }>(`/podcasts/voices/design/${encodeURIComponent(voiceId)}`);
+  }
+  getVoiceLibrary() {
+    return this.request<VoiceLibraryItem[]>('/podcasts/voices/library');
   }
   getVoiceStudioEstimate() {
     return this.request<VoiceStudioEstimate>('/podcasts/voices/studio-estimate');

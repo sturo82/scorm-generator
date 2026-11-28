@@ -101,7 +101,7 @@ export class HeygenSpeechProvider implements SpeechProvider {
       accent,
       previewUrl: v.preview_audio_url,
     });
-    const own = (await this.getVoices({}, 2)).filter((v) => v.voice_id && v.status === 'ACTIVE');
+    const own = (await this.getVoices({}, 10)).filter((v) => v.voice_id && v.status === 'ACTIVE');
     const native = (await this.getVoices({ type: 'public', language: lang }, 2)).filter((v) => v.voice_id && v.status !== 'FAILED');
     const extra =
       native.length < NATIVE_ENOUGH
@@ -121,6 +121,13 @@ export class HeygenSpeechProvider implements SpeechProvider {
       }
     }
     return all;
+  }
+
+  /** Tutte le voci dell'account (create da descrizione o clonate), di ogni lingua e stato. */
+  async listOwnVoices(): Promise<Array<{ id: string; name: string; language?: string; status: string; previewUrl?: string }>> {
+    return (await this.getVoices({}, 10))
+      .filter((v) => v.voice_id)
+      .map((v) => ({ id: v.voice_id as string, name: v.name ?? (v.voice_id as string), language: v.language, status: v.status ?? 'UNKNOWN', previewUrl: v.preview_audio_url }));
   }
 
   /** POST /v3/models/audio/voices: crea una voce (descrizione o registrazione) e ne restituisce subito l'id. */

@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { Check, Loader2, Mic, Play, RotateCcw, Sparkles, Square, Trash2, Upload, Wand2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { podcastVoiceKey } from '@scorm/contracts';
+import { podcastVoiceKey, type VoiceLibraryItem } from '@scorm/contracts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -11,7 +11,7 @@ import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { getApiClient } from '@/lib/api/client';
-import { usePodcastVoices, useVoiceStudioEstimate } from '@/lib/api/hooks';
+import { usePodcastVoiceCapabilities, useVoiceLibrary, useVoiceStudioEstimate } from '@/lib/api/hooks';
 import { toWav24kMono } from '@/lib/audio-wav';
 import { cn } from '@/lib/cn';
 import { PODCAST_LANGUAGES, errText } from './podcast-labels';
@@ -714,23 +714,25 @@ function ReadyPanel({
   );
 }
 
-/** Le proprie voci HeyGen: ascolto ed eliminazione. */
+/** Le voci dello studio: ascolto ed eliminazione. Knowkube le vede tutte, raggruppate per autore. */
 function VoiceLibrary({ language }: { language: string }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const voices = usePodcastVoices(language);
-  const mine = (voices.data ?? []).filter((v) => v.provider === 'heygen' && v.mine);
+  const caps = usePodcastVoiceCapabilities();
+  const lib = useVoiceLibrary();
+  const manageAll = Boolean(caps.data?.manageAll);
   const [playing, setPlaying] = React.useState<string | null>(null);
   const [toDelete, setToDelete] = React.useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [filter, setFilter] = React.useState('');
   const audio = React.useRef<HTMLAudioElement | null>(null);
 
-  async function play(id: string) {
+  async function play(v: VoiceLibraryItem) {
     audio.current?.pause();
-    if (playing === id) return setPlaying(null);
-    setPlaying(id);
+    if (playing === v.voiceId) return setPlaying(null);
+    setPlaying(v.voiceId);
     try {
-      const { url } = await getApiClient().previewPodcastVoice(id, 'heygen', language);
+      const { url } = await getApiClient().previewPodcastVoice(v.voiceId, 'heygen', (v.language ?? language).slice(0, 2));
       const el = new Audio(url);
       audio.current = el;
       el.onended = () => setPlaying(null);
@@ -741,33 +743,60 @@ function VoiceLibrary({ language }: { language: string }) {
     }
   }
 
+  const q = filter.trim().toLowerCase();
+  const items = (lib.data ?? []).filter((v) => !q || [v.name, v.owner?.name ?? '', v.owner?.email ?? '', v.owner?.tenantName ?? ''].some((t) => t.toLowerCase().includes(q)));
+  // Knowkube: un gruppo per autore (utente e azienda); le voci senza autore sono dell'account.
+  const groups = new Map<string, { label: string; items: VoiceLibraryItem[] }>();
+  for (const v of items) {
+    const k = manageAll ? (v.owner ? `${v.owner.tenantId}/${v.owner.userId}` : '_account') : '_mine';
+    const label = !manageAll ? '' : v.owner ? `${v.owner.name}${v.owner.email && v.owner.email !== v.owner.name ? ` (${v.owner.email})` : ''} · ${v.owner.tenantName}` : 'Account Knowkube (voci create prima dello studio o da HeyGen)';
+    if (!groups.has(k)) groups.set(k, { label, items: [] });
+    groups.get(k)!.items.push(v);
+  }
+  const ordered = [...groups.entries()].sort(([a], [b]) => (a === '_account' ? 1 : b === '_account' ? -1 : 0)).map(([, g]) => g);
+
   return (
-    <div className="space-y-2">
-      <h2 className="text-base font-semibold">Le tue voci</h2>
-      {voices.isLoading ? (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">{manageAll ? 'Tutte le voci (per utente)' : 'Le tue voci'}</h2>
+        {manageAll && <Input className="w-64" placeholder="Cerca voce, utente o azienda" value={filter} onChange={(e) => setFilter(e.target.value)} />}
+      </div>
+      {!manageAll && <p className="text-xs text-muted-foreground">Le tue voci le vedi solo tu (e lo staff Knowkube, che gestisce l’account delle voci).</p>}
+      {lib.isLoading ? (
         <div className="h-16 animate-pulse rounded-md bg-muted" />
-      ) : mine.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Non hai ancora voci tue.</p>
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{q ? 'Nessuna voce trovata.' : 'Non hai ancora voci tue.'}</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
-          {mine.map((v) => (
-            <li key={v.id} className="flex items-center gap-3 px-3 py-2">
-              <Button type="button" size="icon" variant="outline" aria-label={`Ascolta ${v.name}`} onClick={() => void play(v.id)}>
-                {playing === v.id ? <Loader2 className="animate-spin" /> : <Play />}
-              </Button>
-              <span className="min-w-0 flex-1 truncate text-sm">{v.name}</span>
-              {v.accent && <Badge variant="outline">altra lingua</Badge>}
-              <Button type="button" size="icon" variant="ghost" aria-label={`Elimina ${v.name}`} onClick={() => setToDelete({ id: v.id, name: v.name })}>
-                <Trash2 />
-              </Button>
-            </li>
-          ))}
-        </ul>
+        ordered.map((g) => (
+          <div key={g.label || 'mine'} className="space-y-1">
+            {g.label && (
+              <p className="text-xs font-medium text-muted-foreground">
+                {g.label} · {g.items.length} {g.items.length === 1 ? 'voce' : 'voci'}
+              </p>
+            )}
+            <ul className="divide-y rounded-lg border">
+              {g.items.map((v) => (
+                <li key={v.voiceId} className="flex items-center gap-3 px-3 py-2">
+                  <Button type="button" size="icon" variant="outline" aria-label={`Ascolta ${v.name}`} disabled={v.status !== 'ACTIVE'} onClick={() => void play(v)}>
+                    {playing === v.voiceId ? <Loader2 className="animate-spin" /> : <Play />}
+                  </Button>
+                  <span className="min-w-0 flex-1 truncate text-sm">{v.name}</span>
+                  <Badge variant="outline">{v.mode === 'clone' ? 'clonata' : v.mode === 'design' ? 'da descrizione' : 'account'}</Badge>
+                  {v.language && <span className="text-xs uppercase text-muted-foreground">{v.language.slice(0, 2)}</span>}
+                  {v.status !== 'ACTIVE' && <Badge variant={v.status === 'FAILED' ? 'destructive' : 'secondary'}>{v.status === 'FAILED' ? 'non riuscita' : 'in preparazione'}</Badge>}
+                  <Button type="button" size="icon" variant="ghost" aria-label={`Elimina ${v.name}`} onClick={() => setToDelete({ id: v.voiceId, name: v.name })}>
+                    <Trash2 />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
       )}
       <ConfirmDialog
         open={toDelete !== null}
         title="Eliminare la voce?"
-        message={`«${toDelete?.name ?? ''}» sparisce dall'account HeyGen e non si può recuperare. Se un podcast la usa, prima cambiala lì.`}
+        message={`«${toDelete?.name ?? ''}» sparisce dall'account delle voci e non si può recuperare. Se un podcast la usa, prima cambiala lì.`}
         loading={deleting}
         onClose={() => setToDelete(null)}
         onConfirm={async () => {

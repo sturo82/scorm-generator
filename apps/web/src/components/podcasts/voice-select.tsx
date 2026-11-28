@@ -10,7 +10,7 @@ import { errText } from './podcast-labels';
 
 /** Raggruppamento delle voci nell'elenco: prima le proprie, poi i cataloghi. */
 const GROUPS: Array<{ label: string; test: (v: PodcastVoiceOption) => boolean }> = [
-  { label: 'Le tue voci (HeyGen)', test: (v) => v.mine },
+  { label: 'Voci personali (HeyGen)', test: (v) => v.mine },
   { label: 'Amazon Polly', test: (v) => v.provider === 'polly' },
   { label: 'HeyGen', test: (v) => v.provider === 'heygen' && !v.mine && !v.accent },
   { label: 'HeyGen multilingua: possibile accento straniero', test: (v) => v.provider === 'heygen' && !v.mine && v.accent },
@@ -37,7 +37,7 @@ export function VoiceSelect({
   const [playing, setPlaying] = React.useState(false);
 
   async function preview() {
-    const option = voices.find((v) => v.key === value);
+    const option = voices.find((v) => v.key === value) ?? (value.startsWith('heygen:') ? { id: value.slice(7), provider: 'heygen' as const } : undefined);
     if (!option) return;
     setPlaying(true);
     try {
@@ -57,13 +57,15 @@ export function VoiceSelect({
       <div className="min-w-0 flex-1">
         <Select aria-label={label} value={value} disabled={disabled || voices.length === 0} onChange={(e) => onChange(e.target.value)}>
           {voices.length === 0 && <option value="">Nessuna voce per questa lingua</option>}
+          {/* Voce personale di un collega già assegnata: resta, ma non si vede di chi è. */}
+          {value && voices.length > 0 && !voices.some((v) => v.key === value) && <option value={value}>Voce personale di un collega</option>}
           {GROUPS.map((g) => {
             const list = voices.filter(g.test);
             return list.length === 0 ? null : (
               <optgroup key={g.label} label={g.label}>
                 {list.map((v) => (
                   <option key={v.key} value={v.key}>
-                    {v.name} ({v.gender === 'female' ? 'donna' : v.gender === 'male' ? 'uomo' : 'voce'})
+                    {v.name} ({v.gender === 'female' ? 'donna' : v.gender === 'male' ? 'uomo' : 'voce'}){v.owner ? ` · ${v.owner}` : ''}
                   </option>
                 ))}
               </optgroup>

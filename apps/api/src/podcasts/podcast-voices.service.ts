@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ObjectStorage, SpeechProvider } from '@scorm/domain';
-import { PODCAST_LIMITS, podcastVoiceKey, type PodcastVoiceOption, type PodcastVoiceProvider, type PodcastVoiceRef, type VoiceStudioEstimate } from '@scorm/contracts';
+import { PODCAST_LIMITS, podcastVoiceKey, type PodcastVoiceOption, type PodcastVoiceProvider, type PodcastVoiceRef, type VoiceLibraryItem, type VoiceStudioEstimate } from '@scorm/contracts';
 import type { AppConfig } from '../config/configuration.js';
 import { BillingService } from '../billing/billing.service.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
@@ -143,58 +143,96 @@ export class PodcastVoicesService {
     }
   }
 
-  /** Le voci nuove dall'account HeyGen le crea solo l'azienda della piattaforma (account e quote sono condivisi). */
-  canDesign(tenantId: string): boolean {
-    return tenantId === platformTenantId() && this.heygen !== null && 'designVoice' in this.heygen && 'cloneVoice' in this.heygen;
+  /** True per l'azienda della piattaforma (Knowkube): gestisce l'account HeyGen e vede tutte le voci. */
+  isPlatform(tenantId: string): boolean {
+    return tenantId === platformTenantId();
   }
 
-  private designer(tenantId: string): VoiceStudioProvider {
-    if (!this.canDesign(tenantId)) throw new ForbiddenException('Creare voci nuove è riservato agli utenti Knowkube.');
+  /** Si possono creare voci (da descrizione o clonandole) se HeyGen è configurato: vale per ogni utente. */
+  canDesign(): boolean {
+    return this.heygen !== null && 'designVoice' in this.heygen && 'cloneVoice' in this.heygen;
+  }
+
+  private studio(): VoiceStudioProvider {
+    if (!this.canDesign()) throw new ForbiddenException('Lo studio voci non è disponibile: HeyGen non è configurato.');
     return this.heygen as unknown as VoiceStudioProvider;
   }
 
+  /** Limite di voci per utente (l'account HeyGen e il suo numero massimo di voci sono condivisi). */
+  private async assertQuota(tenantId: string, userId: string): Promise<void> {
+    if (this.isPlatform(tenantId)) return;
+    const max = Number(process.env['PODCAST_VOICES_PER_USER'] || 10);
+    const n = await this.prisma.podcastVoice.count({ where: { tenantId, userId } });
+    if (n >= max) throw new BadRequestException(`Hai già ${n} voci (massimo ${max}): elimina una voce che non usi e riprova.`);
+  }
+
+  /** Registra la voce creata; se non riesce la si toglie da HeyGen (nessuna voce senza autore). */
+  private async record(tenantId: string, userId: string, voiceId: string, data: { name: string; language: string; mode: 'design' | 'clone'; description?: string; consent?: boolean }): Promise<void> {
+    try {
+      await this.prisma.podcastVoice.create({
+        data: { tenantId, userId, voiceId, name: data.name, language: data.language, mode: data.mode, description: data.description, consentAt: data.consent ? new Date() : null },
+      });
+    } catch (err) {
+      await this.studio().deleteVoice(voiceId).catch(() => undefined);
+      throw err;
+    }
+  }
+
   /** Avvia la creazione di una voce HeyGen da una descrizione. */
-  async designVoice(tenantId: string, input: { name: string; description: string; language: string }): Promise<{ voiceId: string }> {
-    const voiceId = await this.designer(tenantId).designVoice({ name: input.name, description: input.description, language: podcastLocale(input.language) });
-    this.logger.log(`Voce progettata ${voiceId} (${input.name}) da ${tenantId}`);
+  async designVoice(tenantId: string, userId: string, input: { name: string; description: string; language: string }): Promise<{ voiceId: string }> {
+    await this.assertQuota(tenantId, userId);
+    const locale = podcastLocale(input.language);
+    const voiceId = await this.studio().designVoice({ name: input.name, description: input.description, language: locale });
+    await this.record(tenantId, userId, voiceId, { name: input.name, language: locale, mode: 'design', description: input.description });
+    this.logger.log(`Voce progettata ${voiceId} (${input.name}) da ${tenantId}/${userId}`);
     return { voiceId };
   }
 
   /** Clona una voce da una registrazione. Serve la conferma che la voce è di chi carica o che ha dato il consenso. */
   async cloneVoice(
     tenantId: string,
-    userId: string | undefined,
+    userId: string,
     input: { name: string; language: string; audio: { bytes: Uint8Array; contentType: string }; similarity?: CloneSimilarity; removeNoise?: boolean; consent: boolean },
   ): Promise<{ voiceId: string }> {
-    const studio = this.designer(tenantId);
+    const studio = this.studio();
     if (!input.consent) throw new BadRequestException('Conferma che la voce è tua o che la persona ha dato il consenso a clonarla');
     const type = input.audio.contentType.toLowerCase();
     const contentType = /wav/.test(type) ? 'audio/wav' : /mpeg|mp3/.test(type) ? 'audio/mpeg' : null;
     if (!contentType) throw new BadRequestException('Formato non supportato: carica un file MP3 o WAV');
     if (input.audio.bytes.length > CLONE_MAX_BYTES) throw new BadRequestException('Registrazione troppo grande: massimo 15 MB (bastano 1-2 minuti)');
     if (input.audio.bytes.length < 20_000) throw new BadRequestException('Registrazione troppo corta: serve almeno mezzo minuto di parlato');
+    await this.assertQuota(tenantId, userId);
+    const locale = podcastLocale(input.language);
     const voiceId = await studio.cloneVoice({
       name: input.name,
-      language: podcastLocale(input.language),
+      language: locale,
       audio: { bytes: input.audio.bytes, contentType },
       similarity: input.similarity,
       removeBackgroundNoise: input.removeNoise ?? true,
     });
     // Traccia del consenso dichiarato (chi, quando, quale voce).
-    this.logger.log(`Voce clonata ${voiceId} (${input.name}) da ${tenantId}/${userId ?? '?'}: consenso confermato`);
+    await this.record(tenantId, userId, voiceId, { name: input.name, language: locale, mode: 'clone', consent: true });
+    this.logger.log(`Voce clonata ${voiceId} (${input.name}) da ${tenantId}/${userId}: consenso confermato`);
     return { voiceId };
   }
 
-  /** Elimina una voce propria (per scartare una prova). Non si elimina se un podcast la usa. */
-  async deleteVoice(tenantId: string, voiceId: string): Promise<void> {
-    const studio = this.designer(tenantId);
-    const all = await this.list('it', tenantId).catch(() => []);
-    const known = all.find((v) => v.provider === 'heygen' && v.id === voiceId);
-    if (known && !known.mine) throw new ForbiddenException('Si possono eliminare solo le tue voci');
-    const users = await this.prisma.podcast.findMany({ where: { tenantId }, select: { title: true, hosts: true } });
-    const using = users.find((p) => JSON.stringify(p.hosts).includes(`"${voiceId}"`));
+  /** La voce è dell'utente (o chi chiede è Knowkube)? Le voci dell'account senza autore sono di Knowkube. */
+  private async canManage(tenantId: string, userId: string, voiceId: string): Promise<{ ok: boolean; ownerTenantId: string }> {
+    const row = await this.prisma.podcastVoice.findUnique({ where: { voiceId } });
+    if (this.isPlatform(tenantId)) return { ok: true, ownerTenantId: row?.tenantId ?? tenantId };
+    return { ok: Boolean(row && row.tenantId === tenantId && row.userId === userId), ownerTenantId: tenantId };
+  }
+
+  /** Elimina una voce propria (o qualsiasi voce, per Knowkube). Non si elimina se un podcast la usa. */
+  async deleteVoice(tenantId: string, userId: string, voiceId: string): Promise<void> {
+    const studio = this.studio();
+    const { ok, ownerTenantId } = await this.canManage(tenantId, userId, voiceId);
+    if (!ok) throw new ForbiddenException('Si possono eliminare solo le tue voci');
+    const pods = await this.prisma.podcast.findMany({ where: { tenantId: ownerTenantId }, select: { title: true, hosts: true } });
+    const using = pods.find((p) => JSON.stringify(p.hosts).includes(`"${voiceId}"`));
     if (using) throw new BadRequestException(`La voce è usata nel podcast «${using.title}»: cambiala lì prima di eliminarla`);
     await studio.deleteVoice(voiceId);
+    await this.prisma.podcastVoice.deleteMany({ where: { voiceId } });
     this.cache.clear();
   }
 
@@ -206,15 +244,60 @@ export class PodcastVoicesService {
   }
 
   /** Stato di una voce in creazione; quando è pronta si svuota l'elenco in memoria, così compare tra le voci. */
-  async designStatus(tenantId: string, voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }> {
-    const st = await this.designer(tenantId).voiceStatus(voiceId);
+  async designStatus(tenantId: string, userId: string, voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }> {
+    if (!(await this.canManage(tenantId, userId, voiceId)).ok) throw new NotFoundException('Voce non trovata');
+    const st = await this.studio().voiceStatus(voiceId);
     if (st.status === 'ACTIVE') this.cache.clear();
     return st;
   }
 
-  /** Voci disponibili per la lingua della serie, per chi le chiede (le voci proprie sono riservate). */
-  async list(language: string, tenantId: string): Promise<PodcastVoiceOption[]> {
-    const locale = podcastLocale(language);
+  /**
+   * Le voci dello studio. Ogni utente vede solo le sue; Knowkube vede tutte le voci dell'account
+   * HeyGen con l'autore (utente e azienda), comprese quelle create prima dello studio.
+   */
+  async library(tenantId: string, userId: string): Promise<VoiceLibraryItem[]> {
+    const heygen = this.heygen as unknown as { listOwnVoices?: () => Promise<Array<{ id: string; name: string; language?: string; status: string }>> } | null;
+    if (!heygen?.listOwnVoices) return [];
+    const remote = await heygen.listOwnVoices();
+    const platform = this.isPlatform(tenantId);
+    const rows = await this.prisma.podcastVoice.findMany({ where: platform ? {} : { tenantId, userId }, orderBy: { createdAt: 'desc' } });
+    const byId = new Map(rows.map((r) => [r.voiceId, r]));
+    const owners = platform ? await this.ownerLabels(rows) : new Map<string, NonNullable<VoiceLibraryItem['owner']>>();
+    const items: VoiceLibraryItem[] = [];
+    for (const v of remote) {
+      const row = byId.get(v.id);
+      if (!platform && !row) continue;
+      items.push({
+        voiceId: v.id,
+        name: row?.name ?? v.name,
+        language: row?.language ?? v.language,
+        mode: row ? (row.mode === 'clone' ? 'clone' : 'design') : 'account',
+        status: v.status,
+        createdAt: row?.createdAt.toISOString(),
+        ...(platform ? { owner: row ? (owners.get(row.voiceId) ?? null) : null } : {}),
+      });
+    }
+    return items;
+  }
+
+  /** Nome dell'autore e della sua azienda, per ogni voce (solo per Knowkube). */
+  private async ownerLabels(rows: Array<{ voiceId: string; userId: string; tenantId: string }>): Promise<Map<string, NonNullable<VoiceLibraryItem['owner']>>> {
+    const [users, tenants] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.userId))] } }, select: { id: true, displayName: true, email: true } }),
+      this.prisma.tenant.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.tenantId))] } }, select: { id: true, name: true } }),
+    ]);
+    const u = new Map(users.map((x) => [x.id, x]));
+    const t = new Map(tenants.map((x) => [x.id, x.name]));
+    return new Map(
+      rows.map((r) => {
+        const user = u.get(r.userId);
+        return [r.voiceId, { userId: r.userId, name: user?.displayName || user?.email || 'Utente eliminato', email: user?.email, tenantId: r.tenantId, tenantName: t.get(r.tenantId) ?? r.tenantId }];
+      }),
+    );
+  }
+
+  /** Tutte le voci per una lingua (in memoria per un'ora), senza filtri per utente. */
+  private async allVoices(locale: string): Promise<PodcastVoiceOption[]> {
     let hit = this.cache.get(locale);
     if (!hit || Date.now() - hit.at >= CACHE_MS) {
       const [polly, heygen] = await Promise.all([this.listPolly(locale), this.listHeygen(locale)]);
@@ -224,14 +307,40 @@ export class PodcastVoicesService {
       // Non si conserva in cache un elenco vuoto: potrebbe essere un errore passeggero.
       if (voices.length > 0) this.cache.set(locale, hit);
     }
-    const isPlatform = tenantId === platformTenantId();
-    return hit.voices.filter((v) => !v.mine || isPlatform);
+    return hit.voices;
+  }
+
+  /**
+   * Voci che l'utente può scegliere: cataloghi + le proprie voci dello studio. Knowkube vede tutte
+   * le voci dell'account, con l'autore.
+   */
+  async list(language: string, tenantId: string, userId?: string): Promise<PodcastVoiceOption[]> {
+    const voices = await this.allVoices(podcastLocale(language));
+    if (!voices.some((v) => v.mine)) return voices;
+    if (this.isPlatform(tenantId)) {
+      const rows = await this.prisma.podcastVoice.findMany({ where: { voiceId: { in: voices.filter((v) => v.mine).map((v) => v.id) } } });
+      const owners = await this.ownerLabels(rows);
+      return voices.map((v) => {
+        const o = v.mine ? owners.get(v.id) : undefined;
+        return o ? { ...v, owner: `${o.name} · ${o.tenantName}` } : v;
+      });
+    }
+    const own = new Set(userId ? (await this.prisma.podcastVoice.findMany({ where: { tenantId, userId }, select: { voiceId: true } })).map((r) => r.voiceId) : []);
+    return voices.filter((v) => !v.mine || own.has(v.id));
+  }
+
+  /** La voce si può usare in un podcast dell'azienda: cataloghi, voci di un utente dell'azienda (anche di un collega), tutte per Knowkube. */
+  private async usable(voice: Pick<PodcastVoiceRef, 'provider' | 'id'>, locale: string, tenantId: string): Promise<PodcastVoiceOption | undefined> {
+    const key = podcastVoiceKey(voice);
+    const option = (await this.allVoices(locale)).find((v) => v.key === key);
+    if (!option || !option.mine || this.isPlatform(tenantId)) return option;
+    const row = await this.prisma.podcastVoice.findUnique({ where: { voiceId: option.id } });
+    return row?.tenantId === tenantId ? option : undefined;
   }
 
   /** True se la voce è valida per la lingua e utilizzabile da quell'azienda. */
   async isValid(voice: Pick<PodcastVoiceRef, 'provider' | 'id'>, language: string, tenantId: string): Promise<boolean> {
-    const key = podcastVoiceKey(voice);
-    return (await this.list(language, tenantId)).some((v) => v.key === key);
+    return Boolean(await this.usable(voice, podcastLocale(language), tenantId));
   }
 
   /**
@@ -241,7 +350,7 @@ export class PodcastVoicesService {
    */
   async preview(tenantId: string, voice: Pick<PodcastVoiceRef, 'provider' | 'id'>, language: string): Promise<{ url: string }> {
     const locale = podcastLocale(language);
-    const option = (await this.list(locale, tenantId)).find((v) => v.key === podcastVoiceKey(voice));
+    const option = await this.usable(voice, locale, tenantId);
     if (!option) throw new NotFoundException('Voce non disponibile per questa lingua');
     const engine = option.provider === 'heygen' ? heygenTtsEngine().trim() : '';
     if (option.previewUrl && !engine) return { url: option.previewUrl };

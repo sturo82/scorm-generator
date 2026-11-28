@@ -63,20 +63,26 @@ export class PodcastsController {
   /** Voci disponibili per la lingua della serie. */
   @Get('voices')
   listVoices(@CurrentContext() ctx: AuthContext, @Query('language') language?: string) {
-    return this.voices.list(language || 'it', ctx.tenant.tenantId);
+    return this.voices.list(language || 'it', ctx.tenant.tenantId, ctx.userId);
   }
 
-  /** Se si possono creare voci nuove (HeyGen, solo azienda della piattaforma). */
+  /** Se si possono creare voci nuove (HeyGen) e se si vedono tutte le voci (Knowkube). */
   @Get('voices/capabilities')
   voiceCapabilities(@CurrentContext() ctx: AuthContext) {
-    return { design: this.voices.canDesign(ctx.tenant.tenantId) };
+    return { design: this.voices.canDesign(), manageAll: this.voices.isPlatform(ctx.tenant.tenantId) };
   }
 
   /** Crea una voce nuova da una descrizione. */
   @Post('voices/design')
   @Roles('EDITOR')
   designVoice(@CurrentContext() ctx: AuthContext, @Body(new ZodValidationPipe(VoiceDesign)) body: z.infer<typeof VoiceDesign>) {
-    return this.voices.designVoice(ctx.tenant.tenantId, body);
+    return this.voices.designVoice(ctx.tenant.tenantId, ctx.userId, body);
+  }
+
+  /** Le voci dello studio: le proprie (Knowkube: tutte, con l'autore). */
+  @Get('voices/library')
+  voiceLibrary(@CurrentContext() ctx: AuthContext) {
+    return this.voices.library(ctx.tenant.tenantId, ctx.userId);
   }
 
   /** Preventivo dello studio voci. */
@@ -115,14 +121,14 @@ export class PodcastsController {
   @Delete('voices/:voiceId')
   @Roles('EDITOR')
   async deleteVoice(@CurrentContext() ctx: AuthContext, @Param('voiceId') voiceId: string) {
-    await this.voices.deleteVoice(ctx.tenant.tenantId, voiceId);
+    await this.voices.deleteVoice(ctx.tenant.tenantId, ctx.userId, voiceId);
     return { ok: true };
   }
 
   /** Stato di una voce in creazione. */
   @Get('voices/design/:voiceId')
   designStatus(@CurrentContext() ctx: AuthContext, @Param('voiceId') voiceId: string) {
-    return this.voices.designStatus(ctx.tenant.tenantId, voiceId);
+    return this.voices.designStatus(ctx.tenant.tenantId, ctx.userId, voiceId);
   }
 
   /** Breve audio di prova di una voce. */
