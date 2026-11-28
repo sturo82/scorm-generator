@@ -386,6 +386,17 @@ export interface PodcastListItem {
   updatedAt: string;
 }
 
+/** Preventivo dello studio voci: creare e ascoltare una voce, e quanto costa usarla in una puntata. */
+export interface VoiceStudioEstimate {
+  billed: boolean;
+  /** Crediti per creare la voce (da descrizione o da registrazione). */
+  createCredits: number;
+  /** Crediti per l'ascolto di prova. */
+  previewCredits: number;
+  /** Crediti per un minuto di puntata con questa voce (null se il listino non ha il prezzo). */
+  perMinuteCredits: number | null;
+}
+
 /** Preventivo in crediti di un passo della generazione. */
 export interface PodcastEstimateView {
   billed: boolean;

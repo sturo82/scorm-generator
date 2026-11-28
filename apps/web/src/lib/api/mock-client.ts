@@ -1295,6 +1295,9 @@ export class MockApiClient implements ApiClient {
   async getPodcastVoiceCapabilities(): Promise<{ design: boolean }> { return { design: false }; }
   async designPodcastVoice(): Promise<never> { return this.slidesUnavailable(); }
   async getPodcastVoiceDesignStatus(): Promise<never> { return this.slidesUnavailable(); }
+  async getVoiceStudioEstimate(): Promise<never> { return this.slidesUnavailable(); }
+  async clonePodcastVoice(): Promise<never> { return this.slidesUnavailable(); }
+  async deletePodcastVoice(): Promise<never> { return this.slidesUnavailable(); }
   async listPodcastFeedItems(): Promise<never> { return this.slidesUnavailable(); }
   async addPodcastEpisode(): Promise<never> { return this.slidesUnavailable(); }
   async suggestPodcastIdeas(): Promise<never> { return this.slidesUnavailable(); }

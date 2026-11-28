@@ -79,6 +79,46 @@ export class PodcastsController {
     return this.voices.designVoice(ctx.tenant.tenantId, body);
   }
 
+  /** Preventivo dello studio voci. */
+  @Get('voices/studio-estimate')
+  studioEstimate(@CurrentContext() ctx: AuthContext) {
+    return this.voices.studioEstimate(ctx.tenant.tenantId);
+  }
+
+  /**
+   * Clona una voce da una registrazione (multipart: "file" MP3/WAV, "name", "language",
+   * "similarity", "removeNoise", "consentConfirmed").
+   */
+  @Post('voices/clone')
+  @Roles('EDITOR')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 16 * 1024 * 1024 } }))
+  cloneVoice(
+    @CurrentContext() ctx: AuthContext,
+    @Body() body: Record<string, string | undefined>,
+    @UploadedFile() file: { mimetype: string; buffer: Buffer } | undefined,
+  ) {
+    if (!file) throw new BadRequestException('Nessuna registrazione ricevuta (campo "file")');
+    const name = (body['name'] ?? '').trim().slice(0, 60);
+    if (!name) throw new BadRequestException('Dai un nome alla voce');
+    const similarity = ['medium', 'high', 'extra_high', 'max'].includes(body['similarity'] ?? '') ? (body['similarity'] as 'medium' | 'high' | 'extra_high' | 'max') : undefined;
+    return this.voices.cloneVoice(ctx.tenant.tenantId, ctx.userId, {
+      name,
+      language: (body['language'] ?? 'it').slice(0, 10),
+      audio: { bytes: file.buffer, contentType: file.mimetype },
+      similarity,
+      removeNoise: body['removeNoise'] !== 'false',
+      consent: body['consentConfirmed'] === 'true',
+    });
+  }
+
+  /** Elimina una voce propria (per scartare una prova). */
+  @Delete('voices/:voiceId')
+  @Roles('EDITOR')
+  async deleteVoice(@CurrentContext() ctx: AuthContext, @Param('voiceId') voiceId: string) {
+    await this.voices.deleteVoice(ctx.tenant.tenantId, voiceId);
+    return { ok: true };
+  }
+
   /** Stato di una voce in creazione. */
   @Get('voices/design/:voiceId')
   designStatus(@CurrentContext() ctx: AuthContext, @Param('voiceId') voiceId: string) {

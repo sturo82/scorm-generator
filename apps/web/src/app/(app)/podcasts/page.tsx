@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import Link from 'next/link';
-import { ChevronRight, FolderInput, FolderOpen, FolderPlus, Globe, Lock, Mic, Plus, Search, X } from 'lucide-react';
+import { AudioLines, ChevronRight, FolderInput, FolderOpen, FolderPlus, Globe, Lock, Mic, Plus, Search, X } from 'lucide-react';
 import type { FolderView } from '@scorm/contracts';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/toast';
 import { FolderDialog, flatOptions, folderPath } from '@/components/courses/folder-dialog';
 import { FolderTree } from '@/components/courses/folder-tree';
 import { PODCAST_LANGUAGES } from '@/components/podcasts/podcast-labels';
-import { useCreateFolder, useDeleteFolder, useFolders, useMovePodcast, usePodcasts, useUpdateFolder } from '@/lib/api/hooks';
+import { useCreateFolder, useDeleteFolder, useFolders, useMovePodcast, usePodcastVoiceCapabilities, usePodcasts, useUpdateFolder } from '@/lib/api/hooks';
 
 type Selection = { kind: 'all' } | { kind: 'root' } | { kind: 'folder'; id: string };
 
@@ -26,6 +26,7 @@ export default function PodcastsPage() {
   const updateFolder = useUpdateFolder();
   const deleteFolder = useDeleteFolder();
   const movePodcast = useMovePodcast();
+  const voiceCaps = usePodcastVoiceCapabilities();
   const toast = useToast();
 
   const [selected, setSelected] = React.useState<Selection>({ kind: 'all' });
@@ -103,6 +104,13 @@ export default function PodcastsPage() {
         description="Le tue serie audio con due conduttori. Organizzale in cartelle e trovale con la ricerca."
         actions={
           <div className="flex items-center gap-2">
+            {voiceCaps.data?.design && (
+              <Button variant="outline" asChild>
+                <Link href="/podcasts/voci">
+                  <AudioLines className="size-4" /> Studio voci
+                </Link>
+              </Button>
+            )}
             <Button
               variant="outline"
               onClick={() => setFolderDialog({ mode: 'create', parentId: selected.kind === 'folder' ? selected.id : null })}

@@ -30,12 +30,16 @@ interface AudioVoice {
   language?: string;
   status?: string;
   preview_audio_url?: string;
+  failure_reason?: string | null;
 }
 interface VoicesPage {
   data?: AudioVoice[];
   has_more?: boolean;
   next_token?: string | null;
 }
+
+/** Il motore scelto non accetta la voce o il testo: si ripiega sul modello HeyGen. */
+class EngineRejected extends Error {}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const baseLang = (code?: string): string => (code ?? '').slice(0, 2).toLowerCase();
@@ -119,16 +123,14 @@ export class HeygenSpeechProvider implements SpeechProvider {
     return all;
   }
 
-  /** Crea una voce nuova da una descrizione (età, tono, accento, stile). Restituisce subito l'id: la voce è pronta dopo qualche secondo. */
-  async designVoice(input: { name: string; language: string; description: string }): Promise<string> {
-    const res = await this.fetchImpl(`${this.baseUrl}/v3/models/audio/voices`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify({ mode: 'design', name: input.name, language: baseLang(input.language) || 'it', description: input.description }),
-    });
+  /** POST /v3/models/audio/voices: crea una voce (descrizione o registrazione) e ne restituisce subito l'id. */
+  private async createVoice(body: Record<string, unknown>): Promise<string> {
+    const res = await this.fetchImpl(`${this.baseUrl}/v3/models/audio/voices`, { method: 'POST', headers: this.headers(), body: JSON.stringify(body) });
     if (res.status === 429) throw new ProviderUnavailableError('HeyGen: troppe voci create di recente, riprova più tardi');
     if (!res.ok) {
-      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      const detail = (await res.text().catch(() => '')).slice(0, 300);
+      if (/resource_limit_reached/.test(detail)) throw new ProviderUnavailableError('HeyGen: raggiunto il numero massimo di voci dell\u2019account. Elimina una voce che non usi e riprova.');
+      if (res.status === 403) throw new ProviderUnavailableError('HeyGen: l\u2019account non può creare voci');
       throw new ProviderUnavailableError(`HeyGen non ha creato la voce: HTTP ${res.status} ${detail}`);
     }
     const json = (await res.json()) as { data?: { voice_id?: string } };
@@ -137,14 +139,46 @@ export class HeygenSpeechProvider implements SpeechProvider {
     return id;
   }
 
+  /** Crea una voce nuova da una descrizione (età, tono, accento, stile). La voce è pronta dopo qualche secondo. */
+  async designVoice(input: { name: string; language: string; description: string }): Promise<string> {
+    return this.createVoice({ mode: 'design', name: input.name, language: baseLang(input.language) || 'it', description: input.description });
+  }
+
+  /**
+   * Clona una voce da una registrazione (MP3 o WAV, circa un minuto di parlato pulito; HeyGen usa i
+   * primi 3 minuti). `similarity`: quanto la voce segue la registrazione (anche il suono della stanza).
+   */
+  async cloneVoice(input: {
+    name: string;
+    language?: string;
+    audio: { bytes: Uint8Array; contentType: 'audio/mpeg' | 'audio/wav' };
+    similarity?: 'medium' | 'high' | 'extra_high' | 'max';
+    removeBackgroundNoise?: boolean;
+  }): Promise<string> {
+    return this.createVoice({
+      mode: 'instant',
+      name: input.name,
+      ...(baseLang(input.language) ? { language: baseLang(input.language) } : {}),
+      audio: [{ type: 'base64', media_type: input.audio.contentType, data: Buffer.from(input.audio.bytes).toString('base64') }],
+      similarity: input.similarity ?? 'extra_high',
+      remove_background_noise: input.removeBackgroundNoise ?? true,
+    });
+  }
+
+  /** Elimina una voce dell'account (libera il posto nel limite di voci). */
+  async deleteVoice(voiceId: string): Promise<void> {
+    const res = await this.fetchImpl(`${this.baseUrl}/v3/models/audio/voices/${encodeURIComponent(voiceId)}`, { method: 'DELETE', headers: this.headers() });
+    if (!res.ok && res.status !== 404) throw new ProviderUnavailableError(`HeyGen: voce non eliminata (HTTP ${res.status})`);
+  }
+
   /** Stato di una voce dell'account: PENDING finché si prepara, ACTIVE quando si può usare. */
-  async voiceStatus(voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string }> {
+  async voiceStatus(voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }> {
     const res = await this.fetchImpl(`${this.baseUrl}/v3/models/audio/voices/${encodeURIComponent(voiceId)}`, { headers: this.headers() });
     if (!res.ok) throw new ProviderUnavailableError(`HeyGen voce: HTTP ${res.status}`);
     const json = (await res.json()) as { data?: AudioVoice };
     const st = json.data?.status;
     const status = st === 'ACTIVE' && json.data?.preview_audio_url ? 'ACTIVE' : st === 'FAILED' ? 'FAILED' : 'PENDING';
-    return { status, previewUrl: json.data?.preview_audio_url };
+    return { status, previewUrl: json.data?.preview_audio_url, failureReason: json.data?.failure_reason ?? undefined };
   }
 
   /** Aspetta il proprio turno per restare sotto il limite di richieste al minuto. */
@@ -155,9 +189,24 @@ export class HeygenSpeechProvider implements SpeechProvider {
     if (at > now) await sleep(at - now);
   }
 
+  /** Voci che il motore scelto non sa leggere (es. cloni nuovi): si usano col modello HeyGen. */
+  private readonly engineUnsupported = new Set<string>();
+
   async synthesize(input: SpeechSynthesizeInput): Promise<SpeechSynthesizeResult> {
     if (!input.voice) throw new ProviderUnavailableError('HeyGen: manca la voce');
     const engine = this.opts.engine?.trim();
+    if (!engine || this.engineUnsupported.has(input.voice)) return this.speak(input, undefined);
+    try {
+      return await this.speak(input, engine);
+    } catch (err) {
+      if (!(err instanceof EngineRejected)) throw err;
+      if (/voice|engine/i.test(err.message)) this.engineUnsupported.add(input.voice);
+      return this.speak(input, undefined);
+    }
+  }
+
+  private async speak(input: SpeechSynthesizeInput, engine: string | undefined): Promise<SpeechSynthesizeResult> {
+    if (!input.voice) throw new ProviderUnavailableError('HeyGen: manca la voce');
     const speed = input.speed && Math.abs(input.speed - 1) > 0.01 ? { speed: Math.min(1.5, Math.max(0.5, input.speed)) } : {};
     const language = baseLang(input.language) || undefined;
     const path = engine ? '/v3/voices/speech' : '/v3/models/audio/tts';
@@ -184,6 +233,8 @@ export class HeygenSpeechProvider implements SpeechProvider {
       if (res.status === 402) throw new ProviderUnavailableError('HeyGen: crediti API esauriti');
       if (!res.ok) {
         const detail = (await res.text().catch(() => '')).slice(0, 200);
+        // Il motore scelto rifiuta la voce (es. un clone nuovo che non supporta ElevenLabs): si riprova col modello HeyGen.
+        if (engine && (res.status === 400 || res.status === 404 || res.status === 422)) throw new EngineRejected(`HTTP ${res.status} ${detail}`);
         throw new ProviderUnavailableError(`HeyGen voce: HTTP ${res.status} ${detail}`);
       }
       const json = (await res.json()) as { data?: { audio_url?: string } };

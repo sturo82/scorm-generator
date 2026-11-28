@@ -1,10 +1,11 @@
-import type { PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
+import type { VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, Assessment, Block, Brief, BriefDraft, CreditQuoteItem, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteView, FeedCategory, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import { confirmOverBudget, notifyInsufficientCredits, parseOverBudget } from '../billing-events';
 import { getSession, handleSessionExpired } from '../auth';
 import type {
   AdminUserView,
   ApiClient,
+  CloneVoiceInput,
   AppUserRole,
   AssessmentIndexView,
   AuditEventView,
@@ -919,7 +920,29 @@ export class HttpApiClient implements ApiClient {
     return this.request<{ voiceId: string }>('/podcasts/voices/design', { method: 'POST', body: JSON.stringify(input) });
   }
   getPodcastVoiceDesignStatus(voiceId: string) {
-    return this.request<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string }>(`/podcasts/voices/design/${encodeURIComponent(voiceId)}`);
+    return this.request<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }>(`/podcasts/voices/design/${encodeURIComponent(voiceId)}`);
+  }
+  getVoiceStudioEstimate() {
+    return this.request<VoiceStudioEstimate>('/podcasts/voices/studio-estimate');
+  }
+  async clonePodcastVoice(input: CloneVoiceInput) {
+    const session = getSession();
+    const form = new FormData();
+    form.append('file', input.file, input.file instanceof File ? input.file.name : 'registrazione.wav');
+    form.append('name', input.name);
+    form.append('language', input.language);
+    form.append('similarity', input.similarity);
+    form.append('removeNoise', String(input.removeNoise));
+    form.append('consentConfirmed', String(input.consentConfirmed));
+    const headers = new Headers();
+    if (session) headers.set('Authorization', `Bearer ${session.token}`);
+    const res = await fetch(`${this.baseUrl}/podcasts/voices/clone`, { method: 'POST', headers, body: form });
+    if (res.status === 401) void handleSessionExpired();
+    if (!res.ok) throw new Error(`API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return (await res.json()) as { voiceId: string };
+  }
+  async deletePodcastVoice(voiceId: string) {
+    await this.request<{ ok: boolean }>(`/podcasts/voices/${encodeURIComponent(voiceId)}`, { method: 'DELETE' });
   }
   listPodcastFeedItems(url: string) {
     return this.request<{ feedTitle?: string; items: Array<{ title: string; link?: string; summary: string; isoDate?: string }> }>(

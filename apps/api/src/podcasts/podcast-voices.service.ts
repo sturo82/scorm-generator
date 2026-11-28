@@ -1,11 +1,32 @@
-import { ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ObjectStorage, SpeechProvider } from '@scorm/domain';
-import { podcastVoiceKey, type PodcastVoiceOption, type PodcastVoiceProvider, type PodcastVoiceRef } from '@scorm/contracts';
+import { PODCAST_LIMITS, podcastVoiceKey, type PodcastVoiceOption, type PodcastVoiceProvider, type PodcastVoiceRef, type VoiceStudioEstimate } from '@scorm/contracts';
 import type { AppConfig } from '../config/configuration.js';
+import { BillingService } from '../billing/billing.service.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { OBJECT_STORAGE } from '../providers/provider.constants.js';
+import { AUDIO_WEIGHT, CHARS_PER_WORD } from './podcast-audio.js';
 import { PODCAST_HEYGEN_SPEECH, PODCAST_SPEECH, heygenTtsEngine } from './podcast.constants.js';
+
+type CloneSimilarity = 'medium' | 'high' | 'extra_high' | 'max';
+/** Registrazione inviata in linea a HeyGen: al massimo 16 MB dopo la decodifica. */
+const CLONE_MAX_BYTES = 15 * 1024 * 1024;
+
+/** Le funzioni dello studio voci del fornitore HeyGen. */
+interface VoiceStudioProvider {
+  designVoice(i: { name: string; language: string; description: string }): Promise<string>;
+  cloneVoice(i: {
+    name: string;
+    language?: string;
+    audio: { bytes: Uint8Array; contentType: 'audio/mpeg' | 'audio/wav' };
+    similarity?: CloneSimilarity;
+    removeBackgroundNoise?: boolean;
+  }): Promise<string>;
+  deleteVoice(id: string): Promise<void>;
+  voiceStatus(id: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }>;
+}
 
 /** Locale per la sintesi: le voci generative sono per locale (it-IT, en-US, …). */
 const LOCALES: Record<string, string> = {
@@ -66,6 +87,8 @@ export class PodcastVoicesService {
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly meter: UsageMeterService,
     private readonly config: ConfigService<AppConfig, true>,
+    private readonly billing: BillingService,
+    private readonly prisma: PrismaService,
     @Optional() @Inject(PODCAST_HEYGEN_SPEECH) private readonly heygen: SpeechProvider | null = null,
   ) {}
 
@@ -122,22 +145,68 @@ export class PodcastVoicesService {
 
   /** Le voci nuove dall'account HeyGen le crea solo l'azienda della piattaforma (account e quote sono condivisi). */
   canDesign(tenantId: string): boolean {
-    return tenantId === platformTenantId() && this.heygen !== null && 'designVoice' in this.heygen;
+    return tenantId === platformTenantId() && this.heygen !== null && 'designVoice' in this.heygen && 'cloneVoice' in this.heygen;
   }
 
-  private designer(tenantId: string): { designVoice(i: { name: string; language: string; description: string }): Promise<string>; voiceStatus(id: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string }> } {
+  private designer(tenantId: string): VoiceStudioProvider {
     if (!this.canDesign(tenantId)) throw new ForbiddenException('Creare voci nuove è riservato agli utenti Knowkube.');
-    return this.heygen as never;
+    return this.heygen as unknown as VoiceStudioProvider;
   }
 
   /** Avvia la creazione di una voce HeyGen da una descrizione. */
   async designVoice(tenantId: string, input: { name: string; description: string; language: string }): Promise<{ voiceId: string }> {
     const voiceId = await this.designer(tenantId).designVoice({ name: input.name, description: input.description, language: podcastLocale(input.language) });
+    this.logger.log(`Voce progettata ${voiceId} (${input.name}) da ${tenantId}`);
     return { voiceId };
   }
 
+  /** Clona una voce da una registrazione. Serve la conferma che la voce è di chi carica o che ha dato il consenso. */
+  async cloneVoice(
+    tenantId: string,
+    userId: string | undefined,
+    input: { name: string; language: string; audio: { bytes: Uint8Array; contentType: string }; similarity?: CloneSimilarity; removeNoise?: boolean; consent: boolean },
+  ): Promise<{ voiceId: string }> {
+    const studio = this.designer(tenantId);
+    if (!input.consent) throw new BadRequestException('Conferma che la voce è tua o che la persona ha dato il consenso a clonarla');
+    const type = input.audio.contentType.toLowerCase();
+    const contentType = /wav/.test(type) ? 'audio/wav' : /mpeg|mp3/.test(type) ? 'audio/mpeg' : null;
+    if (!contentType) throw new BadRequestException('Formato non supportato: carica un file MP3 o WAV');
+    if (input.audio.bytes.length > CLONE_MAX_BYTES) throw new BadRequestException('Registrazione troppo grande: massimo 15 MB (bastano 1-2 minuti)');
+    if (input.audio.bytes.length < 20_000) throw new BadRequestException('Registrazione troppo corta: serve almeno mezzo minuto di parlato');
+    const voiceId = await studio.cloneVoice({
+      name: input.name,
+      language: podcastLocale(input.language),
+      audio: { bytes: input.audio.bytes, contentType },
+      similarity: input.similarity,
+      removeBackgroundNoise: input.removeNoise ?? true,
+    });
+    // Traccia del consenso dichiarato (chi, quando, quale voce).
+    this.logger.log(`Voce clonata ${voiceId} (${input.name}) da ${tenantId}/${userId ?? '?'}: consenso confermato`);
+    return { voiceId };
+  }
+
+  /** Elimina una voce propria (per scartare una prova). Non si elimina se un podcast la usa. */
+  async deleteVoice(tenantId: string, voiceId: string): Promise<void> {
+    const studio = this.designer(tenantId);
+    const all = await this.list('it', tenantId).catch(() => []);
+    const known = all.find((v) => v.provider === 'heygen' && v.id === voiceId);
+    if (known && !known.mine) throw new ForbiddenException('Si possono eliminare solo le tue voci');
+    const users = await this.prisma.podcast.findMany({ where: { tenantId }, select: { title: true, hosts: true } });
+    const using = users.find((p) => JSON.stringify(p.hosts).includes(`"${voiceId}"`));
+    if (using) throw new BadRequestException(`La voce è usata nel podcast «${using.title}»: cambiala lì prima di eliminarla`);
+    await studio.deleteVoice(voiceId);
+    this.cache.clear();
+  }
+
+  /** Preventivo dello studio: creare e ascoltare una voce non costa; usarla in una puntata costa a minuto. */
+  async studioEstimate(tenantId: string): Promise<VoiceStudioEstimate> {
+    const perMinuteUnits = (PODCAST_LIMITS.wordsPerMinute * CHARS_PER_WORD * AUDIO_WEIGHT.heygen) / 1000;
+    const q = this.billing.quote([{ feature: 'audio_narration', units: perMinuteUnits }]);
+    return { billed: await this.billing.isBilled(tenantId), createCredits: 0, previewCredits: 0, perMinuteCredits: q.priced ? q.total : null };
+  }
+
   /** Stato di una voce in creazione; quando è pronta si svuota l'elenco in memoria, così compare tra le voci. */
-  async designStatus(tenantId: string, voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string }> {
+  async designStatus(tenantId: string, voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }> {
     const st = await this.designer(tenantId).voiceStatus(voiceId);
     if (st.status === 'ACTIVE') this.cache.clear();
     return st;

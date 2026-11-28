@@ -1453,6 +1453,11 @@ export function usePodcastVoices(language: string) {
 }
 
 /** Se l'utente può creare voci nuove (HeyGen). */
+/** Preventivo dello studio voci (creare, ascoltare, usare in una puntata). */
+export function useVoiceStudioEstimate(enabled = true) {
+  return useQuery({ queryKey: ['podcasts', 'voices', 'studio-estimate'], queryFn: () => api.getVoiceStudioEstimate(), staleTime: 5 * 60_000, enabled });
+}
+
 export function usePodcastVoiceCapabilities() {
   return useQuery({ queryKey: ['podcasts', 'voices', 'capabilities'], queryFn: () => api.getPodcastVoiceCapabilities(), staleTime: 10 * 60_000 });
 }

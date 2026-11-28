@@ -1,4 +1,4 @@
-import type { PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
+import type { VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteItem, CreditQuoteView, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import type {
   Brief,
@@ -34,6 +34,15 @@ import type {
  * specifiche delle risposte REST.
  */
 
+/** Clonazione di una voce da una registrazione (studio voci). */
+export interface CloneVoiceInput {
+  file: Blob;
+  name: string;
+  language: string;
+  similarity: 'medium' | 'high' | 'extra_high' | 'max';
+  removeNoise: boolean;
+  consentConfirmed: boolean;
+}
 export type EditorialStatus = 'DRAFT' | 'IN_REVIEW' | 'APPROVED';
 export type ScormProfile = 'SCORM_2004_4TH' | 'SCORM_12';
 export type KnowledgeScope = 'GLOBAL' | 'COURSE';
@@ -831,7 +840,10 @@ export interface ApiClient {
   previewPodcastVoice(voiceId: string, provider: PodcastVoiceProvider, language: string): Promise<{ url: string }>;
   getPodcastVoiceCapabilities(): Promise<{ design: boolean }>;
   designPodcastVoice(input: { name: string; description: string; language: string }): Promise<{ voiceId: string }>;
-  getPodcastVoiceDesignStatus(voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string }>;
+  getPodcastVoiceDesignStatus(voiceId: string): Promise<{ status: 'PENDING' | 'ACTIVE' | 'FAILED'; previewUrl?: string; failureReason?: string }>;
+  getVoiceStudioEstimate(): Promise<VoiceStudioEstimate>;
+  clonePodcastVoice(input: CloneVoiceInput): Promise<{ voiceId: string }>;
+  deletePodcastVoice(voiceId: string): Promise<void>;
   listPodcastFeedItems(url: string): Promise<{ feedTitle?: string; items: Array<{ title: string; link?: string; summary: string; isoDate?: string }> }>;
   addPodcastEpisode(id: string, input: CreatePodcastEpisode): Promise<PodcastView>;
   suggestPodcastIdeas(id: string, input: SuggestPodcastIdeas): Promise<PodcastIdea[]>;

@@ -25,7 +25,7 @@ import { formatContext } from '../generation/prompts.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OBJECT_STORAGE } from '../providers/provider.constants.js';
-import { AUDIO_WEIGHT, ENERGY_SPEED, assembleDialogue, energyFactors, podcastProviderOf, scriptAudioUnits, smoothEnergies, textForVoice, tidyScript } from './podcast-audio.js';
+import { AUDIO_WEIGHT, CHARS_PER_WORD, ENERGY_SPEED, assembleDialogue, energyFactors, podcastProviderOf, scriptAudioUnits, smoothEnergies, textForVoice, tidyScript } from './podcast-audio.js';
 import { IDEAS_SCHEMA, REVIEW_SCHEMA, SCRIPT_SCHEMA, ideasPrompt, reviewPrompt, scriptPrompt } from './podcast-prompts.js';
 import { PODCAST_FEED, PODCAST_LLM } from './podcast.constants.js';
 import { HEYGEN_VOICE_MODEL, PodcastVoicesService, podcastLocale } from './podcast-voices.service.js';
@@ -34,8 +34,6 @@ const LEASE_MS = 5 * 60_000;
 const HEARTBEAT_MS = 60_000;
 const MAX_CONTEXT_CHARS = 30_000;
 const ARTICLE_CHARS = 5_000;
-/** Caratteri medi per parola in italiano (spazi compresi), per stimare il costo dell'audio prima di scrivere il copione. */
-const CHARS_PER_WORD = 6.5;
 const INTERRUPTED = 'Il lavoro è stato interrotto da un riavvio del servizio: riprova.';
 
 const IdeasOut = z.object({ episodes: z.array(z.object({ title: z.string().trim().min(1), summary: z.string().trim() })) });

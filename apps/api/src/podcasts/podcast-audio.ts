@@ -230,6 +230,9 @@ export function scriptChars(script: { turns: Array<{ text: string }> }): number 
   return script.turns.reduce((n, t) => n + t.text.length, 0);
 }
 
+/** Caratteri medi per parola in italiano (spazi compresi), per stimare il costo dell'audio prima di scrivere il copione. */
+export const CHARS_PER_WORD = 6.5;
+
 /**
  * Peso di un carattere nel credito `audio_narration`, per fornitore. `audio_narration` è prezzato su
  * Polly generativa ($30 per milione); le voci HeyGen (anche col motore ElevenLabs v3) costano circa

@@ -116,7 +116,7 @@ export function HostsEditor({
             <VoiceSelect voices={voices} value={podcastVoiceKey(h.voice)} language={language} label={`Voce del partecipante ${h.key}`} onChange={(v) => patch(h.key, { voice: refOf(v) })} />
             {caps.data?.design && (
               <button type="button" className="flex items-center gap-1 text-xs font-medium text-primary" onClick={() => setDesignFor(h.key)}>
-                <Sparkles className="size-3.5" /> Crea una voce nuova per {h.name || 'questo partecipante'}
+                <Sparkles className="size-3.5" /> Crea o clona una voce per {h.name || 'questo partecipante'}
               </button>
             )}
             <button type="button" className="flex items-center gap-1 text-xs font-medium text-primary" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : h.key)}>
