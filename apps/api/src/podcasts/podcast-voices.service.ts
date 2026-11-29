@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
 import type { ObjectStorage, SpeechProvider } from '@scorm/domain';
 import { PODCAST_LIMITS, podcastVoiceKey, type PodcastVoiceOption, type PodcastVoiceProvider, type PodcastVoiceRef, type VoiceLibraryItem, type VoiceStudioEstimate } from '@scorm/contracts';
 import type { AppConfig } from '../config/configuration.js';
@@ -13,6 +14,11 @@ import { PODCAST_HEYGEN_SPEECH, PODCAST_SPEECH, heygenTtsEngine } from './podcas
 type CloneSimilarity = 'medium' | 'high' | 'extra_high' | 'max';
 /** Registrazione inviata in linea a HeyGen: al massimo 16 MB dopo la decodifica. */
 const CLONE_MAX_BYTES = 15 * 1024 * 1024;
+/**
+ * Prezzo della creazione di una voce (da descrizione o clonata): come un testo leggero. HeyGen non
+ * la fa pagare, ma ogni voce occupa un posto nell'account condiviso: il prezzo scoraggia le prove a raffica.
+ */
+const VOICE_CREATE_ITEMS = [{ feature: 'text_light', units: 1 }];
 
 /** Le funzioni dello studio voci del fornitore HeyGen. */
 interface VoiceStudioProvider {
@@ -178,12 +184,29 @@ export class PodcastVoicesService {
     }
   }
 
+  /** Prenota il prezzo della creazione, crea la voce e addebita; se la creazione non parte, libera i crediti. */
+  private async charged(tenantId: string, create: () => Promise<string>): Promise<string> {
+    const reservation = await this.billing.reserve(tenantId, `kscorm:voice-create:${randomUUID()}`, VOICE_CREATE_ITEMS);
+    let voiceId: string;
+    try {
+      voiceId = await create();
+    } catch (err) {
+      await this.billing.release(tenantId, reservation).catch(() => undefined);
+      throw err;
+    }
+    await this.billing.settle(tenantId, reservation).catch((err) => this.logger.warn(`Addebito creazione voce ${voiceId}: ${err instanceof Error ? err.message : err}`));
+    return voiceId;
+  }
+
   /** Avvia la creazione di una voce HeyGen da una descrizione. */
   async designVoice(tenantId: string, userId: string, input: { name: string; description: string; language: string }): Promise<{ voiceId: string }> {
     await this.assertQuota(tenantId, userId);
     const locale = podcastLocale(input.language);
-    const voiceId = await this.studio().designVoice({ name: input.name, description: input.description, language: locale });
-    await this.record(tenantId, userId, voiceId, { name: input.name, language: locale, mode: 'design', description: input.description });
+    const voiceId = await this.charged(tenantId, async () => {
+      const id = await this.studio().designVoice({ name: input.name, description: input.description, language: locale });
+      await this.record(tenantId, userId, id, { name: input.name, language: locale, mode: 'design', description: input.description });
+      return id;
+    });
     this.logger.log(`Voce progettata ${voiceId} (${input.name}) da ${tenantId}/${userId}`);
     return { voiceId };
   }
@@ -203,15 +226,18 @@ export class PodcastVoicesService {
     if (input.audio.bytes.length < 20_000) throw new BadRequestException('Registrazione troppo corta: serve almeno mezzo minuto di parlato');
     await this.assertQuota(tenantId, userId);
     const locale = podcastLocale(input.language);
-    const voiceId = await studio.cloneVoice({
-      name: input.name,
-      language: locale,
-      audio: { bytes: input.audio.bytes, contentType },
-      similarity: input.similarity,
-      removeBackgroundNoise: input.removeNoise ?? true,
+    const voiceId = await this.charged(tenantId, async () => {
+      const id = await studio.cloneVoice({
+        name: input.name,
+        language: locale,
+        audio: { bytes: input.audio.bytes, contentType },
+        similarity: input.similarity,
+        removeBackgroundNoise: input.removeNoise ?? true,
+      });
+      // Traccia del consenso dichiarato (chi, quando, quale voce).
+      await this.record(tenantId, userId, id, { name: input.name, language: locale, mode: 'clone', consent: true });
+      return id;
     });
-    // Traccia del consenso dichiarato (chi, quando, quale voce).
-    await this.record(tenantId, userId, voiceId, { name: input.name, language: locale, mode: 'clone', consent: true });
     this.logger.log(`Voce clonata ${voiceId} (${input.name}) da ${tenantId}/${userId}: consenso confermato`);
     return { voiceId };
   }
@@ -236,11 +262,12 @@ export class PodcastVoicesService {
     this.cache.clear();
   }
 
-  /** Preventivo dello studio: creare e ascoltare una voce non costa; usarla in una puntata costa a minuto. */
+  /** Preventivo dello studio: creare una voce costa un prezzo fisso, ascoltarla no; usarla in una puntata costa a minuto. */
   async studioEstimate(tenantId: string): Promise<VoiceStudioEstimate> {
     const perMinuteUnits = (PODCAST_LIMITS.wordsPerMinute * CHARS_PER_WORD * AUDIO_WEIGHT.heygen) / 1000;
     const q = this.billing.quote([{ feature: 'audio_narration', units: perMinuteUnits }]);
-    return { billed: await this.billing.isBilled(tenantId), createCredits: 0, previewCredits: 0, perMinuteCredits: q.priced ? q.total : null };
+    const create = this.billing.quote(VOICE_CREATE_ITEMS);
+    return { billed: await this.billing.isBilled(tenantId), createCredits: create.priced ? create.total : 0, previewCredits: 0, perMinuteCredits: q.priced ? q.total : null };
   }
 
   /** Stato di una voce in creazione; quando è pronta si svuota l'elenco in memoria, così compare tra le voci. */

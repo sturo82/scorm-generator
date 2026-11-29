@@ -352,6 +352,7 @@ export function VoiceStudio({
             {busy && <span className="text-sm text-muted-foreground">{phase.label}</span>}
             <Button onClick={() => void create()} disabled={!canCreate}>
               {busy ? <Loader2 className="animate-spin" /> : <Sparkles />} {mode === 'design' ? 'Crea e ascolta' : 'Clona e ascolta'}
+              {estimate.data?.billed && estimate.data.createCredits > 0 ? ` (${estimate.data.createCredits} crediti)` : ''}
             </Button>
           </div>
         </div>
@@ -670,7 +671,11 @@ function EstimateBox({ estimate, loading }: { estimate?: { billed: boolean; crea
         </li>
       </ul>
       {!estimate.billed && <p className="mt-1 text-xs text-muted-foreground">La tua azienda non paga crediti: i valori sono indicativi.</p>}
-      <p className="mt-1 text-xs text-muted-foreground">Se scarti la voce non resta nulla e non si paga niente.</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {estimate.createCredits > 0
+          ? 'La creazione si paga una volta, anche se poi scarti la voce. L\u2019ascolto di prova è incluso; nelle puntate paghi i minuti di audio.'
+          : 'Creare e ascoltare una voce è incluso: paghi solo i minuti di audio delle puntate.'}
+      </p>
     </div>
   );
 }
