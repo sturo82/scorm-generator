@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { Check, Loader2, Mic, Play, RotateCcw, Sparkles, Square, Trash2, Upload, Wand2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { podcastVoiceKey, type VoiceLibraryItem } from '@scorm/contracts';
+import { podcastVoiceKey, type VoiceLibraryItem, type VoiceStudioEstimate } from '@scorm/contracts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { getApiClient } from '@/lib/api/client';
 import { usePodcastVoiceCapabilities, useVoiceLibrary, useVoiceStudioEstimate } from '@/lib/api/hooks';
+import type { VoiceEngineId } from '@/lib/api/types';
 import { toWav24kMono } from '@/lib/audio-wav';
 import { cn } from '@/lib/cn';
 import { PODCAST_LANGUAGES, errText } from './podcast-labels';
@@ -163,7 +164,15 @@ const READ_ALOUD: Record<string, string> = {
   en: 'Hi! I am recording my voice for the podcast. I am speaking the way I would talk to a friend: relaxed, not reading in a stiff way. Yesterday, for example, I went out early, grabbed a coffee at the place around the corner and chatted with the barista about this and that: the weather, the traffic, last weekend\u2019s game. I love it when conversations just happen like that. Sometimes I get excited and speak a bit faster, other times I stop to think... and then I carry on. That is the rhythm I would like the cloned voice to have: natural, with its pauses, and a laugh when it fits. Now a question: do you think you can tell this is a real voice? I hope so. Thanks for listening, see you in the next episode!',
 };
 
-type Phase = { kind: 'form' } | { kind: 'working'; label: string } | { kind: 'ready'; voiceId: string; name: string; previewUrl?: string };
+type Phase =
+  | { kind: 'form' }
+  | { kind: 'working'; label: string }
+  | { kind: 'ready'; voiceId: string; name: string; urls: Partial<Record<VoiceEngineId, string>>; engine: VoiceEngineId };
+
+const ENGINES: Array<{ id: VoiceEngineId; label: string; hint: string }> = [
+  { id: 'heygen-voice-1', label: 'HeyGen Voice 1', hint: 'Fedele alla voce creata, intonazione viva. Consigliato per le voci da descrizione.' },
+  { id: 'elevenlabs_v3', label: 'ElevenLabs v3', hint: 'Molto espressivo sulle voci clonate; sulle voci da descrizione può appiattirle.' },
+];
 
 /**
  * Studio voci: crea una voce da una descrizione guidata (lingua, accento, età, timbro, carattere) o
@@ -214,13 +223,24 @@ export function VoiceStudio({
       if (st.status === 'FAILED') throw new Error(failureText(st.failureReason, mode));
       if (st.status === 'ACTIVE') {
         await qc.invalidateQueries({ queryKey: ['podcasts', 'voices'] });
-        setPhase({ kind: 'working', label: 'Preparo l\u2019ascolto di prova…' });
-        // Anteprima letta dal motore delle puntate, così si sente come suonerà davvero.
-        const previewUrl = await api
-          .previewPodcastVoice(voiceId, 'heygen', language)
-          .then((p) => p.url)
-          .catch(() => st.previewUrl);
-        setPhase({ kind: 'ready', voiceId, name: name.trim(), previewUrl });
+        setPhase({ kind: 'working', label: 'Preparo gli ascolti di prova…' });
+        // La stessa frase letta dai due motori, per scegliere come suonerà nelle puntate.
+        const [a, b] = await Promise.all(
+          ENGINES.map((e) =>
+            api
+              .previewPodcastVoice(voiceId, 'heygen', language, e.id)
+              .then((p) => p.url)
+              .catch(() => undefined),
+          ),
+        );
+        setPhase({
+          kind: 'ready',
+          voiceId,
+          name: name.trim(),
+          urls: { 'heygen-voice-1': a, elevenlabs_v3: b },
+          // Da descrizione: HeyGen Voice 1 (ElevenLabs le appiattisce); clonata: ElevenLabs v3.
+          engine: mode === 'design' ? 'heygen-voice-1' : 'elevenlabs_v3',
+        });
         return;
       }
     }
@@ -268,7 +288,16 @@ export function VoiceStudio({
       {phase.kind === 'ready' ? (
         <ReadyPanel
           phase={phase}
-          onKeep={() => {
+          perMinute={estimate.data?.perMinuteByEngine}
+          onEngine={(engine) => setPhase({ ...phase, engine })}
+          onKeep={async () => {
+            try {
+              await getApiClient().setPodcastVoiceEngine(phase.voiceId, phase.engine);
+              await qc.invalidateQueries({ queryKey: ['podcasts', 'voices'] });
+            } catch (e) {
+              toast.show(errText(e), 'error');
+              return;
+            }
             toast.show(`La voce «${phase.name}» è tra le tue voci`, 'success');
             if (onUse) onUse(podcastVoiceKey({ provider: 'heygen', id: phase.voiceId }));
             setPhase({ kind: 'form' });
@@ -652,7 +681,7 @@ function CloneForm({
   );
 }
 
-function EstimateBox({ estimate, loading }: { estimate?: { billed: boolean; createCredits: number; previewCredits: number; perMinuteCredits: number | null }; loading: boolean }) {
+function EstimateBox({ estimate, loading }: { estimate?: VoiceStudioEstimate; loading: boolean }) {
   if (loading) return <div className="h-12 animate-pulse rounded-md bg-muted" />;
   if (!estimate) return null;
   return (
@@ -667,7 +696,13 @@ function EstimateBox({ estimate, loading }: { estimate?: { billed: boolean; crea
         </li>
         <li>
           Usarla nelle puntate:{' '}
-          <strong className="text-foreground">{estimate.perMinuteCredits === null ? 'prezzo non disponibile' : `circa ${Math.ceil(estimate.perMinuteCredits)} crediti per minuto di audio`}</strong>
+          <strong className="text-foreground">
+            {estimate.perMinuteByEngine
+              ? ENGINES.map((e) => `${e.label}: ${estimate.perMinuteByEngine?.[e.id] == null ? 'n.d.' : `circa ${Math.ceil(estimate.perMinuteByEngine[e.id]!)}`}`).join(' · ') + ' crediti per minuto di audio'
+              : estimate.perMinuteCredits === null
+                ? 'prezzo non disponibile'
+                : `circa ${Math.ceil(estimate.perMinuteCredits)} crediti per minuto di audio`}
+          </strong>
         </li>
       </ul>
       {!estimate.billed && <p className="mt-1 text-xs text-muted-foreground">La tua azienda non paga crediti: i valori sono indicativi.</p>}
@@ -682,37 +717,68 @@ function EstimateBox({ estimate, loading }: { estimate?: { billed: boolean; crea
 
 function ReadyPanel({
   phase,
+  perMinute,
+  onEngine,
   onKeep,
   keepLabel,
   onDiscard,
   onRetry,
 }: {
-  phase: { voiceId: string; name: string; previewUrl?: string };
-  onKeep: () => void;
+  phase: { voiceId: string; name: string; urls: Partial<Record<VoiceEngineId, string>>; engine: VoiceEngineId };
+  perMinute?: Record<VoiceEngineId, number | null>;
+  onEngine: (e: VoiceEngineId) => void;
+  onKeep: () => void | Promise<void>;
   keepLabel: string;
   onDiscard: () => void;
   onRetry: () => void;
 }) {
+  const [saving, setSaving] = React.useState(false);
   return (
     <div className="space-y-4 rounded-lg border p-4">
       <p className="text-sm">
-        La voce <strong>{phase.name}</strong> è pronta. Ascoltala: è letta come nelle puntate.
+        La voce <strong>{phase.name}</strong> è pronta. Ascoltala letta dai due motori e scegli quello che suona meglio: lo useremo nelle puntate (puoi cambiarlo quando vuoi).
       </p>
-      {phase.previewUrl ? (
-        // eslint-disable-next-line jsx-a11y/media-has-caption -- breve anteprima di una voce
-        <audio controls autoPlay src={phase.previewUrl} className="w-full" />
-      ) : (
-        <p className="text-sm text-muted-foreground">Ascolto di prova non disponibile: la trovi comunque tra le tue voci.</p>
-      )}
+      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Motore della voce">
+        {ENGINES.map((e) => {
+          const on = phase.engine === e.id;
+          const url = phase.urls[e.id];
+          const credits = perMinute?.[e.id];
+          return (
+            <div key={e.id} className={cn('space-y-2 rounded-lg border p-3 transition-colors', on ? 'border-primary bg-primary/5' : 'border-input')}>
+              <button type="button" role="radio" aria-checked={on} className="flex w-full items-start gap-2 text-left" onClick={() => onEngine(e.id)}>
+                <span className={cn('mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border', on ? 'border-primary' : 'border-input')}>{on && <span className="size-2 rounded-full bg-primary" />}</span>
+                <span>
+                  <span className="block text-sm font-medium">{e.label}</span>
+                  <span className="block text-xs text-muted-foreground">{e.hint}</span>
+                  {credits != null && <span className="block text-xs text-muted-foreground">Circa {Math.ceil(credits)} crediti per minuto di audio</span>}
+                </span>
+              </button>
+              {url ? (
+                // eslint-disable-next-line jsx-a11y/media-has-caption -- breve anteprima di una voce
+                <audio controls src={url} className="w-full" onPlay={() => onEngine(e.id)} />
+              ) : (
+                <p className="text-xs text-muted-foreground">Ascolto non disponibile.</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={onDiscard}>
+        <Button variant="ghost" onClick={onDiscard} disabled={saving}>
           <Trash2 /> Scarta
         </Button>
-        <Button variant="outline" onClick={onRetry}>
+        <Button variant="outline" onClick={onRetry} disabled={saving}>
           <RotateCcw /> Scarta e riprova
         </Button>
-        <Button onClick={onKeep}>
-          <Check /> {keepLabel}
+        <Button
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            await onKeep();
+            setSaving(false);
+          }}
+        >
+          {saving ? <Loader2 className="animate-spin" /> : <Check />} {keepLabel} con {ENGINES.find((e) => e.id === phase.engine)?.label}
         </Button>
       </div>
     </div>
@@ -737,7 +803,7 @@ function VoiceLibrary({ language }: { language: string }) {
     if (playing === v.voiceId) return setPlaying(null);
     setPlaying(v.voiceId);
     try {
-      const { url } = await getApiClient().previewPodcastVoice(v.voiceId, 'heygen', (v.language ?? language).slice(0, 2));
+      const { url } = await getApiClient().previewPodcastVoice(v.voiceId, 'heygen', (v.language ?? language).slice(0, 2), v.engine);
       const el = new Audio(url);
       audio.current = el;
       el.onended = () => setPlaying(null);
@@ -788,6 +854,26 @@ function VoiceLibrary({ language }: { language: string }) {
                   <span className="min-w-0 flex-1 truncate text-sm">{v.name}</span>
                   <Badge variant="outline">{v.mode === 'clone' ? 'clonata' : v.mode === 'design' ? 'da descrizione' : 'account'}</Badge>
                   {v.language && <span className="text-xs uppercase text-muted-foreground">{v.language.slice(0, 2)}</span>}
+                  <select
+                    aria-label={`Motore di ${v.name}`}
+                    className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                    value={v.engine}
+                    onChange={async (e) => {
+                      try {
+                        await getApiClient().setPodcastVoiceEngine(v.voiceId, e.target.value as VoiceEngineId);
+                        await qc.invalidateQueries({ queryKey: ['podcasts', 'voices'] });
+                        toast.show(`«${v.name}» ora usa ${ENGINES.find((x) => x.id === e.target.value)?.label}: rigenera l\u2019audio delle puntate per sentirlo`, 'success');
+                      } catch (err) {
+                        toast.show(errText(err), 'error');
+                      }
+                    }}
+                  >
+                    {ENGINES.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </select>
                   {v.status !== 'ACTIVE' && <Badge variant={v.status === 'FAILED' ? 'destructive' : 'secondary'}>{v.status === 'FAILED' ? 'non riuscita' : 'in preparazione'}</Badge>}
                   <Button type="button" size="icon" variant="ghost" aria-label={`Elimina ${v.name}`} onClick={() => setToDelete({ id: v.voiceId, name: v.name })}>
                     <Trash2 />

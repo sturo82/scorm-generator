@@ -31,7 +31,8 @@ import { PodcastsService } from './podcasts.service.js';
 
 const EpisodeIds = z.object({ episodeIds: z.array(z.string().min(1)).max(PODCAST_LIMITS.maxEpisodes).optional() });
 const VoiceDesign = z.object({ name: z.string().trim().min(1).max(60), description: z.string().trim().min(10).max(500), language: z.string().min(2).max(10) });
-const VoicePreview = z.object({ voiceId: z.string().min(1).max(64), provider: PodcastVoiceProvider.default('polly'), language: z.string().min(2).max(10) });
+const VoiceEngine = z.enum(['heygen-voice-1', 'elevenlabs_v3']);
+const VoicePreview = z.object({ voiceId: z.string().min(1).max(64), provider: PodcastVoiceProvider.default('polly'), language: z.string().min(2).max(10), engine: VoiceEngine.optional() });
 
 /**
  * API dei podcast: serie, puntate, voci, generazione, pubblicazione e feed. Lettura per tutti gli
@@ -117,6 +118,13 @@ export class PodcastsController {
     });
   }
 
+  /** Sceglie il motore che legge una voce nelle puntate (HeyGen Voice 1 o ElevenLabs v3). */
+  @Put('voices/:voiceId/engine')
+  @Roles('EDITOR')
+  setVoiceEngine(@CurrentContext() ctx: AuthContext, @Param('voiceId') voiceId: string, @Body(new ZodValidationPipe(z.object({ engine: VoiceEngine }))) body: { engine: z.infer<typeof VoiceEngine> }) {
+    return this.voices.setEngine(ctx.tenant.tenantId, ctx.userId, voiceId, body.engine);
+  }
+
   /** Elimina una voce propria (per scartare una prova). */
   @Delete('voices/:voiceId')
   @Roles('EDITOR')
@@ -135,7 +143,7 @@ export class PodcastsController {
   @Post('voices/preview')
   @Roles('EDITOR')
   previewVoice(@CurrentContext() ctx: AuthContext, @Body(new ZodValidationPipe(VoicePreview)) body: z.infer<typeof VoicePreview>) {
-    return this.voices.preview(ctx.tenant.tenantId, { provider: body.provider, id: body.voiceId }, body.language);
+    return this.voices.preview(ctx.tenant.tenantId, { provider: body.provider, id: body.voiceId }, body.language, body.engine);
   }
 
   /** Articoli recenti di un feed RSS, per sceglierli come fonte. */

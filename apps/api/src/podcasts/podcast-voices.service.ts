@@ -8,7 +8,7 @@ import { BillingService } from '../billing/billing.service.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OBJECT_STORAGE } from '../providers/provider.constants.js';
-import { AUDIO_WEIGHT, CHARS_PER_WORD } from './podcast-audio.js';
+import { AUDIO_WEIGHT, CHARS_PER_WORD, type AudioKind } from './podcast-audio.js';
 import { PODCAST_HEYGEN_SPEECH, PODCAST_SPEECH, heygenTtsEngine } from './podcast.constants.js';
 
 type CloneSimilarity = 'medium' | 'high' | 'extra_high' | 'max';
@@ -52,12 +52,18 @@ export function podcastLocale(language?: string | null): string {
 
 /** Frase di prova per l'anteprima di una voce, nella lingua della serie. */
 const SAMPLES: Record<string, string> = {
-  'it-IT': 'Ciao, benvenuti. Questa è la mia voce: vi accompagnerò nelle puntate di questo podcast.',
-  'en-US': 'Hello, and welcome. This is my voice: I will be with you through the episodes of this podcast.',
-  'es-ES': 'Hola, bienvenidos. Esta es mi voz: os acompañaré en los episodios de este pódcast.',
-  'fr-FR': 'Bonjour et bienvenue. Voici ma voix : je vous accompagnerai dans les épisodes de ce podcast.',
-  'de-DE': 'Hallo und willkommen. Das ist meine Stimme: Ich begleite Sie durch die Folgen dieses Podcasts.',
-  'pt-BR': 'Olá, sejam bem-vindos. Esta é a minha voz: vou acompanhar vocês nos episódios deste podcast.',
+  'it-IT':
+    'Allora, ti racconto una cosa. L\u2019altro giorno ero al bar e, niente, mi metto a parlare con uno sconosciuto. Cioè, ma ti rendi conto? Dopo dieci minuti sembravamo amici da una vita! E sai qual è la cosa più bella? Che non me l\u2019aspettavo proprio.',
+  'en-US':
+    'So, let me tell you something. The other day I was at this coffee place and, well, I just start talking to a total stranger. I mean, can you believe it? Ten minutes later we were like old friends! And you know the best part? I really did not see it coming.',
+  'es-ES':
+    'Bueno, te cuento una cosa. El otro día estaba en un bar y, nada, me pongo a hablar con un desconocido. O sea, ¿te lo puedes creer? ¡A los diez minutos parecíamos amigos de toda la vida! ¿Y sabes lo mejor? Que no me lo esperaba para nada.',
+  'fr-FR':
+    'Alors, je te raconte un truc. L\u2019autre jour, j\u2019étais au café et, bon, je me mets à parler avec un inconnu. Enfin, tu te rends compte ? Dix minutes après, on avait l\u2019air de vieux amis ! Et tu sais le plus beau ? Je ne m\u2019y attendais pas du tout.',
+  'de-DE':
+    'Also, ich erzähl dir was. Neulich war ich im Café und, na ja, ich komme mit einem Fremden ins Gespräch. Ich meine, kannst du dir das vorstellen? Nach zehn Minuten waren wir wie alte Freunde! Und weißt du, was das Schönste war? Ich hätte es echt nicht erwartet.',
+  'pt-BR':
+    'Então, deixa eu te contar uma coisa. Outro dia eu estava no café e, sei lá, comecei a conversar com um desconhecido. Tipo, dá pra acreditar? Dez minutos depois parecia que a gente se conhecia desde sempre! E sabe o melhor? Eu não esperava mesmo.',
 };
 
 /**
@@ -74,6 +80,20 @@ const FALLBACK: Record<string, PodcastVoiceOption[]> = {
 
 /** Modello con cui si registra il consumo delle voci HeyGen (deve esistere nel listino). */
 export const HEYGEN_VOICE_MODEL = 'heygen-voice-1';
+/** Motori con cui HeyGen può leggere una voce. */
+export const HEYGEN_ENGINES = ['heygen-voice-1', 'elevenlabs_v3'] as const;
+export type HeygenEngine = (typeof HEYGEN_ENGINES)[number];
+export const isHeygenEngine = (v: unknown): v is HeygenEngine => typeof v === 'string' && (HEYGEN_ENGINES as readonly string[]).includes(v);
+/** Modello del listino per il consumo di un motore HeyGen. */
+export const heygenMeterModel = (engine: HeygenEngine): string => (engine === 'elevenlabs_v3' ? 'heygen-elevenlabs-v3' : HEYGEN_VOICE_MODEL);
+/** Come si conta nei crediti una voce letta da un motore HeyGen. */
+export const heygenAudioKind = (engine: HeygenEngine): AudioKind => (engine === 'elevenlabs_v3' ? 'elevenlabs' : 'heygen');
+/** Motore predefinito delle voci HeyGen senza una scelta registrata (HEYGEN_TTS_ENGINE; vuoto = HeyGen Voice 1). */
+const defaultHeygenEngine = (): HeygenEngine => {
+  const e = heygenTtsEngine().trim();
+  return isHeygenEngine(e) ? e : 'heygen-voice-1';
+};
+const ENGINE_CACHE_MS = 60_000;
 const CACHE_MS = 60 * 60_000;
 const PREVIEW_URL_TTL_SEC = 3600;
 
@@ -88,6 +108,7 @@ const platformTenantId = (): string => process.env['AVATAR_DEFAULT_TENANT'] || '
 export class PodcastVoicesService {
   private readonly logger = new Logger(PodcastVoicesService.name);
   private readonly cache = new Map<string, { at: number; voices: PodcastVoiceOption[] }>();
+  private readonly engineCache = new Map<string, { at: number; engine: HeygenEngine }>();
   constructor(
     @Inject(PODCAST_SPEECH) private readonly speech: SpeechProvider,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
@@ -264,10 +285,18 @@ export class PodcastVoicesService {
 
   /** Preventivo dello studio: creare una voce costa un prezzo fisso, ascoltarla no; usarla in una puntata costa a minuto. */
   async studioEstimate(tenantId: string): Promise<VoiceStudioEstimate> {
-    const perMinuteUnits = (PODCAST_LIMITS.wordsPerMinute * CHARS_PER_WORD * AUDIO_WEIGHT.heygen) / 1000;
-    const q = this.billing.quote([{ feature: 'audio_narration', units: perMinuteUnits }]);
+    const perMinute = (kind: AudioKind): number | null => {
+      const q = this.billing.quote([{ feature: 'audio_narration', units: (PODCAST_LIMITS.wordsPerMinute * CHARS_PER_WORD * AUDIO_WEIGHT[kind]) / 1000 }]);
+      return q.priced ? q.total : null;
+    };
     const create = this.billing.quote(VOICE_CREATE_ITEMS);
-    return { billed: await this.billing.isBilled(tenantId), createCredits: create.priced ? create.total : 0, previewCredits: 0, perMinuteCredits: q.priced ? q.total : null };
+    return {
+      billed: await this.billing.isBilled(tenantId),
+      createCredits: create.priced ? create.total : 0,
+      previewCredits: 0,
+      perMinuteCredits: perMinute('elevenlabs'),
+      perMinuteByEngine: { 'heygen-voice-1': perMinute('heygen'), elevenlabs_v3: perMinute('elevenlabs') },
+    };
   }
 
   /** Stato di una voce in creazione; quando è pronta si svuota l'elenco in memoria, così compare tra le voci. */
@@ -276,6 +305,48 @@ export class PodcastVoicesService {
     const st = await this.studio().voiceStatus(voiceId);
     if (st.status === 'ACTIVE') this.cache.clear();
     return st;
+  }
+
+  /**
+   * Motore con cui si legge una voce HeyGen: quello scelto nello studio; altrimenti HeyGen Voice 1
+   * per le voci create da descrizione (ElevenLabs le appiattisce) e il predefinito per le altre.
+   */
+  async engineOf(voiceId: string): Promise<HeygenEngine> {
+    const hit = this.engineCache.get(voiceId);
+    if (hit && Date.now() - hit.at < ENGINE_CACHE_MS) return hit.engine;
+    const row = await this.prisma.podcastVoice.findUnique({ where: { voiceId }, select: { engine: true, mode: true } });
+    const engine = isHeygenEngine(row?.engine) ? row.engine : row?.mode === 'design' ? 'heygen-voice-1' : defaultHeygenEngine();
+    this.engineCache.set(voiceId, { at: Date.now(), engine });
+    return engine;
+  }
+
+  /** Come si legge (e si conta nei crediti) la voce di ogni partecipante. */
+  async readingOf(hosts: Array<{ key: string; voice: Pick<PodcastVoiceRef, 'provider' | 'id'> }>): Promise<(host: string) => { kind: AudioKind; engine?: HeygenEngine }> {
+    const map = new Map<string, { kind: AudioKind; engine?: HeygenEngine }>();
+    for (const h of hosts) {
+      if (h.voice.provider !== 'heygen') map.set(h.key, { kind: 'polly' });
+      else {
+        const engine = await this.engineOf(h.voice.id);
+        map.set(h.key, { kind: heygenAudioKind(engine), engine });
+      }
+    }
+    return (host) => map.get(host) ?? { kind: 'polly' };
+  }
+
+  /** Sceglie il motore di una voce (proprietario o Knowkube). Le voci dell'account senza autore si registrano come «account». */
+  async setEngine(tenantId: string, userId: string, voiceId: string, engine: HeygenEngine): Promise<{ engine: HeygenEngine }> {
+    if (!isHeygenEngine(engine)) throw new BadRequestException('Motore non valido');
+    const { ok } = await this.canManage(tenantId, userId, voiceId);
+    if (!ok) throw new ForbiddenException('Si può cambiare solo il motore delle tue voci');
+    const row = await this.prisma.podcastVoice.findUnique({ where: { voiceId } });
+    if (row) await this.prisma.podcastVoice.update({ where: { voiceId }, data: { engine } });
+    else {
+      const v = (await this.allVoices('it-IT')).find((x) => x.provider === 'heygen' && x.id === voiceId && x.mine);
+      if (!v) throw new NotFoundException('Voce non trovata');
+      await this.prisma.podcastVoice.create({ data: { tenantId, userId, voiceId, name: v.name, language: v.language, mode: 'account', engine } });
+    }
+    this.engineCache.delete(voiceId);
+    return { engine };
   }
 
   /**
@@ -298,10 +369,11 @@ export class PodcastVoicesService {
         voiceId: v.id,
         name: row?.name ?? v.name,
         language: row?.language ?? v.language,
-        mode: row ? (row.mode === 'clone' ? 'clone' : 'design') : 'account',
+        mode: row?.mode === 'clone' ? 'clone' : row?.mode === 'design' ? 'design' : 'account',
+        engine: await this.engineOf(v.id),
         status: v.status,
         createdAt: row?.createdAt.toISOString(),
-        ...(platform ? { owner: row ? (owners.get(row.voiceId) ?? null) : null } : {}),
+        ...(platform ? { owner: row && row.mode !== 'account' ? (owners.get(row.voiceId) ?? null) : null } : {}),
       });
     }
     return items;
@@ -375,21 +447,21 @@ export class PodcastVoicesService {
    * suo motore originale: se le puntate usano un altro motore (ElevenLabs v3) si sintetizza una breve
    * prova con quel motore e la si conserva per riusarla.
    */
-  async preview(tenantId: string, voice: Pick<PodcastVoiceRef, 'provider' | 'id'>, language: string): Promise<{ url: string }> {
+  async preview(tenantId: string, voice: Pick<PodcastVoiceRef, 'provider' | 'id'>, language: string, engineChoice?: HeygenEngine): Promise<{ url: string }> {
     const locale = podcastLocale(language);
     const option = await this.usable(voice, locale, tenantId);
     if (!option) throw new NotFoundException('Voce non disponibile per questa lingua');
-    const engine = option.provider === 'heygen' ? heygenTtsEngine().trim() : '';
-    if (option.previewUrl && !engine) return { url: option.previewUrl };
-    const key = `podcast-previews/${tenantId}/${locale}-${option.provider}-${option.id}${engine ? `-${engine}` : ''}.mp3`;
+    // Le voci HeyGen si fanno sentire col motore delle puntate (o con quello da confrontare), su un parlato colloquiale.
+    const engine = option.provider === 'heygen' ? (engineChoice ?? (await this.engineOf(option.id))) : undefined;
+    const key = `podcast-previews/v2/${tenantId}/${locale}-${option.provider}-${option.id}${engine ? `-${engine}` : ''}.mp3`;
     if (!(await this.storage.exists(key))) {
       const cfg = this.config.get('podcast', { infer: true });
       const text = SAMPLES[locale] ?? SAMPLES['en-US']!;
-      const res = await this.speechFor(option.provider).synthesize({ text, language: locale, voice: option.id, engine: cfg.speechEngine });
+      const res = await this.speechFor(option.provider).synthesize({ text, language: locale, voice: option.id, engine: cfg.speechEngine, voiceEngine: engine });
       await this.storage.putObject(key, Buffer.from(res.bytes), { contentType: res.contentType });
       await this.meter.record(
         option.provider === 'heygen'
-          ? { tenantId, courseId: null, provider: 'HEYGEN', model: HEYGEN_VOICE_MODEL, unit: 'CHARACTERS', quantity: text.length, source: 'podcast_preview' }
+          ? { tenantId, courseId: null, provider: 'HEYGEN', model: heygenMeterModel(engine ?? 'heygen-voice-1'), unit: 'CHARACTERS', quantity: text.length, source: 'podcast_preview' }
           : {
               tenantId,
               courseId: null,

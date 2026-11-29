@@ -396,6 +396,8 @@ export interface VoiceLibraryItem {
   /** 'design' (da descrizione), 'clone' (da registrazione), 'account' (dell'account, senza autore registrato). */
   mode: 'design' | 'clone' | 'account';
   status: string;
+  /** Motore che legge la voce nelle puntate. */
+  engine: 'heygen-voice-1' | 'elevenlabs_v3';
   createdAt?: string;
   /** Solo per Knowkube. null = voce dell'account senza autore registrato. */
   owner?: { userId: string; name: string; email?: string; tenantId: string; tenantName: string } | null;
@@ -410,6 +412,8 @@ export interface VoiceStudioEstimate {
   previewCredits: number;
   /** Crediti per un minuto di puntata con questa voce (null se il listino non ha il prezzo). */
   perMinuteCredits: number | null;
+  /** Crediti per minuto secondo il motore che legge la voce. */
+  perMinuteByEngine?: Record<'heygen-voice-1' | 'elevenlabs_v3', number | null>;
 }
 
 /** Preventivo in crediti di un passo della generazione. */

@@ -6,6 +6,7 @@ import type {
   AdminUserView,
   ApiClient,
   CloneVoiceInput,
+  VoiceEngineId,
   AppUserRole,
   AssessmentIndexView,
   AuditEventView,
@@ -910,8 +911,11 @@ export class HttpApiClient implements ApiClient {
   listPodcastVoices(language: string) {
     return this.request<PodcastVoiceOption[]>(`/podcasts/voices?language=${encodeURIComponent(language)}`);
   }
-  previewPodcastVoice(voiceId: string, provider: PodcastVoiceProvider, language: string) {
-    return this.request<{ url: string }>('/podcasts/voices/preview', { method: 'POST', body: JSON.stringify({ voiceId, provider, language }) });
+  previewPodcastVoice(voiceId: string, provider: PodcastVoiceProvider, language: string, engine?: VoiceEngineId) {
+    return this.request<{ url: string }>('/podcasts/voices/preview', { method: 'POST', body: JSON.stringify({ voiceId, provider, language, engine }) });
+  }
+  setPodcastVoiceEngine(voiceId: string, engine: VoiceEngineId) {
+    return this.request<{ engine: VoiceEngineId }>(`/podcasts/voices/${encodeURIComponent(voiceId)}/engine`, { method: 'PUT', body: JSON.stringify({ engine }) });
   }
   getPodcastVoiceCapabilities() {
     return this.request<{ design: boolean; manageAll?: boolean }>('/podcasts/voices/capabilities');

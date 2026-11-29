@@ -871,6 +871,8 @@ model PodcastVoice {
   description String?
   /// Clonazione: dichiarazione che la voce è dell'utente o che la persona ha dato il consenso.
   consentAt   DateTime?
+  /// Motore che legge la voce: 'heygen-voice-1' | 'elevenlabs_v3'. null = predefinito (da descrizione: heygen-voice-1).
+  engine      String?
   createdAt   DateTime  @default(now())
 
   @@index([tenantId, userId])

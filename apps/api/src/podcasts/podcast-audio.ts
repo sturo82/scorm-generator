@@ -233,27 +233,25 @@ export function scriptChars(script: { turns: Array<{ text: string }> }): number 
 /** Caratteri medi per parola in italiano (spazi compresi), per stimare il costo dell'audio prima di scrivere il copione. */
 export const CHARS_PER_WORD = 6.5;
 
+/** Come viene letta una voce: Polly, HeyGen Voice 1, o ElevenLabs (via HeyGen). Decide costo e crediti. */
+export type AudioKind = 'polly' | 'heygen' | 'elevenlabs';
+
 /**
- * Peso di un carattere nel credito `audio_narration`, per fornitore. `audio_narration` è prezzato su
- * Polly generativa ($30 per milione); le voci HeyGen (anche col motore ElevenLabs v3) costano circa
- * $140 per milione (misurato): contano 140/30 volte, così il margine resta quello di Polly.
+ * Peso di un carattere nel credito `audio_narration`. `audio_narration` è prezzato su Polly
+ * generativa ($30 per milione). HeyGen Voice 1 costa $15 per milione: conta come Polly (il
+ * prezzo al cliente non scende sotto quello di Polly). ElevenLabs via HeyGen costa circa $140
+ * per milione (misurato): conta 140/30 volte, così il margine resta quello di Polly.
  */
-export const AUDIO_WEIGHT: Record<'polly' | 'heygen', number> = { polly: 1, heygen: 140 / 30 };
+export const AUDIO_WEIGHT: Record<AudioKind, number> = { polly: 1, heygen: 1, elevenlabs: 140 / 30 };
 
-/** Unità `audio_narration` (migliaia di caratteri pesati per fornitore) di un copione. */
-export function scriptAudioUnits(script: { turns: Array<{ host: string; text: string }> }, providerOf: (host: string) => 'polly' | 'heygen'): number {
-  return script.turns.reduce((n, t) => n + t.text.length * AUDIO_WEIGHT[providerOf(t.host)], 0) / 1000;
-}
-
-/** Fornitore della voce di ogni partecipante (Polly se il partecipante non c'è più). */
-export function podcastProviderOf(hosts: Array<{ key: string; voice: { provider: 'polly' | 'heygen' } }>): (host: string) => 'polly' | 'heygen' {
-  const map = new Map(hosts.map((h) => [h.key, h.voice.provider]));
-  return (host) => map.get(host) ?? 'polly';
+/** Unità `audio_narration` (migliaia di caratteri pesati per come è letta la voce) di un copione. */
+export function scriptAudioUnits(script: { turns: Array<{ host: string; text: string }> }, kindOf: (host: string) => AudioKind): number {
+  return script.turns.reduce((n, t) => n + t.text.length * AUDIO_WEIGHT[kindOf(t.host)], 0) / 1000;
 }
 
 /** Peso medio dei partecipanti, per stimare l'audio prima che esista il copione. */
-export function hostsAudioWeight(hosts: Array<{ voice: { provider: 'polly' | 'heygen' } }>): number {
-  return hosts.length === 0 ? 1 : hosts.reduce((n, h) => n + AUDIO_WEIGHT[h.voice.provider], 0) / hosts.length;
+export function hostsAudioWeight(kinds: AudioKind[]): number {
+  return kinds.length === 0 ? 1 : kinds.reduce((n, k) => n + AUDIO_WEIGHT[k], 0) / kinds.length;
 }
 
 /** Quanto si stringono o si allungano le pause secondo l'energia della conversazione. */

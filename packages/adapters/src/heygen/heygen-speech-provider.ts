@@ -38,6 +38,9 @@ interface VoicesPage {
   next_token?: string | null;
 }
 
+/** Nome del motore «modello HeyGen» (endpoint /v3/models/audio/tts). */
+export const HEYGEN_MODEL_ENGINE = 'heygen-voice-1';
+
 /** Il motore scelto non accetta la voce o il testo: si ripiega sul modello HeyGen. */
 class EngineRejected extends Error {}
 
@@ -201,7 +204,9 @@ export class HeygenSpeechProvider implements SpeechProvider {
 
   async synthesize(input: SpeechSynthesizeInput): Promise<SpeechSynthesizeResult> {
     if (!input.voice) throw new ProviderUnavailableError('HeyGen: manca la voce');
-    const engine = this.opts.engine?.trim();
+    // 'heygen-voice-1' (o vuoto) = modello HeyGen; un altro nome = motore dell'endpoint /v3/voices/speech.
+    const chosen = (input.voiceEngine ?? this.opts.engine ?? '').trim();
+    const engine = chosen === HEYGEN_MODEL_ENGINE ? '' : chosen;
     if (!engine || this.engineUnsupported.has(input.voice)) return this.speak(input, undefined);
     try {
       return await this.speak(input, engine);

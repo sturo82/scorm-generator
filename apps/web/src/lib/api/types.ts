@@ -34,6 +34,9 @@ import type {
  * specifiche delle risposte REST.
  */
 
+/** Motore che legge una voce HeyGen. */
+export type VoiceEngineId = 'heygen-voice-1' | 'elevenlabs_v3';
+
 /** Clonazione di una voce da una registrazione (studio voci). */
 export interface CloneVoiceInput {
   file: Blob;
@@ -837,7 +840,8 @@ export interface ApiClient {
   estimateNewPodcast(minutes: number, podcastId?: string): Promise<PodcastEstimateView>;
   estimatePodcast(id: string): Promise<PodcastEstimateView>;
   listPodcastVoices(language: string): Promise<PodcastVoiceOption[]>;
-  previewPodcastVoice(voiceId: string, provider: PodcastVoiceProvider, language: string): Promise<{ url: string }>;
+  previewPodcastVoice(voiceId: string, provider: PodcastVoiceProvider, language: string, engine?: VoiceEngineId): Promise<{ url: string }>;
+  setPodcastVoiceEngine(voiceId: string, engine: VoiceEngineId): Promise<{ engine: VoiceEngineId }>;
   getPodcastVoiceCapabilities(): Promise<{ design: boolean; manageAll?: boolean }>;
   getVoiceLibrary(): Promise<VoiceLibraryItem[]>;
   designPodcastVoice(input: { name: string; description: string; language: string }): Promise<{ voiceId: string }>;

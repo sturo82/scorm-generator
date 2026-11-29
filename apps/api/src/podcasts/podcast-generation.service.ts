@@ -25,10 +25,10 @@ import { formatContext } from '../generation/prompts.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OBJECT_STORAGE } from '../providers/provider.constants.js';
-import { AUDIO_WEIGHT, CHARS_PER_WORD, ENERGY_SPEED, assembleDialogue, energyFactors, podcastProviderOf, scriptAudioUnits, smoothEnergies, textForVoice, tidyScript } from './podcast-audio.js';
+import { AUDIO_WEIGHT, CHARS_PER_WORD, ENERGY_SPEED, assembleDialogue, energyFactors, scriptAudioUnits, type AudioKind, smoothEnergies, textForVoice, tidyScript } from './podcast-audio.js';
 import { IDEAS_SCHEMA, REVIEW_SCHEMA, SCRIPT_SCHEMA, ideasPrompt, reviewPrompt, scriptPrompt } from './podcast-prompts.js';
 import { PODCAST_FEED, PODCAST_LLM } from './podcast.constants.js';
-import { HEYGEN_VOICE_MODEL, PodcastVoicesService, podcastLocale } from './podcast-voices.service.js';
+import { HEYGEN_VOICE_MODEL, PodcastVoicesService, heygenMeterModel, podcastLocale } from './podcast-voices.service.js';
 
 const LEASE_MS = 5 * 60_000;
 const HEARTBEAT_MS = 60_000;
@@ -433,8 +433,8 @@ export class PodcastGenerationService implements OnModuleInit {
         throw new BadRequestException(`La voce di ${h.name} non è disponibile per questa lingua: sceglierne un'altra`);
       }
     }
-    const providerOf = podcastProviderOf(hosts);
-    const units = todo.reduce((n, e) => n + scriptAudioUnits(PodcastScript.parse(e.script), providerOf), 0);
+    const reading = await this.voices.readingOf(hosts);
+    const units = todo.reduce((n, e) => n + scriptAudioUnits(PodcastScript.parse(e.script), (h) => reading(h).kind), 0);
     const reservation = await this.billing.reserve(tenantId, `kscorm:podcast-audio:${podcastId}:${randomUUID()}`, [
       { feature: 'audio_narration', units: this.margin(units) },
     ]);
@@ -493,7 +493,9 @@ export class PodcastGenerationService implements OnModuleInit {
     const energy = PodcastBrief.parse(podcast.brief).energy;
     // Velocità: quella scelta per il partecipante o, in mancanza, quella dell'energia della serie.
     const hostSpeed = new Map(hosts.map((h) => [h.key, h.speed ?? ENERGY_SPEED[energy]]));
-    const charsBy: Record<'polly' | 'heygen', number> = { polly: 0, heygen: 0 };
+    const charsBy: Record<AudioKind, number> = { polly: 0, heygen: 0, elevenlabs: 0 };
+    // Motore di ogni voce HeyGen (scelto nello studio): HeyGen Voice 1 o ElevenLabs v3.
+    const reading = await this.voices.readingOf(hosts);
     const energies = smoothEnergies(script.turns);
     for (const [ti, turn] of script.turns.entries()) {
       const voice = voiceOf.get(turn.host)!;
@@ -503,9 +505,10 @@ export class PodcastGenerationService implements OnModuleInit {
       const speed = (hostSpeed.get(turn.host) ?? 1) * energyFactors(energies[ti]!).speed * jitter;
       const spoken = textForVoice(turn, voice.provider, podcast.language);
       // HeyGen accelera la voce da sé (resa migliore); con Polly si accelera nel montaggio, se c'è ffmpeg.
-      const res = await this.synthWithRetry(this.voices.speechFor(voice.provider), spoken, locale, voice.id, cfg.speechEngine, voice.provider === 'heygen' ? speed : undefined);
+      const read = reading(turn.host);
+      const res = await this.synthWithRetry(this.voices.speechFor(voice.provider), spoken, locale, voice.id, cfg.speechEngine, voice.provider === 'heygen' ? speed : undefined, read.engine);
       parts.push({ bytes: res.bytes, text: turn.text, overlap: turn.overlap, host: turn.host, tempo: voice.provider === 'heygen' ? undefined : speed, energy: energies[ti] });
-      charsBy[voice.provider] += spoken.length;
+      charsBy[read.kind] += spoken.length;
     }
     const { audio, timings, durationMs } = await assembleDialogue(parts, energy);
     const key = `podcasts/${tenantId}/${podcast.id}/${e.id}.mp3`;
@@ -520,16 +523,14 @@ export class PodcastGenerationService implements OnModuleInit {
       source: 'podcast_audio',
       region: cfg.speechRegion,
     });
-    await this.meter.record({
-      tenantId,
-      courseId: null,
-      provider: 'HEYGEN',
-      model: HEYGEN_VOICE_MODEL,
-      unit: 'CHARACTERS',
-      quantity: charsBy.heygen,
-      source: 'podcast_audio',
-    });
-    const units = (charsBy.polly * AUDIO_WEIGHT.polly + charsBy.heygen * AUDIO_WEIGHT.heygen) / 1000;
+    for (const [kind, model] of [
+      ['heygen', HEYGEN_VOICE_MODEL],
+      ['elevenlabs', heygenMeterModel('elevenlabs_v3')],
+    ] as const) {
+      if (charsBy[kind] === 0) continue;
+      await this.meter.record({ tenantId, courseId: null, provider: 'HEYGEN', model, unit: 'CHARACTERS', quantity: charsBy[kind], source: 'podcast_audio' });
+    }
+    const units = (Object.keys(charsBy) as AudioKind[]).reduce((n, k) => n + charsBy[k] * AUDIO_WEIGHT[k], 0) / 1000;
     await this.prisma.podcastEpisode.update({
       where: { id: e.id },
       data: {
@@ -548,11 +549,11 @@ export class PodcastGenerationService implements OnModuleInit {
   }
 
   /** Una battuta: fino a 3 tentativi con attesa crescente (limiti di frequenza o errori passeggeri). */
-  private async synthWithRetry(speech: SpeechProvider, text: string, language: string, voice: string, engine: 'standard' | 'neural' | 'generative', speed?: number) {
+  private async synthWithRetry(speech: SpeechProvider, text: string, language: string, voice: string, engine: 'standard' | 'neural' | 'generative', speed?: number, voiceEngine?: string) {
     let last: unknown;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        return await speech.synthesize({ text, language, voice, engine, speed });
+        return await speech.synthesize({ text, language, voice, engine, speed, voiceEngine });
       } catch (err) {
         last = err;
         await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));

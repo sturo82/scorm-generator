@@ -22,6 +22,11 @@ export interface SpeechSynthesizeInput {
    */
   engine?: 'standard' | 'neural' | 'generative';
   /**
+   * Motore del fornitore per questa richiesta, se ne ha più d'uno (HeyGen: 'heygen-voice-1' o
+   * 'elevenlabs_v3'). Se assente vale quello configurato nel provider.
+   */
+  voiceEngine?: string;
+  /**
    * Se true, `text` è markup SSML (racchiuso in <speak>…</speak>): il provider
    * lo passa a Polly come TextType=ssml. Permette pause (<break>) e intonazione
    * (<prosody>) per un parlato con respiro. I word-marks restano coerenti (le
