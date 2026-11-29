@@ -176,6 +176,32 @@ export class PodcastVoicesService {
   }
 
   /** Si possono creare voci (da descrizione o clonandole) se HeyGen è configurato: vale per ogni utente. */
+  /**
+   * Chi può creare voci nuove. L'account HeyGen ha un numero massimo di voci (piano gratuito: 10)
+   * condiviso da tutti: finché non c'è un piano con più posti, solo Knowkube; con
+   * VOICE_STUDIO_ALL_USERS=true lo studio si apre a tutti gli utenti.
+   */
+  canCreate(tenantId: string): boolean {
+    return this.canDesign() && (this.isPlatform(tenantId) || process.env['VOICE_STUDIO_ALL_USERS'] === 'true');
+  }
+
+  private assertCanCreate(tenantId: string): void {
+    if (!this.canCreate(tenantId)) throw new ForbiddenException('Per ora la creazione di voci nuove è riservata allo staff Knowkube.');
+  }
+
+  /** Errore di HeyGen «posti voce esauriti»: messaggio chiaro per chi crea la voce. */
+  private slotsMessage(err: unknown, tenantId: string): never {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/numero massimo di voci/.test(msg)) {
+      throw new BadRequestException(
+        this.isPlatform(tenantId)
+          ? 'Posti voce esauriti sull\u2019account HeyGen (piano gratuito: 10 voci). Elimina una voce che non serve o passa a un piano con più voci.'
+          : 'Posti voce esauriti: al momento non si possono creare voci nuove. Riprova più tardi.',
+      );
+    }
+    throw err;
+  }
+
   canDesign(): boolean {
     return this.heygen !== null && 'designVoice' in this.heygen && 'cloneVoice' in this.heygen;
   }
@@ -213,7 +239,7 @@ export class PodcastVoicesService {
       voiceId = await create();
     } catch (err) {
       await this.billing.release(tenantId, reservation).catch(() => undefined);
-      throw err;
+      this.slotsMessage(err, tenantId);
     }
     await this.billing.settle(tenantId, reservation).catch((err) => this.logger.warn(`Addebito creazione voce ${voiceId}: ${err instanceof Error ? err.message : err}`));
     return voiceId;
@@ -221,6 +247,7 @@ export class PodcastVoicesService {
 
   /** Avvia la creazione di una voce HeyGen da una descrizione. */
   async designVoice(tenantId: string, userId: string, input: { name: string; description: string; language: string }): Promise<{ voiceId: string }> {
+    this.assertCanCreate(tenantId);
     await this.assertQuota(tenantId, userId);
     const locale = podcastLocale(input.language);
     const voiceId = await this.charged(tenantId, async () => {
@@ -238,6 +265,7 @@ export class PodcastVoicesService {
     userId: string,
     input: { name: string; language: string; audio: { bytes: Uint8Array; contentType: string }; similarity?: CloneSimilarity; removeNoise?: boolean; consent: boolean },
   ): Promise<{ voiceId: string }> {
+    this.assertCanCreate(tenantId);
     const studio = this.studio();
     if (!input.consent) throw new BadRequestException('Conferma che la voce è tua o che la persona ha dato il consenso a clonarla');
     const type = input.audio.contentType.toLowerCase();

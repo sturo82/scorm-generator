@@ -786,7 +786,7 @@ function ReadyPanel({
 }
 
 /** Le voci dello studio: ascolto ed eliminazione. Knowkube le vede tutte, raggruppate per autore. */
-function VoiceLibrary({ language }: { language: string }) {
+export function VoiceLibrary({ language }: { language: string }) {
   const toast = useToast();
   const qc = useQueryClient();
   const caps = usePodcastVoiceCapabilities();

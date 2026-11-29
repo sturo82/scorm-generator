@@ -70,7 +70,7 @@ export class PodcastsController {
   /** Se si possono creare voci nuove (HeyGen) e se si vedono tutte le voci (Knowkube). */
   @Get('voices/capabilities')
   voiceCapabilities(@CurrentContext() ctx: AuthContext) {
-    return { design: this.voices.canDesign(), manageAll: this.voices.isPlatform(ctx.tenant.tenantId) };
+    return { design: this.voices.canCreate(ctx.tenant.tenantId), library: this.voices.canDesign(), manageAll: this.voices.isPlatform(ctx.tenant.tenantId) };
   }
 
   /** Crea una voce nuova da una descrizione. */

@@ -918,7 +918,7 @@ export class HttpApiClient implements ApiClient {
     return this.request<{ engine: VoiceEngineId }>(`/podcasts/voices/${encodeURIComponent(voiceId)}/engine`, { method: 'PUT', body: JSON.stringify({ engine }) });
   }
   getPodcastVoiceCapabilities() {
-    return this.request<{ design: boolean; manageAll?: boolean }>('/podcasts/voices/capabilities');
+    return this.request<{ design: boolean; library?: boolean; manageAll?: boolean }>('/podcasts/voices/capabilities');
   }
   designPodcastVoice(input: { name: string; description: string; language: string }) {
     return this.request<{ voiceId: string }>('/podcasts/voices/design', { method: 'POST', body: JSON.stringify(input) });

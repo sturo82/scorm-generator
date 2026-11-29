@@ -104,7 +104,7 @@ export default function PodcastsPage() {
         description="Le tue serie audio con due conduttori. Organizzale in cartelle e trovale con la ricerca."
         actions={
           <div className="flex items-center gap-2">
-            {voiceCaps.data?.design && (
+            {(voiceCaps.data?.design || voiceCaps.data?.library) && (
               <Button variant="outline" asChild>
                 <Link href="/podcasts/voci">
                   <AudioLines className="size-4" /> Studio voci
