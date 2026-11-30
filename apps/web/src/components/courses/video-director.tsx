@@ -214,10 +214,16 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
   const corner: PipPosition = d.layout === 'pip' ? (d.slidePositions[key] ?? d.pipPosition) : (d.slidePositions[key] ?? auto?.corner ?? 'bottom-right');
   const ownLook = d.slideLooks[key];
   const ownFrame = d.slideFrames[key];
-  const hasOwn = Boolean((ownLook && Object.keys(ownLook).length) || (ownFrame && Object.keys(ownFrame).length));
+  // Nel layout pip l'angolo scelto per una sola slide è anch'esso un'impostazione propria della slide.
+  const ownCorner = d.layout === 'pip' ? d.slidePositions[key] : undefined;
+  const hasOwn = Boolean((ownLook && Object.keys(ownLook).length) || (ownFrame && Object.keys(ownFrame).length) || ownCorner);
   const effLook = slideAvatarLook(d.avatarLook, ownLook);
   const effFrame = slideAvatarFrame(d.avatarFrame, ownFrame);
-  const customCount = new Set([...Object.keys(compact(d.slideLooks)), ...Object.keys(compact(d.slideFrames))]).size;
+  const customCount = new Set([
+    ...Object.keys(compact(d.slideLooks)),
+    ...Object.keys(compact(d.slideFrames)),
+    ...(d.layout === 'pip' ? Object.keys(d.slidePositions) : []),
+  ]).size;
   const g = stageGeometry(d, effLook, shot, corner);
   const overlay = d.layout === 'pip' || (d.layout === 'dynamic' && (shot === 'focus' || shot === 'mini'));
   const sc = stageW / STAGE_W;
@@ -237,13 +243,29 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
     scope === 'slide'
       ? set({ slideFrames: { ...d.slideFrames, [key]: { ...(d.slideFrames[key] ?? {}), ...patch } } })
       : set({ avatarFrame: { ...d.avatarFrame, ...patch } });
+  /**
+   * Angolo dell'avatar. Layout pip: per tutte le slide (default del video) o, con «Solo slide N»,
+   * solo per questa. Layout dinamico: sempre per la slide (ognuna ha il suo angolo automatico).
+   */
+  const setCorner = (c: PipPosition | undefined) => {
+    if (d.layout === 'pip' && scope === 'all') {
+      set({ pipPosition: c ?? d.pipPosition });
+      return;
+    }
+    const next = { ...d.slidePositions };
+    if (c && !(d.layout === 'pip' && c === d.pipPosition)) next[key] = c;
+    else delete next[key];
+    set({ slidePositions: next });
+  };
   /** Toglie le modifiche proprie della slide: torna alle impostazioni generali. */
   const clearOwn = () => {
     const looks = { ...d.slideLooks };
     const frames = { ...d.slideFrames };
     delete looks[key];
     delete frames[key];
-    set({ slideLooks: looks, slideFrames: frames });
+    const positions = { ...d.slidePositions };
+    if (d.layout === 'pip') delete positions[key];
+    set({ slideLooks: looks, slideFrames: frames, slidePositions: positions });
   };
   /** Le impostazioni di questa slide diventano quelle di tutto il video. */
   const promoteOwn = () => {
@@ -251,7 +273,16 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
     const frames = { ...d.slideFrames };
     delete looks[key];
     delete frames[key];
-    set({ avatarLook: effLook, avatarFrame: effFrame, slideLooks: looks, slideFrames: frames });
+    const positions = { ...d.slidePositions };
+    if (d.layout === 'pip') delete positions[key];
+    set({
+      avatarLook: effLook,
+      avatarFrame: effFrame,
+      slideLooks: looks,
+      slideFrames: frames,
+      slidePositions: positions,
+      ...(d.layout === 'pip' && ownCorner ? { pipPosition: ownCorner } : {}),
+    });
     setScope('all');
   };
 
@@ -452,27 +483,10 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
                 />
               </Field>
             )}
-            {overlay && (
-              <Field label={d.layout === 'pip' ? 'Angolo dell’avatar' : `Angolo nella slide ${current.index}`}>
-                <CornerGrid
-                  value={d.layout === 'pip' ? d.pipPosition : d.slidePositions[key]}
-                  auto={d.layout === 'dynamic' ? (auto?.corner ?? 'bottom-right') : undefined}
-                  onChange={(c) => {
-                    if (d.layout === 'pip') set({ pipPosition: c ?? d.pipPosition });
-                    else {
-                      const next = { ...d.slidePositions };
-                      if (c) next[key] = c;
-                      else delete next[key];
-                      set({ slidePositions: next });
-                    }
-                  }}
-                />
-              </Field>
-            )}
           </Section>
 
           <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Avatar e immagine: dove applicare</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Posizione, avatar e immagine: dove applicare</p>
             <Segmented
               options={[
                 { id: 'all', label: 'Tutte le slide' },
@@ -503,6 +517,18 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
               </p>
             )}
           </div>
+
+          {overlay && (
+            <Section title={d.layout === 'pip' && scope === 'all' ? 'Posizione' : `Posizione · slide ${current.index}`}>
+              <Field label={d.layout === 'pip' && scope === 'all' ? 'Angolo dell’avatar in tutte le slide' : `Angolo nella slide ${current.index}`}>
+                <CornerGrid
+                  value={d.layout === 'pip' ? (scope === 'slide' ? (d.slidePositions[key] ?? d.pipPosition) : d.pipPosition) : d.slidePositions[key]}
+                  auto={d.layout === 'dynamic' ? (auto?.corner ?? 'bottom-right') : undefined}
+                  onChange={setCorner}
+                />
+              </Field>
+            </Section>
+          )}
 
           <Section title={scope === 'slide' ? `Avatar · slide ${current.index}` : 'Avatar'}>
             <Range
