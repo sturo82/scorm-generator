@@ -1,4 +1,5 @@
 'use client';
+import { HelpLink } from '@/components/help/help-link';
 import * as React from 'react';
 import { PageHeader } from '@/components/app/page-header';
 import { Card, CardContent } from '@/components/ui/card';
@@ -22,6 +23,7 @@ export default function NewAvatarVideoPage() {
       <PageHeader
         title="Nuovo video avatar da video"
         description="Carica i tuoi video (anche senza audio): l’avatar li racconta, con la knowledge che scegli per ogni capitolo."
+        actions={<HelpLink guide="video-video">Guida passo per passo</HelpLink>}
       />
       <Card>
         <CardContent className="space-y-5 p-5">

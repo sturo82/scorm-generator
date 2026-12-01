@@ -1,4 +1,5 @@
 'use client';
+import { HelpLink } from '@/components/help/help-link';
 import * as React from 'react';
 import { PageHeader } from '@/components/app/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,7 +13,11 @@ export default function VideoStudioPage() {
   }, []);
   return (
     <>
-      <PageHeader title="Studio video" description="Rivedi il video, correggi i copioni, cambia la regia e scaricalo." />
+      <PageHeader
+        title="Studio video"
+        description="Rivedi il video, correggi i copioni, cambia la regia e scaricalo."
+        actions={<HelpLink guide="studio-copioni">Come funziona?</HelpLink>}
+      />
       {importId === null ? (
         <Skeleton className="h-96 w-full" />
       ) : importId ? (

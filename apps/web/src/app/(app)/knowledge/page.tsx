@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { PageHeader } from '@/components/app/page-header';
+import { HelpLink } from '@/components/help/help-link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -75,6 +76,7 @@ export default function KnowledgePage() {
       <PageHeader
         title="Knowledge base"
         description="Carica documenti per dare contesto all'AI. La knowledge globale è riusabile da tutti i corsi; le fonti di un corso sono i contenuti su cui quel corso è costruito."
+        actions={<HelpLink guide="knowledge">Come si usa?</HelpLink>}
       />
 
       {/* Selettore vista: Globale vs fonti di un corso specifico. */}

@@ -1,5 +1,6 @@
 'use client';
 
+import { HelpLink } from '@/components/help/help-link';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -318,6 +319,7 @@ export default function NewCoursePage() {
       <PageHeader
         title="Nuovo corso"
         description="Parti da un argomento o dal tuo materiale: prepariamo struttura e brief, poi scegli il formato di ogni lezione."
+        actions={<HelpLink guide="scegliere">Quale scelgo?</HelpLink>}
       />
 
       <div className="mx-auto max-w-2xl">

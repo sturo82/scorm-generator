@@ -1,4 +1,4 @@
-import { BookOpen, Database, LayoutDashboard, Palette, Gauge, Mic, ScrollText, Settings, Video, Wallet } from 'lucide-react';
+import { BookOpen, Database, LayoutDashboard, LifeBuoy, Palette, Gauge, Mic, ScrollText, Settings, Video, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppUserRole } from '@/lib/api/types';
 
@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/usage', label: 'Utilizzo', icon: Gauge },
   { href: '/wallet', label: 'Wallet', icon: Wallet, requiresWallet: true },
   { href: '/audit', label: 'Audit', icon: ScrollText },
+  { href: '/help', label: 'Guida', icon: LifeBuoy },
   { href: '/settings', label: 'Impostazioni', icon: Settings },
 ];
 

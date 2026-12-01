@@ -1,0 +1,963 @@
+/**
+ * Contenuto della Guida in-app. I testi seguono le etichette reali dell'interfaccia: quando
+ * cambia un'etichetta, va aggiornata anche qui.
+ *
+ * Marcatori nei testi:
+ *  - `**Etichetta**`   → nome di un pulsante, scheda o campo (si vede come "chip");
+ *  - `__parola__`      → enfasi nel testo (grassetto);
+ *  - `[[id|testo]]`    → rimando a un'altra guida.
+ */
+export type GuideIcon =
+  | 'compass'
+  | 'layers'
+  | 'coins'
+  | 'topic'
+  | 'files'
+  | 'slides'
+  | 'video'
+  | 'library'
+  | 'podcast'
+  | 'avatar'
+  | 'reopen'
+  | 'edit'
+  | 'knowledge'
+  | 'test'
+  | 'script'
+  | 'timeline'
+  | 'director'
+  | 'publish'
+  | 'brand'
+  | 'help';
+
+export interface HelpStep {
+  text: string;
+  /** Spiegazione in più, sotto il passo. */
+  detail?: string;
+}
+
+export type HelpBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'steps'; title?: string; items: HelpStep[] }
+  | { kind: 'list'; title?: string; items: string[] }
+  | { kind: 'table'; head: string[]; rows: string[][] }
+  | { kind: 'callout'; tone: 'tip' | 'warn' | 'cost' | 'info'; title?: string; text: string };
+
+export interface HelpGuide {
+  id: string;
+  category: string;
+  title: string;
+  /** Una frase: a cosa serve questa guida. */
+  summary: string;
+  icon: GuideIcon;
+  /** Tempo indicativo di lettura/esecuzione. */
+  time?: string;
+  cost?: 'free' | 'credits';
+  /** Cosa serve prima di iniziare. */
+  needs?: string[];
+  blocks: HelpBlock[];
+  /** Pulsante «Vai a …» che porta alla pagina giusta. */
+  action?: { label: string; href: string };
+  related?: string[];
+  /** Parole che l'utente potrebbe cercare e che non compaiono nel testo. */
+  keywords?: string[];
+}
+
+export interface HelpCategory {
+  id: string;
+  title: string;
+  hint: string;
+}
+
+export const HELP_CATEGORIES: HelpCategory[] = [
+  { id: 'start', title: 'Per iniziare', hint: 'La mappa della piattaforma e come scegliere.' },
+  { id: 'create', title: 'Creare', hint: 'Corsi, video con avatar e podcast, passo per passo.' },
+  { id: 'edit', title: 'Modificare e rigenerare', hint: 'Rientrare, cambiare, rifare solo ciò che serve.' },
+  { id: 'video', title: 'Studio video', hint: 'Copioni, linea del tempo e regia dei video con avatar.' },
+  { id: 'publish', title: 'Pubblicare', hint: 'Anteprima, SCORM, brand.' },
+  { id: 'help', title: 'Se qualcosa non va', hint: 'I messaggi più comuni e cosa fare.' },
+];
+
+/** «Cosa vuoi fare?»: le richieste più frequenti, ognuna porta a una guida. */
+export const HELP_TASKS: Array<{ label: string; guide: string }> = [
+  { label: 'Creare un corso da un argomento', guide: 'corso-argomento' },
+  { label: 'Creare un corso con i miei documenti', guide: 'corso-materiale' },
+  { label: 'Trasformare le mie slide in un video con avatar', guide: 'video-slide' },
+  { label: 'Creare un video con avatar dai miei video', guide: 'video-video' },
+  { label: 'Rientrare in un corso o video per modificarlo', guide: 'rientrare' },
+  { label: 'Rigenerare una lezione', guide: 'modifica-lezione' },
+  { label: 'Usare o cambiare la knowledge', guide: 'knowledge' },
+  { label: 'Esportare il corso in SCORM', guide: 'pubblica' },
+];
+
+export const HELP_GUIDES: HelpGuide[] = [
+  // ---------------------------------------------------------------- Per iniziare
+  {
+    id: 'mappa',
+    category: 'start',
+    title: 'Come è fatta la piattaforma',
+    summary: 'Cosa trovi in ogni voce del menu a sinistra.',
+    icon: 'compass',
+    time: '2 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'table',
+        head: ['Voce del menu', 'A cosa serve'],
+        rows: [
+          ['**Dashboard**', 'Le scorciatoie (**Crea e genera un corso**, **Carica un video**, **Crea un avatar**), gli ultimi corsi e i contatori.'],
+          ['**Corsi**', 'Tutti i tuoi corsi. Da qui ne crei di nuovi e rientri in quelli esistenti per modificarli.'],
+          ['**Knowledge**', 'I tuoi documenti (PDF, Word, PowerPoint…) che l’AI usa come fonte per scrivere corsi e copioni.'],
+          ['**Video**', 'La libreria dei video: file caricati, link esterni (YouTube, Vimeo, Twitch) e i video con avatar creati da slide o da video.'],
+          ['**Podcast**', 'Serie di podcast con voci generate, puntate e feed per Spotify e Apple Podcasts.'],
+          ['**Brand**', 'Colori e logo da applicare ai corsi e ai pacchetti.'],
+          ['**Utilizzo**', 'I consumi e le funzionalità del tuo piano.'],
+          ['**Wallet**', 'I crediti con cui si paga ciò che l’AI genera. Compare solo se i crediti sono attivi.'],
+          ['**Audit**', 'Il registro delle operazioni fatte.'],
+          ['**Impostazioni**', 'Gli **Avatar**, il **Branding** dell’azienda e gli **Utenti** (solo per gli amministratori).'],
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Puoi chiudere la pagina',
+        text: 'Le generazioni lunghe (corsi, clip con avatar, montaggi) girano sul server. Chiudi pure il browser e torna dopo: ritrovi il lavoro dove era arrivato.',
+      },
+    ],
+    related: ['scegliere', 'crediti'],
+    keywords: ['menu', 'navigazione', 'sidebar', 'iniziare', 'primo accesso'],
+  },
+  {
+    id: 'scegliere',
+    category: 'start',
+    title: 'Quale tipo di corso o lezione scelgo?',
+    summary: 'Le tre strade per creare un corso e i quattro formati di lezione, a confronto.',
+    icon: 'layers',
+    time: '3 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'table',
+        head: ['Hai…', 'Scegli', 'Cosa ottieni'],
+        rows: [
+          ['Solo un’idea o un tema', '**Da un argomento**', 'Cerchiamo le fonti migliori (notizie, testate autorevoli, Wikipedia, materiali didattici aperti) e prepariamo il corso.'],
+          ['Documenti tuoi (manuali, procedure, presentazioni)', '**Dal mio materiale**', 'Il corso nasce dai tuoi documenti della Knowledge, o da quelli che carichi sul momento.'],
+          ['Slide in PDF oppure dei video', '**Video-lezione con avatar**', 'Un avatar racconta ogni slide o ogni video, con copioni che puoi rivedere.'],
+        ],
+      },
+      {
+        kind: 'table',
+        head: ['Formato di lezione', 'Durata', 'Cosa produce'],
+        rows: [
+          ['**Lezione di studio**', '10-15 min', 'Testi brevi con immagini, slide scorrevoli, schemi, box di approfondimento e verifiche vicino al contenuto. Nessun video.'],
+          ['**Lezione con video**', '8-15 min', 'Spazio per un video portante con capitoli e trascrizione, domande durante il video, quiz e punti chiave. Il video lo aggiungi dopo: lo carichi o lo crei con un avatar.'],
+          ['**Pillola**', '2-4 min', 'Un mini-video cartoon di aggancio, spiegazione sintetica, verifica rapida e riepilogo. Il cartoon arriva qualche minuto dopo il testo.'],
+          ['**Pillola interattiva**', '3-6 min', 'Una storia a bivi con 2-3 decisioni, le conseguenze di ogni scelta e un finale con la lezione da ricordare. Una clip cartoon per ogni scena.'],
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Non è una scelta definitiva',
+        text: 'Il formato si sceglie per tutto il corso e si può cambiare lezione per lezione, anche dopo. Se non sai cosa scegliere, parti da **Lezione di studio** e cambia le singole lezioni dove serve.',
+      },
+    ],
+    related: ['corso-argomento', 'corso-materiale', 'video-slide', 'video-video'],
+    keywords: ['formato', 'pillola', 'interattiva', 'cartoon', 'differenza', 'quale'],
+  },
+  {
+    id: 'crediti',
+    category: 'start',
+    title: 'Crediti, preventivo e wallet',
+    summary: 'Come capire quanto costa una generazione prima di avviarla.',
+    icon: 'coins',
+    time: '3 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'list',
+        title: 'Le regole da ricordare',
+        items: [
+          'Creare un corso o un podcast __non costa nulla__: i crediti si usano quando generi struttura, lezioni, test, copioni, clip o audio.',
+          'Prima di generare vedi sempre un __massimo__ (es. «Al massimo N crediti»). Paghi solo quanto viene usato davvero.',
+          'Accanto ai pulsanti di generazione compare il prezzo massimo («· max N»).',
+          'Se i crediti non bastano, il pulsante resta bloccato e compare **Ricarica**, che porta al **Wallet**.',
+          'Se i crediti finiscono a metà lavoro, ricarica e riprendi: si riparte da dove ci si era fermati e ciò che è già fatto non si paga di nuovo.',
+          'Se annulli una generazione paghi solo quello che era già stato generato.',
+        ],
+      },
+      {
+        kind: 'steps',
+        title: 'Dove vedere e gestire i crediti',
+        items: [
+          { text: 'Apri **Wallet** dal menu: trovi il **Wallet personale** e il **Wallet azienda** con i relativi movimenti.' },
+          { text: 'Per ricaricare usa **Ricarica con carta**. La ricarica è riservata al titolare dell’azienda.', detail: 'Se il menu non mostra **Wallet**, i crediti non sono attivi per il tuo account.' },
+          { text: 'Per il costo di un corso già creato apri il corso e vai alla scheda **Pubblica**, poi **Crediti usati per questo corso**.' },
+        ],
+      },
+    ],
+    action: { label: 'Apri il Wallet', href: '/wallet' },
+    related: ['problemi'],
+    keywords: ['costo', 'prezzo', 'ricarica', 'saldo', 'budget', 'quanto costa', 'pagare'],
+  },
+
+  // ---------------------------------------------------------------- Creare
+  {
+    id: 'corso-argomento',
+    category: 'create',
+    title: 'Creare un corso da un argomento',
+    summary: 'Scrivi di cosa parla il corso: il resto lo prepara la piattaforma.',
+    icon: 'topic',
+    time: '5 min + generazione',
+    cost: 'credits',
+    needs: ['Un argomento (basta una frase)'],
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Dal menu apri **Corsi** e premi **Nuovo corso** (oppure usa **Crea e genera un corso** nella Dashboard).' },
+          { text: 'Nel passo **Sorgente** scegli **Da un argomento**.' },
+          {
+            text: 'Nel passo **Dettagli** scrivi **Di cosa parla il corso?** (massimo 300 caratteri).',
+            detail: 'Sono facoltativi: **A chi è rivolto?**, **Tono di voce**, **Taglio del corso** e **Lingua** (Italiano, English, Español, Français, Deutsch). Più sei preciso, più il corso è su misura.',
+          },
+          {
+            text: 'Se vuoi controllare le fonti, apri **Opzioni avanzate**: **Titolo**, **N. fonti** (da 1 a 25, di solito 12) e **Dove cercare** («Ovunque» oppure «Solo i miei feed»).',
+          },
+          {
+            text: 'Premi **Continua**: compare l’anteprima con il titolo proposto, i **Concetti chiave**, le fonti e le lezioni suggerite.',
+            detail: 'Non ti convince? **Rigenera anteprima** la rifà. Cambiando argomento, l’anteprima si invalida.',
+          },
+          { text: 'Nel passo **Formato e conferma** scegli il **Formato di default** delle lezioni.', detail: 'Vedi [[scegliere|Quale formato scelgo?]].' },
+          {
+            text: 'In **Lezioni e formato** riscrivi i titoli, togli le lezioni che non servono (cestino) o aggiungine con **Aggiungi lezione**. Cambia il formato di una singola lezione solo dove serve.',
+          },
+          { text: 'Scegli i **Test del corso** (uno a fine modulo e/o il test finale).' },
+          {
+            text: 'In **Da aggiungere dopo (facoltativo)** puoi includere **Voce narrante per ogni lezione**, **Un video con avatar per ogni lezione** e **Copertina per ogni modulo**.',
+            detail: 'Se li spunti entrano nel preventivo massimo. Se non li spunti puoi generarli più avanti con un clic.',
+          },
+          { text: 'Controlla il preventivo. Se vuoi approvare la struttura prima dei testi, spunta **Voglio rivedere la struttura prima dei contenuti**.' },
+          { text: 'Premi **Crea e genera il corso**. Vedrai la schermata di avanzamento: puoi chiudere la pagina e tornare quando vuoi.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'cost',
+        title: 'Costi',
+        text: 'L’anteprima costa una piccola operazione di testo. La generazione completa mostra un massimo prima di partire; se il saldo non basta il pulsante è bloccato (vedi [[crediti|Crediti e wallet]]).',
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Dopo la generazione',
+        text: 'Il corso si apre sulla panoramica: leggi le lezioni, guarda l’anteprima e modifica ciò che non ti convince. Vedi [[rientrare|Rientrare in un corso]] e [[modifica-lezione|Modificare e rigenerare una lezione]].',
+      },
+    ],
+    action: { label: 'Crea un corso', href: '/courses/new/' },
+    related: ['scegliere', 'rientrare', 'modifica-lezione'],
+    keywords: ['nuovo corso', 'rss', 'fonti', 'wizard', 'creare'],
+  },
+  {
+    id: 'corso-materiale',
+    category: 'create',
+    title: 'Creare un corso dai tuoi documenti',
+    summary: 'Parti da manuali, procedure o presentazioni che hai già.',
+    icon: 'files',
+    time: '5 min + generazione',
+    cost: 'credits',
+    needs: ['Uno o più documenti (PDF, Word, PowerPoint, Excel, testo…)'],
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri **Corsi**, premi **Nuovo corso**, poi nel passo **Sorgente** scegli **Dal mio materiale**.' },
+          {
+            text: 'Nel passo **Dettagli**, sotto **Scegli i documenti**, spunta i documenti della tua Knowledge già pronti.',
+            detail: 'Ne hai di nuovi? Trascinali nel riquadro qui sotto: si caricano, si elaborano e si selezionano da soli appena sono pronti.',
+          },
+          { text: 'Compila, se vuoi, **A chi è rivolto?**, **Tono di voce**, **Taglio del corso** e **Lingua**, poi premi **Continua** per vedere l’anteprima.' },
+          { text: 'Prosegui come per il corso da argomento: formato, lezioni, test, preventivo e **Crea e genera il corso**.', detail: 'Tutti i passi sono nella guida [[corso-argomento|Creare un corso da un argomento]].' },
+        ],
+      },
+      {
+        kind: 'list',
+        title: 'Formati accettati',
+        items: ['PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx)', 'Testo (.txt, .md, .html, .csv, .json, .rtf)', 'Sottotitoli (.srt, .vtt)'],
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Elaborazione dei documenti',
+        text: 'Ogni documento passa da **In coda** a **Elaborazione** a **Pronto** prima di poter essere usato: finché non è **Pronto** non puoi selezionarlo. Se compare **Errore**, apri la pagina **Knowledge** e premi **Riprocessa documento**.',
+      },
+    ],
+    action: { label: 'Crea un corso', href: '/courses/new/' },
+    related: ['knowledge', 'corso-argomento'],
+    keywords: ['documenti', 'pdf', 'upload', 'carica', 'manuale', 'materiale'],
+  },
+  {
+    id: 'video-slide',
+    category: 'create',
+    title: 'Video con avatar da un PDF di slide',
+    summary: 'Un avatar racconta ogni slide: copioni, clip, montaggio, riepilogo e quiz.',
+    icon: 'slides',
+    time: '10 min + generazione',
+    cost: 'credits',
+    needs: ['Un PDF di slide (max 50 MB, una pagina per slide)', 'Un avatar già pronto (vedi [[avatar-voci|Avatar e voci]])'],
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri **Corsi**, premi **Nuovo corso** e nel passo **Sorgente** scegli **Video-lezione con avatar**.' },
+          {
+            text: 'Nel passo **Dettagli** scrivi il **Titolo del corso** e scegli la **Lingua del corso**.',
+            detail: 'I copioni saranno scritti in questa lingua, anche se le slide sono in un’altra.',
+          },
+          {
+            text: 'Nel passo **Materiale e avatar** trascina il PDF delle slide.',
+            detail: 'Il PDF viene convertito in immagini. Con molte pagine può volerci qualche minuto: non chiudere la pagina. Quando è pronto vedi «N slide pronte».',
+          },
+          { text: 'In **2. Chi le racconta** scegli l’avatar, la qualità e la voce.' },
+          {
+            text: 'In **3. Arricchisci con la tua knowledge** (facoltativo) spunta i documenti che l’AI può usare per completare i copioni.',
+            detail: 'Compare solo se hai documenti pronti. Vedi [[knowledge|Usare la knowledge]].',
+          },
+          {
+            text: 'Lascia spuntato **Voglio rivedere i copioni prima di generare i video**: le clip con l’avatar sono la parte che costa di più, meglio controllare prima i testi.',
+          },
+          { text: 'Per presentazioni lunghe spunta **Dividi in sezioni, ognuna con il suo quiz**.' },
+          { text: 'Leggi il preventivo («Al massimo N crediti per circa X min di video») e premi **Crea e genera il corso**.', detail: 'Il pulsante dice **Scegli un avatar** finché non ne hai scelto uno.' },
+          {
+            text: 'Quando la generazione si ferma per la revisione leggi i copioni, correggili e premi **Continua con i video**.',
+          },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Cosa succede dopo',
+        text: 'Il server scrive i copioni, genera una clip con l’avatar per ogni slide, monta il video e prepara riepilogo e quiz. Alla fine lo trovi nell’anteprima del corso, pronto da rivedere e modificare nello [[studio-copioni|Studio video]].',
+      },
+    ],
+    action: { label: 'Crea un video-lezione', href: '/courses/new/' },
+    related: ['studio-copioni', 'studio-regia', 'avatar-voci'],
+    keywords: ['pdf', 'slide', 'powerpoint', 'avatar', 'copioni', 'heygen', 'presentazione'],
+  },
+  {
+    id: 'video-video',
+    category: 'create',
+    title: 'Video con avatar dai tuoi video',
+    summary: 'Ogni video diventa un capitolo raccontato dall’avatar, anche senza audio e con knowledge per capitolo.',
+    icon: 'video',
+    time: '10 min + generazione',
+    cost: 'credits',
+    needs: ['Uno o più video MP4, WebM o MOV (fino a 1080p e 150 MB ciascuno)', 'Un avatar già pronto'],
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Parti da **Corsi** → **Nuovo corso** → **Video-lezione con avatar** (per un video fuori da un corso vedi [[video-libreria|Video della libreria]]).' },
+          { text: 'Dopo titolo e lingua, nel passo **Materiale e avatar** trascina i video. Il tipo di file viene riconosciuto da solo.' },
+          {
+            text: 'Ogni video diventa un __capitolo__. Mettili nell’ordine in cui vanno raccontati con **Sposta su** e **Sposta giù**; **Togli il capitolo** lo elimina.',
+            detail: 'Al massimo 40 capitoli.',
+          },
+          {
+            text: 'Per ogni capitolo scegli come nasce il copione:',
+            detail: '**L’AI guarda il video**: scrive dal contenuto, funziona anche senza audio. **Indicazione per l’AI**: scrivi due righe su cosa deve dire. **Scrivo io**: scrivi il copione esatto, e una barra ti dice se sta nella durata.',
+          },
+          {
+            text: 'In **Audio originale del video** scegli **Muto** (si sente solo l’avatar) oppure **In sottofondo** (l’audio del video resta a volume basso sotto la voce).',
+            detail: 'Se il video non ha audio, la piattaforma lo rileva e lo scrive: la scelta non serve. Se il rilevamento sbaglia, usa **Ha l’audio**.',
+          },
+          {
+            text: 'Se il video ha il parlato, spunta **Usa il parlato del video per scrivere il copione**: il video viene trascritto e l’AI riformula ciò che dice.',
+            detail: 'La trascrizione si paga in crediti, al minuto di video, e compare nel preventivo.',
+          },
+          {
+            text: 'Apri **Knowledge del capitolo** per scegliere documenti solo per quel capitolo, oppure premi **Carica un documento** per aggiungerne uno al volo.',
+            detail: 'I documenti del capitolo sostituiscono quelli generali per quel capitolo. Il documento caricato si seleziona da solo appena è pronto.',
+          },
+          {
+            text: 'Con **Tratto usato** scegli la parte del video da usare: trascina i cursori, oppure ferma il video e premi **Inizia qui** / **Finisci qui**.',
+            detail: 'Per usare altre parti dello stesso file premi **Aggiungi spezzone**: il file si carica una sola volta.',
+          },
+          { text: 'Premi **Carica e continua**. Poi scegli l’avatar, la knowledge generale (facoltativa) e **Crea e genera il corso**.' },
+        ],
+      },
+      {
+        kind: 'table',
+        head: ['La barra dei copioni dice…', 'Significa'],
+        rows: [
+          ['Verde', 'Voce e video finiscono insieme.'],
+          ['Gialla', 'Il copione è troppo corto: l’avatar finisce prima del video.'],
+          ['Rossa', 'Il copione è troppo lungo: va accorciato (con **Scrivo io**) o ritarato.'],
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'warn',
+        title: 'Capitoli lunghi',
+        text: 'Un capitolo può durare al massimo 4 minuti. Un video più lungo viene diviso da solo in parti da circa 3 minuti: puoi sempre cambiare i tratti. Il video deve essere al massimo 1080p; se è più grande, esportalo in 1080p e ricaricalo.',
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Se voce e video non coincidono',
+        text: 'Se la differenza è piccola (entro il 10%), il video rallenta o accelera appena per finire insieme alla voce. Se è maggiore, il video si ferma sull’ultimo fotogramma (più corto) o viene tagliato (più lungo).',
+      },
+    ],
+    action: { label: 'Crea un video-lezione', href: '/courses/new/' },
+    related: ['studio-timeline', 'knowledge', 'video-libreria'],
+    keywords: ['video', 'audio', 'sottofondo', 'muto', 'trascrizione', 'capitolo', 'spezzone', 'taglio', 'trim'],
+  },
+  {
+    id: 'video-libreria',
+    category: 'create',
+    title: 'Video con avatar nella libreria (senza corso)',
+    summary: 'Crea un video con avatar da slide o da video e scaricalo, senza passare da un corso.',
+    icon: 'library',
+    time: '10 min + generazione',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri **Video** dal menu.' },
+          { text: 'Da slide: premi **Crea da slide**. Da video: premi **Crea da video**.' },
+          {
+            text: 'Con **Crea da video** compila **Titolo del video** e **Lingua del parlato**, poi segui gli stessi passi di [[video-video|Video con avatar dai tuoi video]].',
+          },
+          { text: 'Premi **Crea e genera il video**: si apre lo **Studio video** con l’avanzamento.' },
+          { text: 'Quando la generazione si ferma per la revisione dei copioni, leggili, correggili e vai avanti.' },
+          { text: 'A video finito, nello Studio trovi **Anteprima**, **Copioni e clip**, **Regia** e **Scarica** (MP4).' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Per ritrovarlo',
+        text: 'Nell’elenco **Video** ogni video creato ha il pulsante **Modifica**, sempre visibile: apre lo Studio a pagina intera.',
+      },
+    ],
+    action: { label: 'Apri i Video', href: '/videos/' },
+    related: ['studio-copioni', 'studio-timeline', 'studio-regia'],
+    keywords: ['libreria', 'scarica', 'mp4', 'fuori dal corso'],
+  },
+  {
+    id: 'podcast',
+    category: 'create',
+    title: 'Creare un podcast',
+    summary: 'Una serie con conduttori virtuali, puntate scritte dall’AI e feed per Spotify e Apple.',
+    icon: 'podcast',
+    time: '10 min',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        title: 'Creare la serie',
+        items: [
+          { text: 'Apri **Podcast** e premi **Nuovo podcast**.' },
+          { text: 'Compila **Il podcast**, la **Linea editoriale** (**Tema generale**, **Ritmo e stile della conversazione**, **Pubblico**) e i **Partecipanti**.', detail: 'Da 1 a 4 partecipanti, ognuno con il suo carattere e la sua voce: puoi ascoltare l’anteprima della voce.' },
+          { text: 'Aggiungi la **Copertina** (JPEG o PNG, max 10 MB), la **Durata di una puntata (minuti)**, la **Categoria** e l’**Email di contatto**.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: 'Creare le puntate',
+        items: [
+          { text: 'Nella pagina del podcast usa **Nuova puntata** (oppure **Proponi idee** per farti suggerire gli argomenti).' },
+          { text: 'Scrivi **Di cosa parla**, le **Indicazioni per il copione** (facoltative), la **Durata (minuti)** e, se vuoi, le **Fonti di questa puntata**.', detail: 'Con documenti o articoli la puntata si basa su quelli e non inventa oltre.' },
+          { text: 'Leggi il copione e correggilo. Per rifarlo usa **Riscrivi il copione**.' },
+          { text: 'Usa **Registra l’audio** per generare le voci. Se cambi il copione dopo, l’audio risulta «da rifare»: usa **Rigenera l’audio**.' },
+          { text: 'Per pubblicare, apri **Feed RSS e pubblicazione**: scegli la visibilità (**Privato** o **Pubblico** per Spotify e Apple Podcasts), copia l’**Indirizzo del feed** e pubblica le puntate pronte.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'cost',
+        title: 'Costi',
+        text: 'Creare il podcast non costa nulla: i crediti si usano quando scrivi un copione o registri l’audio.',
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Voci',
+        text: 'Nello **Studio voci** puoi creare nuove voci. La creazione può non essere disponibile su tutti gli account.',
+      },
+    ],
+    action: { label: 'Apri i Podcast', href: '/podcasts/' },
+    keywords: ['puntata', 'feed', 'spotify', 'voce', 'conduttori', 'episodio'],
+  },
+  {
+    id: 'avatar-voci',
+    category: 'create',
+    title: 'Avatar e voci',
+    summary: 'Come creare l’avatar che racconta i tuoi video e quale tipo scegliere.',
+    icon: 'avatar',
+    time: '5 min + addestramento',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri **Impostazioni** → **Avatar** e premi **Crea un avatar**.' },
+          { text: 'Alla domanda **Che tipo di avatar vuoi creare?** scegli una delle tre strade qui sotto.' },
+          { text: 'Segui le istruzioni e non chiudere la pagina finché non compare la conferma.' },
+          { text: 'Segui lo stato dell’avatar: **In addestramento**, **In attesa del consenso**, **Consenso da verificare**, **Pronto**. Si aggiorna da solo.' },
+          { text: 'Alla voce **Appartiene a** decidi se l’avatar è per tutti gli utenti dell’azienda o solo per alcuni.' },
+        ],
+      },
+      {
+        kind: 'table',
+        head: ['Tipo', 'Cosa serve', 'Note'],
+        rows: [
+          ['**Avatar da foto**', 'Una foto JPG o PNG, volto ben visibile e illuminato (max 32 MB).', 'Il modo più rapido.'],
+          ['**Digital twin**', 'Un video di circa 2 minuti (da 15 secondi a 10 minuti), almeno 640 px, una sola persona in primo piano che parla in camera.', 'Si crea anche una voce clonata. Dopo l’addestramento la persona deve dare il consenso (c’è un link da condividere).'],
+          ['**Da descrizione**', 'Una descrizione scritta.', 'Personaggio sintetico, non ritrae una persona reale: nessun consenso da raccogliere.'],
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Scegliere la voce',
+        text: 'Quando crei un video con avatar scegli la **Voce predefinita dell’avatar** e ascolta l’anteprima. Se l’avatar non ha una voce, scegline una nella lingua del corso.',
+      },
+    ],
+    action: { label: 'Apri gli Avatar', href: '/settings/avatars/' },
+    keywords: ['digital twin', 'consenso', 'foto', 'voce', 'clone'],
+  },
+
+  // ---------------------------------------------------------------- Modificare
+  {
+    id: 'rientrare',
+    category: 'edit',
+    title: 'Rientrare in un corso o in un video',
+    summary: 'Dove si riapre ciò che hai già creato e come muoverti.',
+    icon: 'reopen',
+    time: '3 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'steps',
+        title: 'Corsi di testo',
+        items: [
+          { text: 'Apri **Corsi** e clicca il corso: si apre la __panoramica__, con una frase che ti dice qual è il prossimo passo (es. **Genera i contenuti**, **Pubblica**).' },
+          { text: 'Nella scheda **Lezioni** vedi ogni lezione con il suo stato: **Da scrivere**, **Da aggiornare**, **Pronta**, **Approvata**.' },
+          { text: 'Premi **Modifica** sulla lezione che vuoi cambiare: si apre l’editor sul suo modulo.' },
+          { text: 'Le schede **Anteprima** e **Pubblica** servono a guardare il corso e a esportarlo.' },
+          { text: 'Per struttura, test, copertina, brand e docente premi **Editor completo**.', detail: 'L’editor completo ha tre aree: **Contenuti**, **Impostazioni** e **Pubblica**. Si apre solo quando lo chiedi.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: 'Corsi con video-lezione e video della libreria',
+        items: [
+          { text: 'Un corso creato con avatar si apre direttamente nello **Studio video**.' },
+          { text: 'Un video della libreria si riapre da **Video** con il pulsante **Modifica**.' },
+          { text: 'Nello Studio trovi **Anteprima**, **Copioni e clip**, **Regia** e **Pubblica** (o **Scarica**).' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Generazione in corso?',
+        text: 'Se il corso sta ancora generando, vedi la schermata di avanzamento. Puoi chiudere la pagina: al ritorno trovi lo stato aggiornato. **Annulla generazione** ferma il lavoro dopo il pezzo in corso e paghi solo quanto è già stato generato.',
+      },
+    ],
+    action: { label: 'Apri i Corsi', href: '/courses/' },
+    related: ['modifica-lezione', 'studio-copioni'],
+    keywords: ['riaprire', 'modificare', 'editor completo', 'panoramica', 'lezioni'],
+  },
+  {
+    id: 'modifica-lezione',
+    category: 'edit',
+    title: 'Modificare e rigenerare una lezione',
+    summary: 'Cambiare un testo, rifare una lezione, aggiungere immagini, voce e video.',
+    icon: 'edit',
+    time: '5 min',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        title: 'Aprire la lezione',
+        items: [
+          { text: 'Dalla panoramica del corso premi **Modifica** sulla lezione (oppure **Editor completo** → **Contenuti**).' },
+          { text: 'Apri il modulo e la lezione: vedi i blocchi che la compongono.' },
+        ],
+      },
+      {
+        kind: 'table',
+        head: ['Voglio…', 'Come'],
+        rows: [
+          ['Correggere un testo o un blocco', 'Premi **Modifica** sul blocco, cambia e salva. Cambia solo quel blocco.'],
+          ['Rifare tutta la lezione', 'Premi **Rigenera** (accanto vedi il prezzo massimo). __Sovrascrive i contenuti attuali__.'],
+          ['Dare un’indicazione alla rigenerazione', 'Scrivi nel campo **Istruzione opzionale (es. tono più formale)**, poi **Rigenera**.'],
+          ['Cambiare il formato della lezione', 'Cambia il formato nel selettore della lezione: diventa **Da aggiornare**; premi **Rigenera** per applicarlo.'],
+          ['Generare tutte le lezioni mancanti', 'Premi **Genera tutti i contenuti (N)** in cima ai moduli.'],
+          ['Aggiungere o cambiare immagini', '**Genera immagini**, **Immagini stock** (foto gratuite), oppure **Inserisci immagine** / **Sostituisci immagine** sul singolo blocco.'],
+          ['Aggiungere la voce narrante', '**Genera narrazione** (voce impostata per il corso) oppure **Voce HD** (qualità superiore, più cara).'],
+          ['Aggiungere un video alla lezione', '**Carica video** (MP4/WebM), **Dalla libreria**, oppure **Genera video avatar**.'],
+          ['Sistemare i sottotitoli del video', '**Rigenera trascrizione** o **Modifica trascrizione**.'],
+          ['Approvare i contenuti', 'Segna ogni lezione come approvata, oppure premi **Approva tutto**.'],
+          ['Aggiungere o togliere lezioni e moduli', 'Nell’**Editor completo** → **Contenuti** puoi aggiungere un modulo a mano, rigenerare la struttura o eliminare lezioni e moduli.'],
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'warn',
+        title: 'Rigenera sovrascrive',
+        text: 'Rigenerare una lezione la riscrive da capo: le modifiche manuali fatte a quella lezione si perdono. Se vuoi cambiare poco, usa **Modifica** sul singolo blocco.',
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Lezione «Da aggiornare»',
+        text: 'Compare quando hai cambiato impostazioni o formato dopo aver generato: il contenuto esistente non è stato toccato. Premi **Rigenera** (o **Aggiorna** dalla panoramica) per allinearlo.',
+      },
+    ],
+    action: { label: 'Apri i Corsi', href: '/courses/' },
+    related: ['knowledge', 'test', 'rientrare'],
+    keywords: ['rigenerare', 'rifare', 'cambiare formato', 'immagini', 'narrazione', 'voce', 'blocco', 'istruzione'],
+  },
+  {
+    id: 'knowledge',
+    category: 'edit',
+    title: 'Usare e riapplicare la knowledge',
+    summary: 'Caricare documenti, scegliere quali usare e farli pesare su corsi, copioni e capitoli.',
+    icon: 'knowledge',
+    time: '5 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'steps',
+        title: '1. Caricare i documenti',
+        items: [
+          { text: 'Apri **Knowledge** e trascina i file nel riquadro (PDF, Word, PowerPoint, Excel, testo, sottotitoli).' },
+          { text: 'Aspetta che il documento passi da **In coda** / **Elaborazione** a **Pronto**. Solo allora si può usare.', detail: 'Se compare **Errore**, premi **Riprocessa documento**.' },
+          { text: 'Con **Knowledge globale (riusabile)** vedi i documenti disponibili per tutti i tuoi corsi; **Fonti del corso** mostra quelli legati a un corso.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: '2. Applicarla a un corso di testo',
+        items: [
+          { text: 'Apri il corso → **Editor completo** → **Impostazioni** → **Informazioni e obiettivi**.' },
+          { text: 'In **Documenti knowledge per la generazione** spunta i documenti da usare, o caricane di nuovi nel riquadro: si selezionano da soli.', detail: 'Se non ne selezioni nessuno, la generazione usa tutta la knowledge pertinente del tuo account, non solo le fonti del corso: la pagina te lo segnala.' },
+          { text: 'Salva, poi vai in **Contenuti** e premi **Rigenera** sulle lezioni che vuoi rifare (o **Genera tutti i contenuti**).', detail: 'Le lezioni già scritte non cambiano da sole: la nuova knowledge vale per le prossime generazioni.' },
+          { text: 'In **Impostazioni** → **Fonti del corso** puoi scaricare, eliminare o riprocessare le fonti.', detail: 'Eliminare una fonte la toglie dalle future rigenerazioni; il contenuto già generato resta com’è.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: '3. Applicarla a un video con avatar',
+        items: [
+          { text: 'Da slide: nel passo **3. Arricchisci con la tua knowledge** spunta i documenti prima di generare.' },
+          { text: 'Da video: oltre alla knowledge generale puoi scegliere documenti __per singolo capitolo__ (**Knowledge del capitolo**), anche caricandoli al volo.' },
+          { text: 'Nei copioni generati vedi dove la knowledge è stata usata: «arricchita dalla knowledge», «Contraddizione tra slide e knowledge» (nel copione prevale la slide) e gli «Argomenti della knowledge non coperti dalle slide».' },
+          { text: 'Per riscrivere un singolo copione, modificalo a mano nello [[studio-copioni|Studio video]] oppure usa **Adatta alla durata**.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'warn',
+        title: '«Knowledge troppo lunga»',
+        text: 'Se i documenti sono troppo lunghi per essere usati nei copioni, crea prima una __knowledge strutturata__ dalla pagina **Knowledge**: un documento ordinato (sintesi, argomenti, glossario) ricavato dai tuoi file, e usa quello.',
+      },
+    ],
+    action: { label: 'Apri la Knowledge', href: '/knowledge/' },
+    related: ['corso-materiale', 'video-video', 'modifica-lezione'],
+    keywords: ['documenti', 'fonti', 'riapplicare', 'rigenerare con knowledge', 'rag', 'capitolo', 'strutturata'],
+  },
+  {
+    id: 'test',
+    category: 'edit',
+    title: 'Test e quiz del corso',
+    summary: 'Creare, rifare o togliere i test intermedi e il test finale.',
+    icon: 'test',
+    time: '2 min',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri il corso → **Editor completo** → **Contenuti** e scorri fino alla scheda **Test del corso**.' },
+          { text: 'Per generare tutti i test delle lezioni già scritte usa il pulsante di generazione in blocco; per un singolo modulo usa **Intermedio: nome del modulo**; per la verifica finale usa il pulsante del test finale.' },
+          { text: 'Per togliere un test usa **Elimina test**. Poi puoi generarlo di nuovo.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Test che mancano',
+        text: 'La panoramica del corso ti avvisa quando mancano test (es. «Mancano 2 test») e ti porta qui con **Vai ai test**.',
+      },
+    ],
+    related: ['modifica-lezione'],
+    keywords: ['quiz', 'verifica', 'assessment', 'domande'],
+  },
+
+  // ---------------------------------------------------------------- Studio video
+  {
+    id: 'studio-copioni',
+    category: 'video',
+    title: 'Studio video: copioni e clip',
+    summary: 'Cambiare ciò che dice l’avatar e rifare solo le clip che servono.',
+    icon: 'script',
+    time: '5 min',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri lo **Studio video** (dal corso, oppure **Video** → **Modifica**) e vai alla scheda **Copioni e clip**.' },
+          { text: 'Per ogni capitolo vedi miniatura, copione e stato della clip: **In attesa**, **Clip aggiornata**, **Da rigenerare**, **Clip con errore**, **Esclusa dal video**.' },
+          { text: 'Modifica il testo che l’avatar pronuncia. Nei video la barra delle parole ti dice se sta nella durata.' },
+          { text: 'Premi **Salva i copioni**. Le clip dei copioni cambiati diventano **Da rigenerare**.', detail: 'Salva sempre prima di usare **Adatta alla durata** su un capitolo: il pulsante non parte con modifiche non salvate.' },
+          { text: 'In alto compare **Modifiche da applicare al video** con il costo. Premi **Applica modifiche**.', detail: 'Rigenera solo le clip cambiate e poi rimonta il video, anche se lasci la pagina.' },
+        ],
+      },
+      {
+        kind: 'table',
+        head: ['Voglio…', 'Come'],
+        rows: [
+          ['Togliere un capitolo senza cancellarlo', 'Spunta **Escludi dal video** sul capitolo.'],
+          ['Far stare un copione nella durata', 'Usa **Adatta alla durata**: l’AI riscrive il copione sulla durata del suo video (piccolo costo). Poi **Applica modifiche**.'],
+          ['Controllare come combaciano voce e video', 'Sotto il copione vedi se il video verrà rallentato, accelerato, fermato o tagliato.'],
+          ['Correggere la pronuncia di un nome o una sigla', 'Usa il glossario di pronuncia nel passo delle clip: vale solo per l’audio, e le clip interessate si rigenerano.'],
+          ['Cambiare avatar o voce', 'Se la generazione si è fermata con un errore, la schermata di avanzamento offre **Cambia avatar o voce**.'],
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'cost',
+        title: 'Nessuno spreco',
+        text: 'Le clip con l’avatar sono la parte che costa di più, quindi si rifanno __solo__ se il copione cambia. Cambiare la regia o il tratto di un capitolo non rigenera nessuna clip: costa solo il rimontaggio.',
+      },
+    ],
+    related: ['studio-timeline', 'studio-regia', 'knowledge'],
+    keywords: ['clip', 'rigenera', 'applica modifiche', 'copione', 'adatta alla durata', 'pronuncia', 'glossario'],
+  },
+  {
+    id: 'studio-timeline',
+    category: 'video',
+    title: 'Studio video: la linea del tempo',
+    summary: 'Tagliare, dividere, duplicare, riordinare ed eliminare i capitoli.',
+    icon: 'timeline',
+    time: '4 min',
+    cost: 'free',
+    needs: ['Un video creato «da video»'],
+    blocks: [
+      {
+        kind: 'text',
+        text: 'Nella scheda **Copioni e clip** dello Studio, sopra l’elenco dei copioni, c’è la **Linea del tempo**: ogni capitolo è largo quanto dura. Il colore dice a che punto è: verde clip aggiornata, giallo da rifare, rosso errore, grigio escluso, azzurro senza copione.',
+      },
+      {
+        kind: 'steps',
+        title: 'Cambiare il tratto di un capitolo',
+        items: [
+          { text: 'Clicca un capitolo sulla linea del tempo: si apre il video sorgente.' },
+          { text: 'Trascina i cursori **Inizio** e **Fine**, oppure ferma il video nel punto giusto e premi **Inizia qui** / **Finisci qui**. **Guarda il tratto** lo riproduce.' },
+          { text: 'Premi **Salva il tratto**. Per tornare al video intero usa **Usa tutto il video**.' },
+          { text: 'Il copione di quel capitolo viene ritarato sulla nuova durata: usa **Adatta alla durata** per riscriverlo. Poi **Applica modifiche**.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: 'Riordinare, dividere, duplicare, eliminare',
+        items: [
+          { text: 'Per riordinare: trascina un capitolo nella nuova posizione, oppure usa le frecce **Sposta prima** / **Sposta dopo**.' },
+          { text: 'Per dividere: porta il video nel punto in cui vuoi tagliare e premi **Dividi qui**. Il capitolo diventa due; il secondo parte senza copione.' },
+          { text: 'Per duplicare: premi **Duplica** per aggiungere subito dopo un capitolo con lo stesso tratto (e senza copione).' },
+          { text: 'Per eliminare: premi **Elimina** e conferma. Il capitolo, il suo copione e la sua clip escono dal video e gli altri si rinumerano.' },
+          { text: 'I capitoli nuovi hanno il bordo azzurro: scrivi il loro copione (o usa **Adatta alla durata**), poi **Salva i copioni** e **Applica modifiche**.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'warn',
+        title: 'Da sapere',
+        text: 'Le clip dei capitoli che restano non si rifanno. Se il video è diviso in sezioni, i capitoli si spostano solo dentro la loro sezione. Un capitolo non può superare i 4 minuti. Il capitolo nato da una divisione usa le immagini del tratto originale per l’AI: per il suo copione è meglio scriverlo a mano.',
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Se voce e tratto non coincidono',
+        text: 'Se il tratto è molto diverso dalla durata della voce, il video rallenta, accelera o si ferma sull’ultimo fotogramma. La barra delle parole e **Adatta alla durata** servono a evitarlo.',
+      },
+    ],
+    related: ['studio-copioni', 'video-video'],
+    keywords: ['taglia', 'dividi', 'duplica', 'elimina', 'riordina', 'trascina', 'timeline', 'montaggio', 'capitoli'],
+  },
+  {
+    id: 'studio-regia',
+    category: 'video',
+    title: 'Studio video: regia e aspetto',
+    summary: 'Disposizione di slide e avatar, inquadratura, resa dell’immagine, copertina e sottotitoli.',
+    icon: 'director',
+    time: '5 min',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Nello Studio apri la scheda **Regia** (disponibile quando il video è montato).' },
+          { text: 'Scegli la disposizione: **Regia automatica** (alterna le disposizioni), **Presentatore**, **Affiancata** o **Sovrimpressione**.' },
+          { text: 'Regola l’avatar: **Inquadratura personalizzata** (**Zoom sul volto**, trascina il volto), resa dell’immagine (**Originale**, **Migliora**, **Luminoso**, **Caldo**, **Freddo**, **Professionale**), forma, bordo e dimensione.' },
+          {
+            text: 'Scegli dove applicare le modifiche: **Tutte le slide** oppure una sola. Clicca la miniatura di una slide per lavorare solo su quella: la barra ti dice cosa cambierà.',
+          },
+          { text: 'Premi **Applica al video**: il video viene rimontato.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: 'Copertina, schermata finale, sottotitoli e brand',
+        items: [
+          { text: 'Sempre nella scheda **Regia**, apri **Copertina, schermata finale, sottotitoli e brand**.' },
+          { text: 'Aggiungi una copertina all’inizio e una schermata finale (con sottotitolo facoltativo), scegli il **Brand** per colori e logo e decidi se incidere i sottotitoli nel video.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'cost',
+        title: 'Nessuna clip rifatta',
+        text: 'La regia rimonta il video ma non rigenera le clip con l’avatar: costa solo il montaggio. Puoi provare quante volte vuoi.',
+      },
+    ],
+    related: ['studio-copioni', 'pubblica'],
+    keywords: ['regia', 'layout', 'disposizione', 'inquadratura', 'avatar', 'sottotitoli', 'copertina', 'brand', 'schermata finale'],
+  },
+
+  // ---------------------------------------------------------------- Pubblicare
+  {
+    id: 'pubblica',
+    category: 'publish',
+    title: 'Anteprima ed esportazione SCORM',
+    summary: 'Guardare il corso come lo vedrà chi lo segue e portarlo nel tuo LMS.',
+    icon: 'publish',
+    time: '3 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri il corso e guarda la scheda **Anteprima**: è ciò che vedrà chi lo segue.' },
+          { text: 'Controlla che le lezioni siano **Pronte** o **Approvate** (vedi **Approva tutto**).' },
+          { text: 'Vai alla scheda **Pubblica** e premi **Esporta SCORM**.' },
+          { text: 'Scegli il **Brand** (colori e logo del pacchetto).' },
+          { text: 'Scegli il **Profilo SCORM**: **SCORM 2004 4th Edition** (consigliato) oppure **SCORM 1.2** se il tuo LMS è più datato.' },
+          { text: 'Se vuoi esportare anche elementi non ancora approvati, spunta **Consenti export con elementi non approvati**.' },
+          { text: 'Facoltativo: **Ricerca semantica nel widget «Chiedi al corso»** migliora le risposte del widget, funziona offline e pesa pochi KB in più.' },
+          { text: 'Premi **Genera pacchetto**, aspetta **Pacchetto pronto** e poi **Scarica .zip**.' },
+          { text: 'Carica il file .zip nel tuo LMS come pacchetto SCORM.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Video della libreria',
+        text: 'I video con avatar creati nella libreria non si esportano in SCORM: nello Studio usa **Scarica** per ottenere l’MP4.',
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Avvisi',
+        text: 'Dopo la generazione, se compaiono avvisi sotto «Pacchetto pronto» leggili: indicano ad esempio contenuti non approvati inclusi.',
+      },
+    ],
+    related: ['brand', 'rientrare'],
+    keywords: ['scorm', 'lms', 'esporta', 'zip', 'pacchetto', 'pubblicare', 'anteprima', 'moodle'],
+  },
+  {
+    id: 'brand',
+    category: 'publish',
+    title: 'Brand: colori e logo',
+    summary: 'Dare ai corsi, ai pacchetti e ai video l’aspetto della tua azienda.',
+    icon: 'brand',
+    time: '3 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'steps',
+        items: [
+          { text: 'Apri **Brand** dal menu e premi **Nuovo brand**: scegli nome, logo, colori e font.' },
+          { text: 'Per un corso scegli il brand in **Editor completo** → **Impostazioni** → **Aspetto** (insieme a copertina, stile, voce di narrazione e docente).' },
+          { text: 'Nell’esportazione SCORM scegli il brand nel campo **Brand**.' },
+          { text: 'Nei video con avatar il brand si sceglie in **Brand (colori e logo)** e nella **Regia**.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Il brand dell’azienda',
+        text: 'In **Impostazioni** → **Branding** trovi l’aspetto dell’applicazione per la tua azienda.',
+      },
+    ],
+    action: { label: 'Apri i Brand', href: '/brands/' },
+    related: ['pubblica', 'studio-regia'],
+    keywords: ['logo', 'colori', 'aspetto', 'docente', 'copertina'],
+  },
+
+  // ---------------------------------------------------------------- Problemi
+  {
+    id: 'problemi',
+    category: 'help',
+    title: 'Messaggi comuni e cosa fare',
+    summary: 'Cosa significa e come si risolve ciò che può comparire.',
+    icon: 'help',
+    time: '3 min',
+    cost: 'free',
+    blocks: [
+      {
+        kind: 'table',
+        head: ['Cosa vedi', 'Cosa fare'],
+        rows: [
+          ['Pulsante bloccato e avviso **Ricarica**', 'I crediti non bastano per il massimo. Ricarica dal **Wallet** (titolare dell’azienda) o riduci ciò che generi. Vedi [[crediti|Crediti e wallet]].'],
+          ['**Generazione interrotta**', 'Leggi il motivo. Se sono i crediti, ricarica e premi **Riprendi la generazione**: ciò che è fatto non si paga di nuovo. Per i video puoi anche cambiare avatar o voce.'],
+          ['**Copione troppo lungo per la durata del video**', 'Accorcialo, oppure usa **Adatta alla durata**. Non puoi approvare finché un copione supera la durata.'],
+          ['Barra delle parole gialla', 'Il copione è troppo corto: l’avatar finisce prima del video. Allungalo o usa **Adatta alla durata**.'],
+          ['**Clip con errore**', 'Premi di nuovo **Applica modifiche**: si riprovano le clip da fare.'],
+          ['**Il video non è aggiornato**', 'Le clip sono più nuove del video: premi **Applica modifiche** per rimontarlo.'],
+          ['**Video non leggibile dal browser**', 'Converti il file in MP4 (H.264) e ricaricalo.'],
+          ['**Risoluzione troppo alta**', 'Esporta il video in 1080p (1920×1080) e ricaricalo.'],
+          ['Il capitolo dura più di 4 minuti', 'Accorcia il tratto o aggiungi uno spezzone: ogni capitolo ha un massimo di 4 minuti.'],
+          ['**Knowledge troppo lunga**', 'Crea una __knowledge strutturata__ dalla pagina **Knowledge** e usa quella. Vedi [[knowledge|Usare la knowledge]].'],
+          ['Documento con stato **Errore** nella Knowledge', 'Premi **Riprocessa documento**; se l’errore si ripete, controlla che il file non sia protetto da password o vuoto.'],
+          ['Conversione del PDF lenta', 'Con molte pagine può volerci qualche minuto: non chiudere la pagina finché non vedi «N slide pronte».'],
+          ['**Montaggio in corso: riprova a fine lavoro**', 'Un’operazione è già in corso su quel video: aspetta che finisca, poi ripeti.'],
+          ['Una lezione è **Da aggiornare**', 'Hai cambiato formato o impostazioni dopo la generazione. Premi **Rigenera** se vuoi allinearla.'],
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'tip',
+        title: 'Ancora bloccato?',
+        text: 'Annota il messaggio esatto e il nome del corso o del video: ci permette di trovare il problema molto più in fretta.',
+      },
+    ],
+    keywords: ['errore', 'non funziona', 'bloccato', 'fallito', 'problema', 'aiuto', 'messaggio'],
+  },
+];
+
+/** Normalizza per la ricerca: minuscole, senza accenti né marcatori. */
+export function normalizeForSearch(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\*\*|__|\[\[[^|\]]*\||\]\]/g, '');
+}
+
+/** Tutto il testo di una guida, per la ricerca. */
+export function guideSearchText(g: HelpGuide): string {
+  const parts: string[] = [g.title, g.summary, ...(g.keywords ?? []), ...(g.needs ?? [])];
+  for (const b of g.blocks) {
+    if (b.kind === 'text') parts.push(b.text);
+    else if (b.kind === 'steps') parts.push(b.title ?? '', ...b.items.flatMap((i) => [i.text, i.detail ?? '']));
+    else if (b.kind === 'list') parts.push(b.title ?? '', ...b.items);
+    else if (b.kind === 'table') parts.push(...b.head, ...b.rows.flat());
+    else parts.push(b.title ?? '', b.text);
+  }
+  return normalizeForSearch(parts.join(' \n '));
+}
