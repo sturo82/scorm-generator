@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Upload, Plus, Trash2, Loader2, Video as VideoIcon, X, Youtube, Clapperboard, Download, Play, Camera, ImageUp, Pencil } from 'lucide-react';
+import { Upload, Plus, Trash2, Loader2, Video as VideoIcon, X, Youtube, Clapperboard, Film, Download, Play, Camera, ImageUp, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -95,6 +95,11 @@ export default function VideosPage() {
               }}
             >
               <Clapperboard className="size-4" /> Crea da slide
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/videos/new/">
+                <Film className="size-4" /> Crea da video
+              </Link>
             </Button>
             <Button variant="outline" onClick={() => setExternalOpen(true)}>
               <Youtube className="size-4" /> Aggiungi esterno

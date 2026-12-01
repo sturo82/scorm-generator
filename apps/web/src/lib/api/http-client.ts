@@ -386,20 +386,26 @@ export class HttpApiClient implements ApiClient {
   getDashboardSummary() {
     return this.request<DashboardSummary>('/dashboard/summary');
   }
+  /** Percorso dell'autopilot: corso, oppure video di libreria (riferimento `library:<importId>`). */
+  private autopilotPath(ref: string) {
+    return ref.startsWith('library:')
+      ? `/library/videos/${encodeURIComponent(ref.slice('library:'.length))}/autopilot`
+      : `/courses/${encodeURIComponent(ref)}/autopilot`;
+  }
   getAutopilot(courseId: string) {
-    return this.request<AutopilotView | null>(`/courses/${encodeURIComponent(courseId)}/autopilot`);
+    return this.request<AutopilotView | null>(this.autopilotPath(courseId));
   }
   startAutopilot(courseId: string, input: { reviewStructure: boolean; options?: Partial<CourseEstimateOptions>; slides?: StartSlidesAutopilot }) {
-    return this.request<AutopilotView>(`/courses/${encodeURIComponent(courseId)}/autopilot`, { method: 'POST', body: JSON.stringify(input) });
+    return this.request<AutopilotView>(`${this.autopilotPath(courseId)}`, { method: 'POST', body: JSON.stringify(input) });
   }
   resumeAutopilot(courseId: string) {
-    return this.request<AutopilotView>(`/courses/${encodeURIComponent(courseId)}/autopilot/resume`, { method: 'POST' });
+    return this.request<AutopilotView>(`${this.autopilotPath(courseId)}/resume`, { method: 'POST' });
   }
   cancelAutopilot(courseId: string) {
-    return this.request<AutopilotView>(`/courses/${encodeURIComponent(courseId)}/autopilot/cancel`, { method: 'POST' });
+    return this.request<AutopilotView>(`${this.autopilotPath(courseId)}/cancel`, { method: 'POST' });
   }
   dismissAutopilot(courseId: string) {
-    return this.request<void>(`/courses/${encodeURIComponent(courseId)}/autopilot/dismiss`, { method: 'POST' });
+    return this.request<void>(`${this.autopilotPath(courseId)}/dismiss`, { method: 'POST' });
   }
   estimateSlideImport(courseId: string, importId: string, sections: boolean, opts?: { engine?: string; avatarType?: string }) {
     const q = new URLSearchParams({ sections: String(sections) });

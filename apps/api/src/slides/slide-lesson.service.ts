@@ -780,6 +780,8 @@ export class SlideLessonService {
                 url: await this.storage.getSignedUrl(videoByIndex.get(c.index)!.key, { expiresInSec: MEDIA_URL_TTL_SEC }),
                 startSec: videoByIndex.get(c.index)!.trim?.start ?? 0,
                 durationSec: videoDurationSec(videoByIndex.get(c.index)!),
+                // Audio originale in sottofondo, abbassato sotto la voce dell'avatar (default: muto).
+                volume: videoByIndex.get(c.index)!.originalAudio === 'background' ? VIDEO_SCRIPT.backgroundVolume : 0,
               },
             }
           : {}),

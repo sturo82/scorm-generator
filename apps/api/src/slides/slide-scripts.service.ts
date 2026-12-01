@@ -500,6 +500,20 @@ export class SlideScriptsService {
   ): Promise<ScriptsGenerationState> {
     if (manifest.slides.length === 0) throw new BadRequestException('Aggiungi almeno un video');
     const ai = manifest.slides.filter((x) => x.video && x.video.mode !== 'manual').length;
+    // Knowledge propria dei capitoli che la indicano (si valida subito: documenti pronti, lunghezza).
+    const chapterKnowledge = new Map<number, { text: string; ids: string[]; names: string[] }>();
+    const byIds = new Map<string, { text: string; ids: string[]; names: string[] }>();
+    for (const item of manifest.slides) {
+      const ids = item.video?.mode !== 'manual' ? item.video?.knowledgeDocIds : undefined;
+      if (!ids?.length) continue;
+      const sig = [...ids].sort().join(',');
+      let k = byIds.get(sig);
+      if (!k) {
+        k = (await this.loadKnowledge(tenantId, ids))!;
+        byIds.set(sig, k);
+      }
+      chapterKnowledge.set(item.index, k);
+    }
     // Trascrizione: una volta per file (non per spezzone) e solo se non è già stata fatta.
     const toTranscribe = await this.sourcesToTranscribe(tenantId, courseId, importId, manifest);
     const transcribeMinutes = toTranscribe.reduce((t, x) => t + Math.max(1, Math.ceil(x.durationSec / 60)), 0);
@@ -529,7 +543,7 @@ export class SlideScriptsService {
       let written = 0;
       let transcribedMinutes = 0;
       try {
-        const done = await this.runGenerateVideos(tenantId, courseId, importId, manifest, language, knowledge);
+        const done = await this.runGenerateVideos(tenantId, courseId, importId, manifest, language, knowledge, chapterKnowledge);
         written = done.written;
         transcribedMinutes = done.transcribedMinutes;
         state.status = 'completed';
@@ -561,6 +575,8 @@ export class SlideScriptsService {
     manifest: SlideImportManifest,
     language: string,
     knowledge: { text: string; ids: string[]; names: string[] } | null,
+    /** Knowledge propria di singoli capitoli: sostituisce quella generale per quel capitolo. */
+    chapterKnowledge: Map<number, { text: string; ids: string[]; names: string[] }> = new Map(),
   ): Promise<{ written: number; transcribedMinutes: number }> {
     const wps = VIDEO_SCRIPT.wordsPerSec;
     const transcripts = await this.transcribeSources(tenantId, courseId, importId, manifest, language);
@@ -583,7 +599,7 @@ export class SlideScriptsService {
           hint: v.hint,
           previous: entries.slice(-2).map((e) => e.script),
           language,
-          knowledge: knowledge?.text ?? null,
+          knowledge: chapterKnowledge.get(item.index)?.text ?? knowledge?.text ?? null,
           speech: v.transcribe ? speechOf(transcripts.segments.get(v.key), v.trim) : undefined,
         });
         script = res.script;
@@ -593,7 +609,12 @@ export class SlideScriptsService {
       entries.push({ ...buildEntry(item.index, script, false), targetSec, source: v.mode });
     }
     const previous = await this.get(tenantId, courseId, importId);
-    const doc = this.toDoc(importId, courseId, language, 'draft', model, entries, knowledge, previous?.glossary);
+    // Documenti usati: quelli generali più quelli dei singoli capitoli.
+    const used = [knowledge, ...chapterKnowledge.values()].filter(Boolean) as Array<{ ids: string[]; names: string[] }>;
+    const usedIds = [...new Set(used.flatMap((k) => k.ids))];
+    const nameOf = new Map(used.flatMap((k) => k.ids.map((id, i) => [id, k.names[i] ?? id] as const)));
+    const allKnowledge = usedIds.length ? { ids: usedIds, names: usedIds.map((id) => nameOf.get(id) ?? id) } : null;
+    const doc = this.toDoc(importId, courseId, language, 'draft', model, entries, allKnowledge, previous?.glossary);
     doc.wordsPerSec = wps;
     await this.save(tenantId, doc);
     return { written, transcribedMinutes: transcripts.minutes };
@@ -650,8 +671,12 @@ export class SlideScriptsService {
       try {
         result = await this.transcription.transcribe({ storageKey: key, contentType: info.contentType, language: asrLocale(language) });
       } catch (err) {
+        // Un video senza parlato (o senza traccia audio) non blocca i copioni: si scrivono dalle
+        // immagini e dall'indicazione, e la trascrizione non si addebita.
         const reason = err instanceof Error ? err.message.slice(0, 200) : 'errore sconosciuto';
-        throw new Error(`Trascrizione del video non riuscita: ${reason}`);
+        this.logger.warn(`Trascrizione di ${sourceIdOf(key)} non riuscita (${reason}): copioni senza parlato`);
+        segments.set(key, []);
+        continue;
       }
       segments.set(key, result.segments);
       await this.storage.putObject(cacheKey, Buffer.from(JSON.stringify({ segments: result.segments })), { contentType: 'application/json' });
@@ -717,7 +742,8 @@ export class SlideScriptsService {
         messages: [{ role: 'user', content: user, images: frames.map((f) => ({ format: f.format, data: f.data })) }],
         schema: SCHEMA_ONE as unknown as Record<string, unknown>,
         temperature: 0.4,
-        maxTokens: 1500,
+        // Circa 2 token per parola in italiano, più il JSON: il copione non deve essere troncato.
+        maxTokens: Math.max(1500, Math.ceil(b.max * 2.4) + 400),
       });
       model = result.model;
       await this.recordUsage(tenantId, courseId, importId, result);
@@ -733,7 +759,13 @@ export class SlideScriptsService {
       if (script && words >= b.min && words <= b.max) return { script, model };
       user = `${lines.join('\n\n')}\n\nLa versione precedente aveva ${words} parole: riscrivila in ${b.target} parole (tra ${b.min} e ${b.max}).\n${script}`;
     }
-    if (!best) throw new Error(`Copione del video ${o.position} non generato`);
+    if (!best) {
+      throw new Error(
+        o.targetSec > VIDEO_SCRIPT.maxChapterSec
+          ? `Il video ${o.position} è troppo lungo per un solo capitolo (${Math.round(o.targetSec / 6) / 10} min): dividilo in spezzoni da massimo ${VIDEO_SCRIPT.maxChapterSec / 60} minuti.`
+          : `Copione del video ${o.position} non generato: riprova.`,
+      );
+    }
     return { script: best, model };
   }
 

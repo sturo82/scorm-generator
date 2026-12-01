@@ -13,6 +13,8 @@ import {
   Lightbulb,
   Loader2,
   Mic,
+  Volume2,
+  VolumeX,
   PenLine,
   Plus,
   Scissors,
@@ -29,9 +31,10 @@ import { SlideAvatarPicker, type AvatarChoice } from '@/components/courses/slide
 import { WordMeter } from '@/components/courses/word-meter';
 import { cn } from '@/lib/cn';
 import { getApiClient } from '@/lib/api/client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useKnowledge, useSlideImportEstimate, useWallet } from '@/lib/api/hooks';
 import type { SlideImportView } from '@/lib/api/types';
-import { videoDuration, videoStills } from '@/lib/video-frames';
+import { videoDuration, videoHasAudio, videoStills } from '@/lib/video-frames';
 
 const fmt = (n: number) => n.toLocaleString('it-IT');
 const fmtTime = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
@@ -51,6 +54,10 @@ interface Item {
   hint: string;
   script: string;
   progress?: number;
+  /** Il file ha una traccia audio (null = non si capisce: si lascia scegliere). */
+  hasAudio: boolean | null;
+  /** Conoscenza solo di questo capitolo: sostituisce quella generale. */
+  docIds: string[];
 }
 
 const MODES: Array<{ id: Mode; label: string; icon: React.ComponentType<{ className?: string }>; hint: string }> = [
@@ -60,6 +67,7 @@ const MODES: Array<{ id: Mode; label: string; icon: React.ComponentType<{ classN
 ];
 
 const len = (it: Item) => (it.trim ? Math.max(0.5, it.trim.end - it.trim.start) : it.durationSec);
+const MAX_SEC = VIDEO_SCRIPT.maxChapterSec;
 
 /**
  * Percorso "da video": carichi i video (ognuno diventa un capitolo, come una slide), scegli per
@@ -72,7 +80,10 @@ export function NewFromVideos({
   language,
   initialFiles,
   onSwitch,
+  library = false,
 }: {
+  /** Video della libreria: nessun corso, `courseId` è "library". */
+  library?: boolean;
   courseId: string;
   title: string;
   language: string;
@@ -96,6 +107,8 @@ export function NewFromVideos({
   const [starting, setStarting] = React.useState(false);
   /** Per file (`src`): il copione usa anche il parlato del video (trascrizione). */
   const [speech, setSpeech] = React.useState<Record<string, boolean>>({});
+  /** Per file (`src`): audio originale in sottofondo (altrimenti muto). */
+  const [background, setBackground] = React.useState<Record<string, boolean>>({});
 
   React.useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,7 +144,7 @@ export function NewFromVideos({
     setItems((cur) => {
       const at = cur.findIndex((x) => x.id === it.id);
       const next = [...cur];
-      next.splice(at + 1, 0, { ...it, id: crypto.randomUUID(), trim: { start, end }, mode: 'frames', hint: '', script: '', progress: undefined });
+      next.splice(at + 1, 0, { ...it, id: crypto.randomUUID(), trim: { start, end }, mode: 'frames', hint: '', script: '', progress: undefined, docIds: [] });
       return next;
     });
   }
@@ -160,10 +173,29 @@ export function NewFromVideos({
       setReading((n) => n + 1);
       try {
         const durationSec = await videoDuration(f, { longSide: VIDEO_SCRIPT.maxLongSidePx, shortSide: VIDEO_SCRIPT.maxShortSidePx });
+        const hasAudio = await videoHasAudio(f);
+        // Un capitolo lungo oltre il limite si divide da subito in parti di circa 3 minuti.
+        const src = crypto.randomUUID();
+        const parts = durationSec > MAX_SEC ? Math.ceil(durationSec / 180) : 1;
+        const url = URL.createObjectURL(f);
         setItems((cur) => [
           ...cur,
-          { id: crypto.randomUUID(), src: crypto.randomUUID(), file: f, url: URL.createObjectURL(f), durationSec, trim: null, mode: 'frames', hint: '', script: '' },
+          ...Array.from({ length: parts }, (_, k) => ({
+            id: crypto.randomUUID(),
+            src,
+            file: f,
+            url,
+            durationSec,
+            trim: parts > 1 ? { start: round1((durationSec / parts) * k), end: round1((durationSec / parts) * (k + 1)) } : null,
+            mode: 'frames' as Mode,
+            hint: '',
+            script: '',
+            hasAudio,
+            docIds: [] as string[],
+          })),
         ]);
+        if (parts > 1) toast.show(`${f.name}: dura più di ${MAX_SEC / 60} minuti, l’ho diviso in ${parts} capitoli (puoi cambiare i tratti)`, 'info');
+        if (hasAudio === true) setSpeech((cur) => ({ ...cur, [src]: false }));
       } catch (err) {
         toast.show(`${f.name}: ${err instanceof Error ? err.message : 'video non leggibile'}`, 'error');
       } finally {
@@ -189,6 +221,7 @@ export function NewFromVideos({
         const w = it.script.trim().split(/\s+/).length;
         if (w > videoWordBudget(len(it)).max) return `Il copione del video ${i + 1} è più lungo del video`;
       }
+      if (len(it) > MAX_SEC) return `Il capitolo ${i + 1} dura più di ${MAX_SEC / 60} minuti: accorcia il tratto o aggiungi uno spezzone`;
       if (it.trim && it.trim.end - it.trim.start < 2) return `Il tratto del capitolo ${i + 1} è troppo corto (almeno 2 secondi)`;
       return null;
     })
@@ -229,7 +262,10 @@ export function NewFromVideos({
           ...(it.mode === 'hint' ? { hint: it.hint.trim() } : {}),
           ...(it.mode === 'manual' ? { script: it.script.trim() } : {}),
           ...(it.trim ? { trim: it.trim } : {}),
-          ...(it.mode !== 'manual' && speech[it.src] ? { transcribe: true } : {}),
+          ...(it.mode !== 'manual' && it.hasAudio !== false && speech[it.src] ? { transcribe: true } : {}),
+          hasAudio: it.hasAudio !== false,
+          originalAudio: it.hasAudio !== false && background[it.src] ? ('background' as const) : ('muted' as const),
+          ...(it.mode !== 'manual' && it.docIds.length ? { knowledgeDocIds: it.docIds } : {}),
         })),
       });
       setImported(view);
@@ -246,7 +282,7 @@ export function NewFromVideos({
     if (!imported || !choice) return;
     setStarting(true);
     try {
-      await getApiClient().startAutopilot(courseId, {
+      await getApiClient().startAutopilot(library ? `library:${imported.importId}` : courseId, {
         reviewStructure: false,
         slides: {
           importId: imported.importId,
@@ -260,6 +296,10 @@ export function NewFromVideos({
           sections,
         },
       });
+      if (library) {
+        router.push(`/videos/studio?import=${encodeURIComponent(imported.importId)}`);
+        return;
+      }
       try {
         window.localStorage.setItem(`slide-video-import:${courseId}`, imported.importId);
       } catch {
@@ -371,13 +411,13 @@ export function NewFromVideos({
 
         <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          L&apos;audio originale dei video resta muto: si sente solo l&apos;avatar. Se voce e video differiscono di poco, il video rallenta o accelera
-          appena per finire insieme. Alla fine trovi tutto nell&apos;anteprima, pronto da rivedere.
+          Se voce e video differiscono di poco, il video rallenta o accelera appena per finire insieme. Alla fine trovi tutto nell&apos;anteprima, pronto da
+          rivedere.
         </div>
 
         <Button type="button" size="lg" disabled={!choice || starting || notEnough} onClick={() => void start()}>
           {starting ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-          {starting ? 'Avvio…' : choice ? 'Crea e genera il corso' : 'Scegli un avatar'}
+          {starting ? 'Avvio…' : choice ? (library ? 'Crea e genera il video' : 'Crea e genera il corso') : 'Scegli un avatar'}
         </Button>
       </div>
     );
@@ -533,7 +573,15 @@ export function NewFromVideos({
                     </div>
                   )}
 
-                  {it.mode !== 'manual' && (
+                  <AudioChoice
+                    hasAudio={it.hasAudio}
+                    background={Boolean(background[it.src])}
+                    disabled={uploading}
+                    onBackground={(v) => setBackground((cur) => ({ ...cur, [it.src]: v }))}
+                    onHasAudio={(v) => setItems((cur) => cur.map((x) => (x.src === it.src ? { ...x, hasAudio: v } : x)))}
+                  />
+
+                  {it.mode !== 'manual' && it.hasAudio !== false && (
                     <label className="flex cursor-pointer items-start gap-2 rounded-md bg-muted/40 px-2.5 py-2 text-xs">
                       <input
                         type="checkbox"
@@ -552,6 +600,15 @@ export function NewFromVideos({
                         </span>
                       </span>
                     </label>
+                  )}
+
+                  {it.mode !== 'manual' && (
+                    <ChapterKnowledge
+                      value={it.docIds}
+                      general={docIds}
+                      disabled={uploading}
+                      onChange={(ids) => patch(it.id, { docIds: ids })}
+                    />
                   )}
 
                   <ChapterRange
@@ -701,6 +758,174 @@ function ChapterRange({
         <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={disabled} onClick={() => onTrim(null)}>
           Usa tutto il video
         </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Audio originale del video: muto (si sente solo l'avatar) oppure in sottofondo, a volume basso.
+ * Se il file non ha audio la scelta non serve e lo si dice; se non si riesce a capirlo, la si lascia.
+ */
+function AudioChoice({
+  hasAudio,
+  background,
+  disabled,
+  onBackground,
+  onHasAudio,
+}: {
+  hasAudio: boolean | null;
+  background: boolean;
+  disabled: boolean;
+  onBackground: (v: boolean) => void;
+  onHasAudio: (v: boolean) => void;
+}) {
+  if (hasAudio === false) {
+    return (
+      <p className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <VolumeX className="size-3.5" /> Questo video non ha audio: si sente solo l&apos;avatar.
+        </span>
+        <button type="button" className="underline" disabled={disabled} onClick={() => onHasAudio(true)} title="Se il rilevamento si è sbagliato">
+          Ha l&apos;audio
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-1 text-xs">
+      <span className="text-muted-foreground">Audio originale del video</span>
+      <div className="flex gap-1 rounded-lg bg-muted/50 p-1" role="radiogroup" aria-label="Audio originale">
+        {[
+          { v: false, label: 'Muto', icon: VolumeX, hint: 'Si sente solo l’avatar' },
+          { v: true, label: 'In sottofondo', icon: Volume2, hint: 'L’audio del video resta a volume basso sotto la voce dell’avatar' },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            role="radio"
+            aria-checked={background === o.v}
+            title={o.hint}
+            disabled={disabled}
+            onClick={() => onBackground(o.v)}
+            className={cn(
+              'inline-flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 font-medium transition',
+              background === o.v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <o.icon className="size-3.5" /> {o.label}
+          </button>
+        ))}
+      </div>
+      {hasAudio === null && (
+        <button type="button" className="text-[11px] text-muted-foreground underline" disabled={disabled} onClick={() => onHasAudio(false)}>
+          Non so se ha l&apos;audio: è un video senza audio
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Knowledge di un solo capitolo (sostituisce quella generale): si sceglie tra i documenti pronti
+ * o se ne carica uno al volo, senza passare dalla libreria. Il documento è disponibile appena
+ * elaborato; nel frattempo compare "in elaborazione".
+ */
+function ChapterKnowledge({
+  value,
+  general,
+  disabled,
+  onChange,
+}: {
+  value: string[];
+  general: string[];
+  disabled: boolean;
+  onChange: (ids: string[]) => void;
+}) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const knowledge = useKnowledge('GLOBAL');
+  const input = React.useRef<HTMLInputElement>(null);
+  const [open, setOpen] = React.useState(value.length > 0);
+  const [busy, setBusy] = React.useState(false);
+  const docs = knowledge.data ?? [];
+  const pending = React.useRef<string[]>([]);
+
+  // I documenti caricati qui si selezionano da soli quando diventano pronti.
+  React.useEffect(() => {
+    const ready = docs.filter((d) => d.status === 'READY' && pending.current.includes(d.id));
+    if (ready.length) {
+      pending.current = pending.current.filter((id) => !ready.some((d) => d.id === id));
+      onChange([...new Set([...value, ...ready.map((d) => d.id)])]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docs]);
+
+  async function onFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      for (const f of Array.from(files)) {
+        const doc = await getApiClient().uploadKnowledge(f, 'GLOBAL');
+        pending.current.push(doc.id);
+      }
+      await qc.invalidateQueries({ queryKey: ['knowledge'] });
+      await knowledge.refetch();
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message.slice(0, 160) : 'Caricamento non riuscito', 'error');
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  }
+
+  const summary = value.length ? `${value.length} ${value.length === 1 ? 'documento' : 'documenti'} solo per questo capitolo` : general.length ? 'Uso la knowledge generale' : 'Nessuna';
+  return (
+    <div className="rounded-md border border-dashed text-xs">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <FileText className="size-3.5" /> Knowledge del capitolo <span className="font-normal text-muted-foreground">(facoltativa)</span>
+        </span>
+        <span className="text-muted-foreground">{summary}</span>
+      </button>
+      {open && (
+        <div className="space-y-2 border-t p-2.5">
+          <p className="text-muted-foreground">
+            I documenti scelti qui valgono solo per questo capitolo e sostituiscono quelli generali. Puoi anche caricarne uno nuovo adesso.
+          </p>
+          {docs.length > 0 && (
+            <div className="flex max-h-32 flex-col gap-0.5 overflow-auto rounded-md border p-1">
+              {docs.map((d) => (
+                <label key={d.id} className={cn('flex items-center gap-2 rounded px-1.5 py-1', d.status === 'READY' ? 'cursor-pointer hover:bg-accent/50' : 'opacity-60')}>
+                  <input
+                    type="checkbox"
+                    className="size-3.5 accent-[hsl(var(--primary))]"
+                    checked={value.includes(d.id)}
+                    disabled={disabled || d.status !== 'READY'}
+                    onChange={(e) => onChange(e.target.checked ? [...value, d.id] : value.filter((x) => x !== d.id))}
+                  />
+                  <span className="min-w-0 truncate">{d.filename}</span>
+                  {d.status === 'PENDING' || d.status === 'PROCESSING' ? (
+                    <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-muted-foreground">
+                      <Loader2 className="size-3 animate-spin" /> in elaborazione
+                    </span>
+                  ) : d.status === 'FAILED' ? (
+                    <span className="ml-auto shrink-0 text-destructive">non letto</span>
+                  ) : null}
+                </label>
+              ))}
+            </div>
+          )}
+          <input ref={input} type="file" multiple hidden accept=".pdf,.doc,.docx,.txt,.md,.pptx" onChange={(e) => void onFiles(e.target.files)} />
+          <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2" disabled={disabled || busy} onClick={() => input.current?.click()}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />} Carica un documento
+          </Button>
+        </div>
       )}
     </div>
   );

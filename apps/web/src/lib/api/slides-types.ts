@@ -24,6 +24,12 @@ export interface SlideImportVideo {
   sourceId: string;
   /** Il copione parte anche dal parlato del video (trascrizione). */
   transcribe?: boolean;
+  /** Conoscenza propria del capitolo (sostituisce quella generale). */
+  knowledgeDocIds?: string[];
+  /** Audio originale: muto o in sottofondo. */
+  originalAudio?: 'muted' | 'background';
+  /** Il file ha una traccia audio (rilevato al caricamento). */
+  hasAudio?: boolean;
 }
 export interface SlideImportView {
   importId: string;

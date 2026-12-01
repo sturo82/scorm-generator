@@ -10,7 +10,8 @@ import { cn } from '@/lib/cn';
 import { ChangesBar, StudioScripts } from '@/components/courses/slide-studio';
 import { SlidePipeline } from '@/components/courses/slide-video-dialog';
 import { VideoDirector } from '@/components/courses/video-director';
-import { useSlideChanges, useSlideImport, useSlideLesson, useVideos } from '@/lib/api/hooks';
+import { AutopilotScreen } from '@/components/courses/autopilot-screen';
+import { useAutopilot, useSlideChanges, useSlideImport, useSlideLesson, useVideos } from '@/lib/api/hooks';
 
 const LIBRARY = 'library';
 
@@ -32,13 +33,14 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
   const lesson = useSlideLesson(LIBRARY, importId);
   const changes = useSlideChanges(LIBRARY, importId);
   const videos = useVideos();
+  const autopilot = useAutopilot(`library:${importId}`);
   const [tab, setTab] = React.useState<Tab>('preview');
   const view = lesson.data && 'step' in lesson.data ? lesson.data : null;
   const built = Boolean(view && (view.status === 'completed' || view.remaster));
   const produced = (videos.data ?? []).filter((v) => v.slideImportId === importId);
   const isVideo = imp.data?.kind === 'videos';
 
-  if (imp.isLoading || lesson.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (imp.isLoading || lesson.isLoading || autopilot.isLoading) return <Skeleton className="h-96 w-full" />;
   if (imp.isError || !imp.data) {
     return (
       <Card className="border-dashed">
@@ -79,7 +81,9 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
         </CardContent>
       </Card>
 
-      {!built ? (
+      {autopilot.data ? (
+        <AutopilotScreen courseId={`library:${importId}`} view={autopilot.data} />
+      ) : !built ? (
         // Video non ancora montato: il percorso guidato, passo per passo.
         <Card>
           <CardContent className="space-y-2 p-5">

@@ -81,3 +81,29 @@ export async function videoStills(file: File, range?: { start: number; end: numb
     URL.revokeObjectURL(url);
   }
 }
+
+/**
+ * Il file ha una traccia audio? `true`/`false` se lo si capisce con certezza, `null` altrimenti.
+ * I browser non lo espongono in modo uniforme: si leggono le tracce se disponibili, altrimenti si
+ * cerca nel contenitore (MP4/MOV: traccia "soun" nell'indice; WebM: codec audio) testa e coda del file.
+ */
+export async function videoHasAudio(file: File): Promise<boolean | null> {
+  const CHUNK = 6 * 1024 * 1024;
+  const ascii = async (blob: Blob) => {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return s;
+  };
+  try {
+    const text = file.size <= CHUNK * 2 ? await ascii(file) : (await ascii(file.slice(0, CHUNK))) + (await ascii(file.slice(file.size - CHUNK)));
+    if (/\.webm$/i.test(file.name) || file.type === 'video/webm') {
+      if (/A_OPUS|A_VORBIS|A_AAC|A_FLAC|A_PCM/.test(text)) return true;
+      return /V_VP8|V_VP9|V_AV1|V_MPEG4/.test(text) ? false : null;
+    }
+    if (/hdlr[\s\S]{8}soun/.test(text)) return true;
+    return text.includes('moov') ? false : null;
+  } catch {
+    return null;
+  }
+}

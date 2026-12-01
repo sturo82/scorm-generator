@@ -203,8 +203,11 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
   const fromVideo = sv?.source === 'videos';
   const unit = fromVideo ? 'video' : 'slide';
   const [reviewOpen, setReviewOpen] = React.useState(false);
-  const course = useCourse(courseId);
-  const importId = course.data?.slidesImportId;
+  // Video della libreria: il riferimento è `library:<importId>` e non c'è nessun corso.
+  const libraryImportId = courseId.startsWith('library:') ? courseId.slice('library:'.length) : null;
+  const course = useCourse(libraryImportId ? '' : courseId);
+  const importId = libraryImportId ?? course.data?.slidesImportId;
+  const slideCourseId = libraryImportId ? 'library' : courseId;
 
   // Il saldo nell'intestazione segue l'avanzamento: a ogni passo completato si rilegge il wallet.
   const tick = `${p.lessons.done}-${p.tests.done}-${p.cover}-${p.videos.done}-${p.narration.done}-${view.status}-${sv?.clips.done ?? 0}-${sv?.lesson ?? ''}-${sv?.scripts ?? ''}`;
@@ -267,7 +270,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
               <h2 className="flex items-center gap-2 text-lg font-semibold">
                 {view.status === 'completed' ? (
                   <>
-                    <PartyPopper className="size-5 text-primary motion-safe:animate-pop-in" /> Il corso è pronto
+                    <PartyPopper className="size-5 text-primary motion-safe:animate-pop-in" /> {libraryImportId ? 'Il video è pronto' : 'Il corso è pronto'}
                   </>
                 ) : view.status === 'paused' ? (
                   slidesMode ? 'Copioni pronti: rivedili' : 'Struttura pronta: rivedila'
@@ -279,7 +282,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
                   'Generazione annullata'
                 ) : (
                   <>
-                    {slidesMode ? 'Sto creando la tua video-lezione' : 'Sto creando il tuo corso'} <Sparkles className="size-4 text-primary motion-safe:animate-spin-slow" />
+                    {slidesMode ? (libraryImportId ? 'Sto creando il tuo video' : 'Sto creando la tua video-lezione') : 'Sto creando il tuo corso'} <Sparkles className="size-4 text-primary motion-safe:animate-spin-slow" />
                   </>
                 )}
               </h2>
@@ -304,7 +307,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
               )}
               {running && <p className="mt-1 text-xs text-muted-foreground/80">Lavora sul server: puoi chiudere la pagina e tornare quando vuoi.</p>}
             </div>
-            <CourseBudget courseId={courseId} />
+            {!libraryImportId && <CourseBudget courseId={courseId} />}
           </header>
 
           {slidesMode && sv ? (
@@ -436,7 +439,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
               <Button
                 onClick={() => {
                   // Generazione finita: si atterra sull'anteprima del corso, da dove decidi se modificarlo.
-                  if (view.status === 'completed') {
+                  if (view.status === 'completed' && !libraryImportId) {
                     try {
                       window.localStorage.setItem(wizardLandingKey(courseId), 'review');
                     } catch {
@@ -458,11 +461,17 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
       {view.status === 'paused' && fromVideo && importId && (
         <Card>
           <CardContent className="p-4">
-            <StudioScripts courseId={courseId} importId={importId} review />
+            <StudioScripts courseId={slideCourseId} importId={importId} review />
           </CardContent>
         </Card>
       )}
-      {slidesMode && <SlideVideoDialog courseId={courseId} open={reviewOpen} onClose={() => setReviewOpen(false)} />}
+      {slidesMode && <SlideVideoDialog
+          courseId={slideCourseId}
+          libraryMode={Boolean(libraryImportId)}
+          initialImportId={libraryImportId}
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+        />}
 
       <ConfirmDialog
         open={confirmCancel}

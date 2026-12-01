@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import {
   Brief,
   CourseEstimateOptions,
@@ -10,7 +10,8 @@ import {
   type StartAutopilot,
   type StartSlidesAutopilot,
 } from '@scorm/contracts';
-import type { RequestContext } from '@scorm/domain';
+import type { ObjectStorage, RequestContext } from '@scorm/domain';
+import { OBJECT_STORAGE } from '../providers/provider.constants.js';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
@@ -54,6 +55,15 @@ interface AutopilotDoc {
 }
 
 const LEASE_MS = 120_000;
+/**
+ * Video avatar della libreria (senza corso): la generazione automatica lavora sull'import
+ * `library:<importId>` e salva il suo stato accanto all'import invece che sul corso.
+ */
+const LIBRARY_PREFIX = 'library:';
+export const libraryAutopilotId = (importId: string): string => `${LIBRARY_PREFIX}${importId}`;
+const isLibraryRef = (ref: string): boolean => ref.startsWith(LIBRARY_PREFIX);
+/** Il «corso» con cui i servizi del video da slide indirizzano l'import (`library` per la libreria). */
+const svcCourse = (ref: string): string => (isLibraryRef(ref) ? 'library' : ref);
 const HEARTBEAT_MS = 30_000;
 
 /**
@@ -78,6 +88,7 @@ export class AutopilotService implements OnModuleInit {
     private readonly scriptsSvc: SlideScriptsService,
     private readonly clipsSvc: SlideClipsService,
     private readonly lessonSvc: SlideLessonService,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
   ) {}
 
   /**
@@ -109,6 +120,16 @@ export class AutopilotService implements OnModuleInit {
 
   async start(ctx: RequestContext, courseId: string, input: StartAutopilot): Promise<AutopilotView> {
     const tenantId = ctx.tenant.tenantId;
+    if (isLibraryRef(courseId)) {
+      const existing = await this.load(tenantId, courseId);
+      if (existing && (existing.status === 'running' || existing.status === 'paused')) {
+        throw new ConflictException('La generazione del video è già in corso.');
+      }
+      const slides = input.slides ?? existing?.slides;
+      if (!slides) throw new BadRequestException('Scegli i video e l\u2019avatar');
+      if (slides.importId !== courseId.slice(LIBRARY_PREFIX.length)) throw new BadRequestException('Import non valido');
+      return this.startSlides(ctx, courseId, slides, slides.moduleTitle ?? 'Video');
+    }
     const course = await this.prisma.course.findFirst({
       where: { id: courseId, tenantId },
       select: { brief: true, autopilot: true, estimateOptions: true, title: true },
@@ -151,8 +172,9 @@ export class AutopilotService implements OnModuleInit {
   private async startSlides(ctx: RequestContext, courseId: string, slides: StartSlidesAutopilot, courseTitle: string): Promise<AutopilotView> {
     const tenantId = ctx.tenant.tenantId;
     // Verifica che l'import esista per questo corso (404 altrimenti).
-    await this.scriptsSvc.get(tenantId, courseId, slides.importId);
-    const est = await this.lessonSvc.estimateImport(tenantId, courseId, slides.importId, {
+    const cid = svcCourse(courseId);
+    await this.scriptsSvc.get(tenantId, cid, slides.importId);
+    const est = await this.lessonSvc.estimateImport(tenantId, cid, slides.importId, {
       engine: slides.engine,
       avatarType: slides.avatarType,
       sections: slides.sections,
@@ -160,7 +182,7 @@ export class AutopilotService implements OnModuleInit {
     const quote = slides.knowledgeDocIds.length > 0 ? est.withKnowledge : est.slidesOnly;
     if (est.billed && quote.priced) {
       await this.billing.assertTotalAvailable(tenantId, quote.total);
-      await this.billing.setCourseBudget(tenantId, courseId, quote.total);
+      if (!isLibraryRef(courseId)) await this.billing.setCourseBudget(tenantId, courseId, quote.total);
     }
     const now = new Date().toISOString();
     const doc: AutopilotDoc = {
@@ -176,9 +198,11 @@ export class AutopilotService implements OnModuleInit {
       startedAt: now,
       updatedAt: now,
     };
-    await this.tenantPrisma.runInTenant(tenantId, (tx) =>
-      tx.course.updateMany({ where: { id: courseId, tenantId }, data: { slidesImportId: slides.importId } }),
-    );
+    if (!isLibraryRef(courseId)) {
+      await this.tenantPrisma.runInTenant(tenantId, (tx) =>
+        tx.course.updateMany({ where: { id: courseId, tenantId }, data: { slidesImportId: slides.importId } }),
+      );
+    }
     await this.save(tenantId, courseId, doc);
     this.launch(tenantId, courseId);
     return this.view(tenantId, courseId, doc);
@@ -219,6 +243,10 @@ export class AutopilotService implements OnModuleInit {
   async dismiss(tenantId: string, courseId: string): Promise<void> {
     const doc = await this.load(tenantId, courseId);
     if (!doc || doc.status === 'running' || doc.status === 'paused') return;
+    if (isLibraryRef(courseId)) {
+      await this.storage.deleteObject(this.libraryKey(tenantId, courseId)).catch(() => undefined);
+      return;
+    }
     await this.tenantPrisma.runInTenant(tenantId, (tx) =>
       tx.course.updateMany({ where: { id: courseId, tenantId }, data: { autopilot: Prisma.DbNull } }),
     );
@@ -356,30 +384,31 @@ export class AutopilotService implements OnModuleInit {
       const first = (await this.load(tenantId, courseId))!;
       const sl = first.slides!;
       const importId = sl.importId;
+      const cid = svcCourse(courseId);
 
       // 1. Copioni.
       await this.setPhase(tenantId, courseId, 'scripts');
-      let scripts = await this.scriptsSvc.get(tenantId, courseId, importId);
-      let gen = await this.scriptsSvc.generationState(tenantId, courseId, importId);
+      let scripts = await this.scriptsSvc.get(tenantId, cid, importId);
+      let gen = await this.scriptsSvc.generationState(tenantId, cid, importId);
       if (!scripts || gen?.status === 'running') {
         if (gen?.status !== 'running') {
-          await this.scriptsSvc.startGenerate(tenantId, courseId, importId, { knowledgeDocIds: sl.knowledgeDocIds }).catch((err) => {
+          await this.scriptsSvc.startGenerate(tenantId, cid, importId, { knowledgeDocIds: sl.knowledgeDocIds }).catch((err) => {
             if (!(err instanceof ConflictException)) throw err;
           });
         }
         gen = await this.waitFor(tenantId, courseId, 20 * 60_000, async () => {
-          const st = await this.scriptsSvc.generationState(tenantId, courseId, importId);
+          const st = await this.scriptsSvc.generationState(tenantId, cid, importId);
           return st && st.status !== 'running' ? st : null;
         });
         if (gen.status === 'failed') throw new Error(gen.error ?? 'Generazione dei copioni non riuscita');
-        scripts = await this.scriptsSvc.get(tenantId, courseId, importId);
+        scripts = await this.scriptsSvc.get(tenantId, cid, importId);
         if (!scripts) throw new Error('Copioni non generati');
       }
 
       // 2. Revisione: la chiede l'utente oppure scatta da sola se i copioni hanno problemi.
       if (scripts.status !== 'approved') {
         const now = (await this.load(tenantId, courseId))!;
-        const problem = await this.scriptsProblem(tenantId, courseId, scripts, now.slides!);
+        const problem = await this.scriptsProblem(tenantId, cid, scripts, now.slides!);
         if (now.status === 'running' && !now.slides!.scriptsApproved && (now.slides!.reviewScripts || problem)) {
           now.status = 'paused';
           now.phase = 'scripts_review';
@@ -390,7 +419,7 @@ export class AutopilotService implements OnModuleInit {
           return;
         }
         // Via libera (dell'utente o automatico): i copioni passano così come sono.
-        await this.scriptsSvc.update(tenantId, courseId, importId, {
+        await this.scriptsSvc.update(tenantId, cid, importId, {
           slides: scripts.slides.map((e) => ({ index: e.index, script: e.script, skip: e.skip })),
           approved: true,
         });
@@ -400,8 +429,8 @@ export class AutopilotService implements OnModuleInit {
       if (await this.stopped(tenantId, courseId)) return;
       await this.setPhase(tenantId, courseId, 'clips');
       for (let round = 0; round < 2; round++) {
-        let view = await this.clipsSvc.status(tenantId, courseId, importId);
-        const todo = view?.status === 'completed' ? (await this.clipsSvc.estimate(tenantId, courseId, importId)).slides : 0;
+        let view = await this.clipsSvc.status(tenantId, cid, importId);
+        const todo = view?.status === 'completed' ? (await this.clipsSvc.estimate(tenantId, cid, importId)).slides : 0;
         if (!view || view.status === 'failed' || todo > 0) {
           view = await this.clipsSvc
             .start(tenantId, courseId, importId, {
@@ -417,7 +446,7 @@ export class AutopilotService implements OnModuleInit {
             });
         }
         const done = await this.waitFor(tenantId, courseId, 90 * 60_000, async () => {
-          const v = await this.clipsSvc.status(tenantId, courseId, importId);
+          const v = await this.clipsSvc.status(tenantId, cid, importId);
           return v && v.status !== 'running' ? v : null;
         });
         if (done.status === 'completed') break;
@@ -432,10 +461,10 @@ export class AutopilotService implements OnModuleInit {
       // 4. Montaggio della lezione (riepilogo e quiz compresi).
       if (await this.stopped(tenantId, courseId)) return;
       await this.setPhase(tenantId, courseId, 'lesson');
-      const lesson = await this.lessonSvc.status(tenantId, courseId, importId);
+      const lesson = await this.lessonSvc.status(tenantId, cid, importId);
       if (lesson?.status !== 'completed') {
         if (!lesson || lesson.status === 'failed') {
-          const sections = sl.sections ? await this.lessonSvc.proposeSections(tenantId, courseId, importId).catch(() => undefined) : undefined;
+          const sections = sl.sections ? await this.lessonSvc.proposeSections(tenantId, cid, importId).catch(() => undefined) : undefined;
           await this.lessonSvc
             .start(tenantId, courseId, importId, {
               layout: 'dynamic',
@@ -449,7 +478,7 @@ export class AutopilotService implements OnModuleInit {
             });
         }
         const built = await this.waitFor(tenantId, courseId, 60 * 60_000, async () => {
-          const v = await this.lessonSvc.status(tenantId, courseId, importId);
+          const v = await this.lessonSvc.status(tenantId, cid, importId);
           return v && v.status !== 'running' ? v : null;
         });
         if (built.status === 'failed') throw new Error(built.error ?? 'Montaggio della lezione non riuscito');
@@ -598,13 +627,28 @@ export class AutopilotService implements OnModuleInit {
     await this.save(tenantId, courseId, d);
   }
 
+  private libraryKey(tenantId: string, ref: string): string {
+    const importId = ref.slice(LIBRARY_PREFIX.length);
+    if (!/^[0-9a-f-]{36}$/i.test(importId)) throw new NotFoundException('Video non trovato');
+    return `media/${tenantId}/library/slides/${importId}/autopilot.json`;
+  }
+
   private async load(tenantId: string, courseId: string): Promise<AutopilotDoc | null> {
+    if (isLibraryRef(courseId)) {
+      const key = this.libraryKey(tenantId, courseId);
+      if (!(await this.storage.exists(key))) return null;
+      return JSON.parse((await this.storage.getObject(key)).toString('utf8')) as AutopilotDoc;
+    }
     const c = await this.prisma.course.findFirst({ where: { id: courseId, tenantId }, select: { autopilot: true } });
     return (c?.autopilot as AutopilotDoc | null) ?? null;
   }
 
   private async save(tenantId: string, courseId: string, doc: AutopilotDoc): Promise<void> {
     doc.updatedAt = new Date().toISOString();
+    if (isLibraryRef(courseId)) {
+      await this.storage.putObject(this.libraryKey(tenantId, courseId), Buffer.from(JSON.stringify(doc)), { contentType: 'application/json' });
+      return;
+    }
     await this.tenantPrisma.runInTenant(tenantId, (tx) =>
       tx.course.updateMany({ where: { id: courseId, tenantId }, data: { autopilot: doc as unknown as object } }),
     );
@@ -612,11 +656,12 @@ export class AutopilotService implements OnModuleInit {
 
   /** Avanzamento del percorso da slide, letto dallo stato reale dei tre lavori. */
   private async slidesView(tenantId: string, courseId: string, sl: NonNullable<AutopilotDoc['slides']>): Promise<NonNullable<AutopilotView['slides']>> {
+    const cid = svcCourse(courseId);
     const [scripts, gen, clips, lesson] = await Promise.all([
-      this.scriptsSvc.get(tenantId, courseId, sl.importId).catch(() => null),
-      this.scriptsSvc.generationState(tenantId, courseId, sl.importId).catch(() => null),
-      this.clipsSvc.status(tenantId, courseId, sl.importId).catch(() => null),
-      this.lessonSvc.status(tenantId, courseId, sl.importId).catch(() => null),
+      this.scriptsSvc.get(tenantId, cid, sl.importId).catch(() => null),
+      this.scriptsSvc.generationState(tenantId, cid, sl.importId).catch(() => null),
+      this.clipsSvc.status(tenantId, cid, sl.importId).catch(() => null),
+      this.lessonSvc.status(tenantId, cid, sl.importId).catch(() => null),
     ]);
     const scriptsState: NonNullable<AutopilotView['slides']>['scripts'] =
       gen?.status === 'running' ? 'running' : scripts ? scripts.status : gen?.status === 'failed' ? 'failed' : 'none';
@@ -638,6 +683,30 @@ export class AutopilotService implements OnModuleInit {
 
   /** Vista con l'avanzamento calcolato sullo stato reale del corso. */
   private async view(tenantId: string, courseId: string, doc: AutopilotDoc): Promise<AutopilotView> {
+    if (isLibraryRef(courseId)) {
+      return {
+        kind: 'slides',
+        status: doc.status,
+        phase: doc.phase,
+        reviewStructure: false,
+        ...(doc.slides ? { slides: await this.slidesView(tenantId, courseId, doc.slides) } : {}),
+        options: doc.options,
+        startedAt: doc.startedAt,
+        updatedAt: doc.updatedAt,
+        ...(doc.finishedAt ? { finishedAt: doc.finishedAt } : {}),
+        issues: doc.issues,
+        ...(doc.error ? { error: doc.error } : {}),
+        ...(doc.errorCode ? { errorCode: doc.errorCode } : {}),
+        progress: {
+          lessons: { done: 0, total: 0 },
+          lessonItems: [],
+          tests: { done: 0, total: 0 },
+          cover: false,
+          videos: { done: 0, processing: 0, pending: 0 },
+          narration: { done: 0, total: 0 },
+        },
+      };
+    }
     const [mods, assessments, course, remaining] = await Promise.all([
       this.prisma.module.findMany({
         where: { courseId },

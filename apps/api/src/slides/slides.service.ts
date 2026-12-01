@@ -42,6 +42,12 @@ export interface ImportedVideo {
   script?: string;
   /** Il copione parte anche dal parlato del video (trascrizione del file, ritagliata sul tratto). */
   transcribe?: boolean;
+  /** Knowledge solo per questo capitolo (altrimenti quella scelta per tutto il video). */
+  knowledgeDocIds?: string[];
+  /** Audio originale nel montaggio: muto (default) o in sottofondo sotto la voce dell'avatar. */
+  originalAudio?: 'muted' | 'background';
+  /** Il file ha una traccia audio (rilevato nel browser). false = niente da trascrivere né da tenere in sottofondo. */
+  hasAudio?: boolean;
 }
 
 /**
@@ -364,6 +370,8 @@ export class SlidesService {
         frameKeys,
         mode: 'frames',
         ...(shared?.transcribe ? { transcribe: true } : {}),
+        ...(shared?.hasAudio !== undefined ? { hasAudio: shared.hasAudio } : {}),
+        ...(shared?.originalAudio ? { originalAudio: shared.originalAudio } : {}),
       },
     });
     await this.saveManifest(input.tenantId, manifest);
@@ -443,6 +451,12 @@ export class SlidesService {
         const end = Math.min(Math.max(start + 1, trim.end), full);
         trim = end - start >= full - 0.05 ? undefined : { start: Math.round(start * 100) / 100, end: Math.round(end * 100) / 100 };
       }
+      const chapterSec = trim ? trim.end - trim.start : full;
+      if (chapterSec > VIDEO_SCRIPT.maxChapterSec + 0.5) {
+        throw new BadRequestException(
+          `Il capitolo ${pos + 1} dura ${Math.round(chapterSec / 6) / 10} minuti: dividilo in spezzoni da massimo ${VIDEO_SCRIPT.maxChapterSec / 60} minuti.`,
+        );
+      }
       if (v.mode === 'manual' && !v.script?.trim()) throw new BadRequestException(`Scrivi il copione del video ${pos + 1}, oppure lascialo scrivere all'AI`);
       if (v.mode === 'hint' && !v.hint?.trim()) throw new BadRequestException(`Scrivi l'indicazione per il video ${pos + 1}`);
       next.push({
@@ -454,7 +468,11 @@ export class SlidesService {
           mode: v.mode,
           hint: v.mode === 'hint' ? v.hint?.trim() : undefined,
           script: v.mode === 'manual' ? v.script?.trim() : undefined,
-          transcribe: v.transcribe ? true : undefined,
+          // Senza traccia audio non c'è nulla da trascrivere (né da pagare) né da tenere in sottofondo.
+          transcribe: v.transcribe && v.hasAudio !== false ? true : undefined,
+          knowledgeDocIds: v.knowledgeDocIds?.length ? [...new Set(v.knowledgeDocIds)] : undefined,
+          originalAudio: v.originalAudio === 'background' && v.hasAudio !== false ? 'background' : undefined,
+          hasAudio: v.hasAudio,
         },
       });
     }
@@ -534,6 +552,9 @@ export class SlidesService {
                 ...(video.hint ? { hint: video.hint } : {}),
                 ...(video.script ? { script: video.script } : {}),
                 ...(video.transcribe ? { transcribe: true } : {}),
+                ...(video.knowledgeDocIds?.length ? { knowledgeDocIds: video.knowledgeDocIds } : {}),
+                ...(video.originalAudio ? { originalAudio: video.originalAudio } : {}),
+                ...(video.hasAudio !== undefined ? { hasAudio: video.hasAudio } : {}),
                 sourceId: sourceIdOf(video.key),
                 url: await this.storage.getSignedUrl(video.key, { expiresInSec: PREVIEW_URL_TTL_SEC }),
                 durationSec: videoDurationSec(video),

@@ -21,7 +21,7 @@ export interface AssemblySlide {
   avatarLook?: Partial<AvatarLook>;
   avatarFrame?: Partial<AvatarFrame>;
   /** Video al posto dell'immagine (crea da video). */
-  video?: { url: string; startSec: number; durationSec: number };
+  video?: { url: string; startSec: number; durationSec: number; volume?: number };
 }
 
 /**

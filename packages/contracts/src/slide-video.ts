@@ -232,7 +232,13 @@ export const SlideVideoSlide = z.object({
   shot: SlideShot.optional(),
   /** Video al posto dell'immagine (crea da video): muto, dal secondo `startSec` per `durationSec`. */
   video: z
-    .object({ url: z.string().min(1), startSec: z.number().nonnegative().default(0), durationSec: z.number().positive() })
+    .object({
+      url: z.string().min(1),
+      startSec: z.number().nonnegative().default(0),
+      durationSec: z.number().positive(),
+      /** Volume dell'audio originale (0 = muto, default). */
+      volume: z.number().min(0).max(1).default(0),
+    })
     .optional(),
   /** Resa e inquadratura dell'avatar solo per questa slide: si sommano a quelle del video. */
   avatarLook: AvatarLook.partial().optional(),
@@ -448,7 +454,18 @@ export const VIDEO_SCRIPT = {
   maxLongSidePx: 1920,
   maxShortSidePx: 1080,
   maxVideos: 40,
+  /**
+   * Durata massima di un capitolo (s): oltre, il copione non sta in una risposta dell'AI né in una
+   * clip avatar. I video più lunghi si dividono in spezzoni.
+   */
+  maxChapterSec: 240,
+  /** Volume dell'audio originale quando resta in sottofondo sotto la voce dell'avatar (0-1). */
+  backgroundVolume: 0.12,
 } as const;
+
+/** Audio originale del video nel montaggio: muto (si sente solo l'avatar) o in sottofondo, abbassato. */
+export const VideoOriginalAudio = z.enum(['muted', 'background']);
+export type VideoOriginalAudio = z.infer<typeof VideoOriginalAudio>;
 
 /** Da dove nasce il copione di un video: scritto dall'utente, da una sua indicazione, o guardando il video. */
 export const VideoScriptSource = z.enum(['manual', 'hint', 'frames']);
@@ -504,6 +521,12 @@ export const UpdateVideoImport = z.object({
          * intero: gli spezzoni dello stesso file seguono la scelta dei suoi capitoli.
          */
         transcribe: z.boolean().optional(),
+        /** Knowledge solo per questo capitolo (se assente vale quella scelta per tutto il video). */
+        knowledgeDocIds: z.array(z.string().min(1)).max(10).optional(),
+        /** Audio originale nel montaggio (default: muto). */
+        originalAudio: VideoOriginalAudio.optional(),
+        /** Il file ha una traccia audio (rilevato nel browser); false = la trascrizione non serve. */
+        hasAudio: z.boolean().optional(),
       }),
     )
     .min(1)
