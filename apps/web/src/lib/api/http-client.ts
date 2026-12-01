@@ -55,6 +55,7 @@ import type {
   AvatarLookStatus,
   Page,
   SlideImportView,
+  ChapterArrangement,
   SlideScriptsDoc,
   SlideClipsEstimate,
   SlideChangesView,
@@ -897,6 +898,10 @@ export class HttpApiClient implements ApiClient {
       method: 'PUT',
       body: JSON.stringify(trim ?? {}),
     });
+  }
+  /** Nuovo assetto dei capitoli a copioni generati: ordine, eliminazioni, divisioni, duplicati. */
+  arrangeImportChapters(courseId: string, importId: string, chapters: ChapterArrangement[]) {
+    return this.request<SlideImportView>(`/courses/${courseId}/slides/imports/${importId}/chapters`, { method: 'PUT', body: JSON.stringify({ chapters }) });
   }
   // --- Podcast ---------------------------------------------------------------
   listPodcasts() {

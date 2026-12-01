@@ -1,12 +1,14 @@
 'use client';
 import * as React from 'react';
-import { Check, Loader2, Pause, Play, RotateCcw, Scissors } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, Loader2, Pause, Play, RotateCcw, Scissors, Trash2 } from 'lucide-react';
 import { VIDEO_SCRIPT } from '@scorm/contracts';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { WordMeter } from '@/components/courses/word-meter';
 import { cn } from '@/lib/cn';
-import { useSlideChanges, useSlideClips, useSlideImport, useSlideScripts, useTrimImportVideo } from '@/lib/api/hooks';
+import { useArrangeChapters, useSlideChanges, useSlideClips, useSlideImport, useSlideScripts, useTrimImportVideo } from '@/lib/api/hooks';
+import type { ChapterArrangement } from '@/lib/api/types';
 
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const fmt1 = (sec: number) => `${fmt(sec)}.${Math.floor((sec % 1) * 10)}`;
@@ -26,6 +28,9 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
   const clips = useSlideClips(courseId, importId);
   const changes = useSlideChanges(courseId, importId);
   const trim = useTrimImportVideo(courseId, importId);
+  const arrange = useArrangeChapters(courseId, importId);
+  const [dragging, setDragging] = React.useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [sel, setSel] = React.useState<number | null>(null);
   const videoEl = React.useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = React.useState(false);
@@ -53,6 +58,8 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
   const dirty = Boolean(range && saved && (Math.abs(range.start - saved.start) > 0.05 || Math.abs(range.end - saved.end) > 0.05));
   const tooLong = len > VIDEO_SCRIPT.maxChapterSec + 0.5;
   const entry = doc?.slides.find((e) => e.index === sel);
+  const noScript = (doc?.slides ?? []).filter((e) => !e.skip && !e.script.trim()).map((e) => e.index);
+  const pos = chapters.findIndex((c) => c.index === sel);
 
   function setBound(k: 'start' | 'end', val: number) {
     if (!range) return;
@@ -68,6 +75,47 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
     }
     if (el.currentTime < range.start || el.currentTime >= range.end - 0.1) el.currentTime = range.start;
     void el.play();
+  }
+  /** Applica un nuovo assetto dei capitoli (ordine, eliminazioni, divisioni, duplicati) e seleziona `nextSel`. */
+  async function rearrange(items: ChapterArrangement[], nextSel: number | null, ok: string) {
+    try {
+      await arrange.mutateAsync(items);
+      setSel(nextSel);
+      toast.show(ok, 'success');
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '').slice(0, 200) : 'Modifica non riuscita', 'error');
+    }
+  }
+  const order = chapters.map((c) => ({ from: c.index }) as ChapterArrangement);
+  function moveTo(from: number, to: number) {
+    if (from === to || to < 0 || to >= chapters.length) return;
+    const items = [...order];
+    const [x] = items.splice(from, 1);
+    items.splice(to, 0, x!);
+    void rearrange(items, to + 1, 'Capitolo spostato: rimonta il video per applicare');
+  }
+  /** Divide il capitolo nel punto in cui è fermo il video: due capitoli, il secondo senza copione. */
+  function splitHere() {
+    const t = round1(videoEl.current?.currentTime ?? 0);
+    if (!range || sel === null || t < range.start + 2 || t > range.end - 2) {
+      toast.show('Porta il video almeno 2 secondi dopo l’inizio e 2 prima della fine del tratto', 'info');
+      return;
+    }
+    const at = chapters.findIndex((c) => c.index === sel);
+    const items = [...order];
+    items.splice(at, 1, { from: sel, trim: { start: range.start, end: t } }, { from: sel, copy: true, trim: { start: t, end: range.end } });
+    void rearrange(items, sel, 'Capitolo diviso: scrivi il copione del secondo e salva i copioni');
+  }
+  function duplicate() {
+    if (sel === null) return;
+    const at = chapters.findIndex((c) => c.index === sel);
+    const items = [...order];
+    items.splice(at + 1, 0, { from: sel, copy: true });
+    void rearrange(items, sel + 1, 'Capitolo duplicato: scrivi il suo copione e salva i copioni');
+  }
+  function remove() {
+    if (sel === null) return;
+    void rearrange(order.filter((o) => o.from !== sel), null, 'Capitolo eliminato: rimonta il video per applicare');
   }
   async function save(next: { start: number; end: number } | null) {
     if (sel === null) return;
@@ -94,21 +142,30 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
         {chapters.map((c) => {
           const e = doc?.slides.find((x) => x.index === c.index);
           const clip = clipsView?.clips.find((x) => x.index === c.index);
-          const state = e?.skip ? 'skip' : clip?.state === 'failed' ? 'failed' : stale.has(c.index) ? 'stale' : clip?.state === 'completed' ? 'ok' : 'wait';
+          const state = e?.skip ? 'skip' : e && !e.script.trim() ? 'empty' :  clip?.state === 'failed' ? 'failed' : stale.has(c.index) ? 'stale' : clip?.state === 'completed' ? 'ok' : 'wait';
           const tone = {
             ok: 'bg-emerald-100 border-emerald-300 text-emerald-900',
             stale: 'bg-amber-100 border-amber-300 text-amber-900',
             failed: 'bg-red-100 border-red-300 text-red-900',
             skip: 'bg-muted border-border text-muted-foreground line-through',
             wait: 'bg-muted/60 border-border text-foreground',
+            empty: 'bg-sky-50 border-sky-300 border-dashed text-sky-900',
           }[state];
-          const label = { ok: 'clip aggiornata', stale: 'clip da rifare', failed: 'clip con errore', skip: 'esclusa', wait: 'in attesa' }[state];
+          const label = { ok: 'clip aggiornata', stale: 'clip da rifare', failed: 'clip con errore', skip: 'esclusa', wait: 'in attesa', empty: 'senza copione' }[state];
           return (
             <button
               key={c.index}
               type="button"
               role="option"
               aria-selected={sel === c.index}
+              draggable={!arrange.isPending}
+              onDragStart={() => setDragging(c.index - 1)}
+              onDragEnd={() => setDragging(null)}
+              onDragOver={(e) => dragging !== null && e.preventDefault()}
+              onDrop={() => {
+                if (dragging !== null) moveTo(dragging, c.index - 1);
+                setDragging(null);
+              }}
               onClick={() => setSel(sel === c.index ? null : c.index)}
               title={`Capitolo ${c.index} · ${fmt(c.video!.durationSec)} · ${label}`}
               style={{ flexGrow: Math.max(1, c.video!.durationSec), flexBasis: 0, minWidth: 56 }}
@@ -116,6 +173,8 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
                 'flex h-14 flex-col items-start justify-between overflow-hidden rounded-md border px-2 py-1 text-left text-[11px] transition',
                 tone,
                 sel === c.index && 'ring-2 ring-primary ring-offset-1',
+                dragging === c.index - 1 && 'opacity-50',
+                arrange.isPending && 'pointer-events-none opacity-70',
               )}
             >
               <span className="font-semibold">{c.index}</span>
@@ -129,7 +188,15 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
         <Legend tone="bg-amber-300" text="clip da rifare" />
         <Legend tone="bg-red-300" text="errore" />
         <Legend tone="bg-muted-foreground/40" text="esclusa" />
+        <Legend tone="bg-sky-300" text="senza copione" />
+        <span className="ml-auto hidden sm:inline">Trascina i capitoli per riordinarli</span>
       </p>
+      {noScript.length > 0 && (
+        <p className="rounded-md border border-sky-300/60 bg-sky-50 p-2 text-xs text-sky-900">
+          {noScript.length === 1 ? `Il capitolo ${noScript[0]} non ha` : `I capitoli ${noScript.join(', ')} non hanno`} ancora il copione: scrivilo qui sotto (o usa «Adatta alla durata»)
+          e salva i copioni, poi applica le modifiche.
+        </p>
+      )}
 
       {current && v && range && (
         <div className="grid gap-4 border-t pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -200,6 +267,24 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
             {dirty && entry && !entry.skip && (
               <p className="text-muted-foreground">Dopo il salvataggio, usa «Adatta alla durata» nel copione per tarare le parole sul nuovo tratto.</p>
             )}
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-muted/40 p-1.5" aria-label="Montaggio del capitolo">
+              <Button type="button" size="sm" variant="ghost" disabled={arrange.isPending || pos <= 0} onClick={() => moveTo(pos, pos - 1)} aria-label="Sposta prima">
+                <ArrowLeft className="size-4" />
+              </Button>
+              <Button type="button" size="sm" variant="ghost" disabled={arrange.isPending || pos >= chapters.length - 1} onClick={() => moveTo(pos, pos + 1)} aria-label="Sposta dopo">
+                <ArrowRight className="size-4" />
+              </Button>
+              <Button type="button" size="sm" variant="ghost" disabled={arrange.isPending || dirty} onClick={splitHere} title="Divide il capitolo nel punto in cui è fermo il video">
+                <Scissors className="size-4" /> Dividi qui
+              </Button>
+              <Button type="button" size="sm" variant="ghost" disabled={arrange.isPending || chapters.length >= VIDEO_SCRIPT.maxVideos} onClick={duplicate}>
+                <Copy className="size-4" /> Duplica
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="ml-auto text-destructive" disabled={arrange.isPending || chapters.length <= 1} onClick={() => setConfirmDelete(true)}>
+                <Trash2 className="size-4" /> Elimina
+              </Button>
+              {arrange.isPending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+            </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" disabled={!dirty || tooLong || trim.isPending} onClick={() => void save(range)}>
                 {trim.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Salva il tratto
@@ -221,6 +306,18 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`Eliminare il capitolo ${sel ?? ''}?`}
+        message="Il capitolo, il suo copione e la sua clip escono dal video. I capitoli rimasti si rinumerano. Non si può annullare."
+        confirmLabel="Elimina capitolo"
+        cancelLabel="Annulla"
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          remove();
+        }}
+      />
     </section>
   );
 }

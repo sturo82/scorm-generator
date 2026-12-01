@@ -63,6 +63,30 @@ export function videoDurationSec(v: ImportedVideo): number {
   return v.trim ? Math.max(0.5, v.trim.end - v.trim.start) : v.fileDurationSec;
 }
 
+/** Tratto valido di un capitolo dentro un file di `full` secondi (undefined = file intero). */
+function resolveTrim(full: number, input: { start: number; end: number }): { start: number; end: number } | undefined {
+  if (!Number.isFinite(input.start) || !Number.isFinite(input.end)) throw new BadRequestException('Tratto non valido');
+  const start = Math.min(Math.max(0, input.start), full);
+  const end = Math.min(Math.max(start, input.end), full);
+  if (end - start < 2) throw new BadRequestException('Il tratto deve durare almeno 2 secondi');
+  if (end - start > VIDEO_SCRIPT.maxChapterSec + 0.5) {
+    throw new BadRequestException(`Un capitolo può durare al massimo ${VIDEO_SCRIPT.maxChapterSec / 60} minuti.`);
+  }
+  return end - start >= full - 0.05 ? undefined : { start: Math.round(start * 100) / 100, end: Math.round(end * 100) / 100 };
+}
+/** Capitolo del nuovo assetto: `from` è l'indice attuale; `copy` ne fa un nuovo capitolo (divisione, duplicato). */
+export interface ChapterLayoutItem {
+  from: number;
+  copy?: boolean;
+  /** undefined = invariato, null = video intero. */
+  trim?: { start: number; end: number } | null;
+}
+export interface ChapterPlanItem {
+  index: number;
+  origin: number;
+  copy: boolean;
+  durationSec: number;
+}
 export interface SlideImportManifest {
   importId: string;
   courseId: string;
@@ -503,22 +527,48 @@ export class SlidesService {
     const cur = manifest.slides.find((x) => x.index === index);
     if (!cur?.video) throw new BadRequestException(`Video ${index} inesistente`);
     const full = cur.video.fileDurationSec;
-    let trim: { start: number; end: number } | undefined;
-    if (input) {
-      if (!Number.isFinite(input.start) || !Number.isFinite(input.end)) throw new BadRequestException('Tratto non valido');
-      const start = Math.min(Math.max(0, input.start), full);
-      const end = Math.min(Math.max(start, input.end), full);
-      if (end - start < 2) throw new BadRequestException('Il tratto deve durare almeno 2 secondi');
-      trim = end - start >= full - 0.05 ? undefined : { start: Math.round(start * 100) / 100, end: Math.round(end * 100) / 100 };
-    }
-    const chapterSec = trim ? trim.end - trim.start : full;
-    if (chapterSec > VIDEO_SCRIPT.maxChapterSec + 0.5) {
-      throw new BadRequestException(`Il capitolo dura troppo: al massimo ${VIDEO_SCRIPT.maxChapterSec / 60} minuti.`);
-    }
+    const trim = input ? resolveTrim(full, input) : undefined;
     cur.video.trim = trim;
     manifest.editedAt = new Date().toISOString();
     await this.saveManifest(tenantId, manifest);
     return { view: await this.toView(manifest), durationSec: videoDurationSec(cur.video) };
+  }
+
+  /**
+   * Nuovo assetto dei capitoli (ordine, eliminazioni, divisioni, duplicati). Calcola il manifest
+   * senza salvarlo: chi chiama aggiorna prima gli altri documenti e poi salva con `saveChapters`.
+   */
+  async planChapters(
+    tenantId: string,
+    courseId: string,
+    importId: string,
+    items: ChapterLayoutItem[],
+  ): Promise<{ manifest: SlideImportManifest; plan: ChapterPlanItem[] }> {
+    const manifest = await this.loadManifest(tenantId, courseId, importId);
+    if (manifest.kind !== 'videos') throw new BadRequestException('Questo import non è da video');
+    if (items.length < 1) throw new BadRequestException('Serve almeno un capitolo');
+    if (items.length > VIDEO_SCRIPT.maxVideos) throw new BadRequestException(`Al massimo ${VIDEO_SCRIPT.maxVideos} capitoli`);
+    const byIndex = new Map(manifest.slides.map((x) => [x.index, x]));
+    const used = new Set<number>();
+    const slides: ImportedSlide[] = [];
+    const plan: ChapterPlanItem[] = [];
+    for (const [i, it] of items.entries()) {
+      const src = byIndex.get(it.from);
+      if (!src?.video) throw new BadRequestException(`Capitolo ${it.from} inesistente`);
+      if (!it.copy) {
+        if (used.has(it.from)) throw new BadRequestException(`Capitolo ${it.from} ripetuto`);
+        used.add(it.from);
+      }
+      const trim = it.trim === undefined ? src.video.trim : it.trim === null ? undefined : resolveTrim(src.video.fileDurationSec, it.trim);
+      const video: ImportedVideo = { ...src.video, frameKeys: [...src.video.frameKeys], ...(trim ? { trim } : { trim: undefined }) };
+      slides.push({ ...src, index: i + 1, video });
+      plan.push({ index: i + 1, origin: it.from, copy: Boolean(it.copy), durationSec: videoDurationSec(video) });
+    }
+    return { manifest: { ...manifest, slides, editedAt: new Date().toISOString() }, plan };
+  }
+  async saveChapters(tenantId: string, manifest: SlideImportManifest): Promise<SlideImportView> {
+    await this.saveManifest(tenantId, manifest);
+    return this.toView(manifest);
   }
 
   private async hasScripts(tenantId: string, courseId: string, importId: string): Promise<boolean> {

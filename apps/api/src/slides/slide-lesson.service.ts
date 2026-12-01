@@ -44,7 +44,7 @@ import { SlideClipsService } from './slide-clips.service.js';
 import { SlideScriptsService } from './slide-scripts.service.js';
 import { isLibrary, meterCourseId } from './slide-owner.js';
 import { BillingService, ESTIMATE_MARGIN, avatarFeature, type Reservation } from '../billing/billing.service.js';
-import { SlidesService, videoDurationSec, type SlideImportView } from './slides.service.js';
+import { SlidesService, videoDurationSec, type ChapterLayoutItem, type SlideImportView } from './slides.service.js';
 import { currentPayer, runWithPayer } from '../billing/payer-context.js';
 
 const MEDIA_URL_TTL_SEC = 3 * 3600;
@@ -448,6 +448,69 @@ export class SlideLessonService {
       running: null,
       total: clipsCredits === null || renderCredits === null ? null : clipsCredits + renderCredits,
     };
+  }
+
+  /**
+   * Nuovo assetto dei capitoli dopo la generazione: ordine, eliminazioni, divisioni e duplicati.
+   * Rinumera in blocco manifest, copioni, clip e regia per capitolo; le clip dei capitoli mantenuti
+   * restano, i capitoli nuovi partono senza copione. Il video va poi rimontato (barra delle modifiche).
+   */
+  async arrangeChapters(tenantId: string, courseId: string, importId: string, items: ChapterLayoutItem[]): Promise<SlideImportView> {
+    const doc = await this.load(tenantId, courseId, importId);
+    if (doc?.status === 'running' && (doc.leaseUntil ?? 0) > Date.now()) throw new ConflictException('Montaggio in corso: riprova a fine lavoro.');
+    const clipsNow = await this.clips.status(tenantId, courseId, importId);
+    if (clipsNow?.status === 'running') throw new ConflictException('Clip in generazione: riprova a fine lavoro.');
+    if (!(await this.scripts.get(tenantId, courseId, importId))) {
+      throw new ConflictException('I copioni non sono ancora stati generati: usa l\u2019elenco dei video del passo precedente.');
+    }
+    const { manifest, plan } = await this.slides.planChapters(tenantId, courseId, importId, items);
+
+    // Sezioni: ognuna deve restare un blocco contiguo, nello stesso ordine.
+    let parts = doc?.parts;
+    if (doc && parts && parts.length > 1) {
+      let prevEnd = 0;
+      parts = parts.map((p, n) => {
+        const members = plan.filter((x) => x.origin >= p.from && x.origin <= p.to).map((x) => x.index);
+        if (members.length === 0) throw new ConflictException(`La sezione «${p.title}» rimarrebbe senza capitoli: sposta o elimina le sezioni dal montaggio.`);
+        const from = Math.min(...members);
+        const end = Math.max(...members);
+        if (end - from + 1 !== members.length || from !== prevEnd + 1) {
+          throw new ConflictException('Il video è diviso in sezioni: sposta i capitoli solo dentro la loro sezione.');
+        }
+        prevEnd = end;
+        return { ...p, from, to: n === doc.parts.length - 1 && p.to >= OPEN_END ? OPEN_END : end };
+      });
+    }
+    const remapKeys = <T,>(rec: Record<string, T> | undefined): Record<string, T> => {
+      const out: Record<string, T> = {};
+      for (const p of plan) {
+        const v = rec?.[String(p.origin)];
+        if (v !== undefined) out[String(p.index)] = v;
+      }
+      return out;
+    };
+
+    // Scrittura: copioni, montaggio, clip (per ultime: così risultano più recenti del montaggio) e manifest.
+    await this.scripts.remap(tenantId, courseId, importId, plan);
+    if (doc) {
+      const next: SlideLessonDoc = {
+        ...doc,
+        parts: parts ?? doc.parts,
+        slidePositions: remapKeys(doc.slidePositions),
+        slideShots: remapKeys(doc.slideShots),
+        slideLooks: remapKeys(doc.slideLooks),
+        slideFrames: remapKeys(doc.slideFrames),
+      };
+      if (!parts && doc.parts.length === 1) next.parts = [{ ...doc.parts[0]!, from: 1, to: OPEN_END }];
+      await this.save(tenantId, next, false);
+    }
+    await this.clips.remap(
+      tenantId,
+      courseId,
+      importId,
+      plan.filter((p) => !p.copy).map((p) => ({ old: p.origin, new: p.index })),
+    );
+    return this.slides.saveChapters(tenantId, manifest);
   }
 
   /** Cambia il tratto di un capitolo dopo la generazione e ritara la durata del suo copione. */

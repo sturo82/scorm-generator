@@ -219,6 +219,31 @@ export class SlidesController {
     return this.slides.updateVideos(ctx.tenant.tenantId, courseId, importId, body);
   }
 
+  /**
+   * Nuovo assetto dei capitoli a copioni generati: ordine, eliminazioni, divisioni, duplicati.
+   * `chapters` è l'elenco nel nuovo ordine; `from` è l'indice attuale del capitolo.
+   */
+  @Put('imports/:importId/chapters')
+  @Roles('EDITOR')
+  arrangeChapters(
+    @CurrentContext() ctx: AuthContext,
+    @Param('courseId') courseId: string,
+    @Param('importId') importId: string,
+    @Body() body: { chapters?: Array<{ from?: unknown; copy?: unknown; trim?: { start?: unknown; end?: unknown } | null }> },
+  ): Promise<SlideImportView> {
+    if (!Array.isArray(body?.chapters) || body.chapters.length > 60) throw new BadRequestException('Elenco dei capitoli non valido');
+    const items = body.chapters.map((c) => {
+      if (!Number.isInteger(c.from) || (c.from as number) < 1) throw new BadRequestException('Capitolo non valido');
+      let trim: { start: number; end: number } | null | undefined;
+      if (c.trim === null) trim = null;
+      else if (c.trim !== undefined) {
+        if (typeof c.trim.start !== 'number' || typeof c.trim.end !== 'number') throw new BadRequestException('Tratto non valido');
+        trim = { start: c.trim.start, end: c.trim.end };
+      }
+      return { from: c.from as number, ...(c.copy === true ? { copy: true } : {}), ...(trim !== undefined ? { trim } : {}) };
+    });
+    return this.lessons.arrangeChapters(ctx.tenant.tenantId, courseId, importId, items);
+  }
   /** Cambia il tratto di un capitolo, anche dopo la generazione (`null` = video intero). */
   @Put('imports/:importId/videos/:index/trim')
   @Roles('EDITOR')

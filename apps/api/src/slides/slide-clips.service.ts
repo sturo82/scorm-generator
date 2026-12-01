@@ -130,6 +130,18 @@ export class SlideClipsService {
     return `${tenantId}:${importId}`;
   }
 
+  /** Rinumera le clip per il nuovo assetto dei capitoli: restano solo quelle dei capitoli mantenuti. */
+  async remap(tenantId: string, courseId: string, importId: string, mapping: Array<{ old: number; new: number }>): Promise<void> {
+    const doc = await this.load(tenantId, courseId, importId);
+    if (!doc) return;
+    if (this.isLeased(doc)) throw new ConflictException('Generazione clip in corso: riprova a fine lavoro.');
+    const to = new Map(mapping.map((m) => [m.old, m.new]));
+    doc.clips = doc.clips
+      .filter((c) => to.has(c.index))
+      .map((c) => ({ ...c, index: to.get(c.index)! }))
+      .sort((a, b) => a.index - b.index);
+    await this.save(tenantId, doc, false);
+  }
   /** Stima minuti e costo delle clip ancora da generare (copioni correnti). */
   async estimate(
     tenantId: string,

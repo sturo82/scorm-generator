@@ -826,6 +826,31 @@ export class SlideScriptsService {
     return next;
   }
 
+  /**
+   * Rinumera i copioni per il nuovo assetto dei capitoli. I capitoli nuovi (divisioni, duplicati)
+   * partono senza copione e i copioni vanno riapprovati; quelli tolti spariscono.
+   */
+  async remap(
+    tenantId: string,
+    courseId: string,
+    importId: string,
+    plan: Array<{ index: number; origin: number; copy: boolean; durationSec: number }>,
+  ): Promise<SlideScriptsDoc> {
+    const doc = await this.get(tenantId, courseId, importId);
+    if (!doc) throw new BadRequestException('Genera prima i copioni');
+    const old = new Map(doc.slides.map((e) => [e.index, e]));
+    const entries: SlideScriptEntry[] = plan.map((p) => {
+      const src = old.get(p.origin);
+      const targetSec = Math.round(p.durationSec * 10) / 10;
+      if (p.copy || !src) return { ...buildEntry(p.index, '', false), targetSec, ...(src?.source ? { source: src.source } : {}) };
+      return { ...src, index: p.index, targetSec };
+    });
+    const status = plan.some((p) => p.copy) ? 'draft' : doc.status;
+    const next = this.toDoc(importId, courseId, doc.language, status, doc.model, entries, { ids: doc.knowledgeDocIds, names: doc.knowledgeNames }, doc.glossary);
+    if (doc.wordsPerSec) next.wordsPerSec = doc.wordsPerSec;
+    await this.save(tenantId, next);
+    return next;
+  }
   /** Aggiorna la durata da coprire di un capitolo (dopo un cambio di tratto): il copione resta, si ritara con «Adatta». */
   async retarget(tenantId: string, courseId: string, importId: string, index: number, targetSec: number): Promise<void> {
     const doc = await this.get(tenantId, courseId, importId);

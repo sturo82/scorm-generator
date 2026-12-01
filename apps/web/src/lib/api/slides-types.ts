@@ -8,6 +8,12 @@ export interface SlideImportSlide {
   /** Solo negli import da video: il video al posto della slide (imageUrl è il fotogramma di copertina). */
   video?: SlideImportVideo;
 }
+export interface ChapterArrangement {
+  from: number;
+  copy?: boolean;
+  /** Assente = invariato, null = video intero. */
+  trim?: { start: number; end: number } | null;
+}
 export interface SlideImportVideo {
   filename: string;
   contentType: string;

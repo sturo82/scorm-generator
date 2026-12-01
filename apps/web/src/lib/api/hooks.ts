@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FolderKind, CreatePodcast, CreatePodcastEpisode, SuggestPodcastIdeas, PodcastFeedVisibility, PodcastScript, PodcastView, UpdatePodcast, UpdatePodcastEpisodes, StartSlidesAutopilot, Block, Brief, CourseEstimateInput, CourseEstimateOptions, CreditQuoteItem, PricingQuoteInput, FeedCategory } from '@scorm/contracts';
 import { getApiClient } from './client';
-import type { PronunciationEntry, SlideAvatarType, StartSlideClipsInput, BrandView, EditorialStatus, KnowledgeScope, ScormProfile, UpdateAppBranding, CreateExternalVideo, UpdateVideoAsset, TranscriptCue, AppUserRole, AttachStockImageInput, AttachStockCoverInput } from './types';
+import type { ChapterArrangement, PronunciationEntry, SlideAvatarType, StartSlideClipsInput, BrandView, EditorialStatus, KnowledgeScope, ScormProfile, UpdateAppBranding, CreateExternalVideo, UpdateVideoAsset, TranscriptCue, AppUserRole, AttachStockImageInput, AttachStockCoverInput } from './types';
 
 const api = getApiClient();
 
@@ -1369,6 +1369,14 @@ export function useTrimImportVideo(courseId: string, importId: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { index: number; trim: { start: number; end: number } | null }) => api.trimImportVideo(courseId, importId as string, v.index, v.trim),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['courses', courseId, 'slides', importId] }),
+  });
+}
+/** Riordina, elimina, divide o duplica i capitoli a copioni generati. */
+export function useArrangeChapters(courseId: string, importId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (chapters: ChapterArrangement[]) => api.arrangeImportChapters(courseId, importId as string, chapters),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['courses', courseId, 'slides', importId] }),
   });
 }

@@ -443,8 +443,10 @@ import type {
   SlideDirectionItem,
   PronunciationEntry,
   SlideCardChoice,
+  ChapterArrangement,
 } from './slides-types';
 export type {
+  ChapterArrangement,
   SlideShot,
   SlideLayout,
   SlideDirectionItem,
@@ -831,6 +833,8 @@ export interface ApiClient {
     onProgress?: (fraction: number) => void,
   ): Promise<SlideImportView>;
   updateImportVideos(courseId: string, importId: string, input: import('@scorm/contracts').UpdateVideoImport): Promise<SlideImportView>;
+  /** Nuovo assetto dei capitoli a copioni generati: `from` è l'indice attuale; `copy` crea un capitolo nuovo (divisione, duplicato). */
+  arrangeImportChapters(courseId: string, importId: string, chapters: ChapterArrangement[]): Promise<SlideImportView>;
   /** Tratto di un capitolo, anche a copioni generati (`null` = video intero). */
   trimImportVideo(courseId: string, importId: string, index: number, trim: { start: number; end: number } | null): Promise<SlideImportView>;
   // --- Podcast ---------------------------------------------------------------
