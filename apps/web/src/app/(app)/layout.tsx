@@ -1,5 +1,4 @@
 import { AuthGuard } from '@/components/app/auth-guard';
-import { BrandingProvider } from '@/components/app/branding-provider';
 import { DesktopSidebar } from '@/components/app/sidebar';
 import { AppHeader } from '@/components/app/app-header';
 import { AppVersion } from '@/components/app/app-version';
@@ -12,7 +11,6 @@ import { DeployStatusProvider } from '@/lib/use-deploy-status';
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <AuthGuard>
-      <BrandingProvider>
        <DeployStatusProvider>
         {/* Overlay di cortesia durante gli aggiornamenti dell'API (deploy). */}
         <UpdatingOverlay />
@@ -45,7 +43,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
        </DeployStatusProvider>
-      </BrandingProvider>
     </AuthGuard>
   );
 }

@@ -15,8 +15,6 @@ import type {
   FolderKind,
   CreateFolder,
   UpdateFolder,
-  AppBrandingView,
-  UpdateAppBranding,
   VideoAssetView,
   CreateExternalVideo,
   UpdateVideoAsset,
@@ -698,10 +696,6 @@ export interface ApiClient {
   moveCourse(courseId: string, folderId: string | null): Promise<void>;
   movePodcast(podcastId: string, folderId: string | null): Promise<void>;
 
-  // Sotto-brand del tenant (nome visibile + logo)
-  getBranding(): Promise<AppBrandingView>;
-  updateBranding(patch: UpdateAppBranding): Promise<AppBrandingView>;
-  uploadBrandingLogo(file: File): Promise<AppBrandingView>;
 
   // Gestione utenti del tenant (admin): elenco e invito
   listUsers(): Promise<AdminUserView[]>;
@@ -922,8 +916,6 @@ export type {
   FolderKind,
   CreateFolder,
   UpdateFolder,
-  AppBrandingView,
-  UpdateAppBranding,
   VideoAssetView,
   CreateExternalVideo,
   UpdateVideoAsset,

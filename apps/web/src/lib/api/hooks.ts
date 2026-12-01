@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FolderKind, CreatePodcast, CreatePodcastEpisode, SuggestPodcastIdeas, PodcastFeedVisibility, PodcastScript, PodcastView, UpdatePodcast, UpdatePodcastEpisodes, StartSlidesAutopilot, Block, Brief, CourseEstimateInput, CourseEstimateOptions, CreditQuoteItem, PricingQuoteInput, FeedCategory } from '@scorm/contracts';
 import { getApiClient } from './client';
-import type { ChapterArrangement, PronunciationEntry, SlideAvatarType, StartSlideClipsInput, BrandView, EditorialStatus, KnowledgeScope, ScormProfile, UpdateAppBranding, CreateExternalVideo, UpdateVideoAsset, TranscriptCue, AppUserRole, AttachStockImageInput, AttachStockCoverInput } from './types';
+import type { ChapterArrangement, PronunciationEntry, SlideAvatarType, StartSlideClipsInput, BrandView, EditorialStatus, KnowledgeScope, ScormProfile, CreateExternalVideo, UpdateVideoAsset, TranscriptCue, AppUserRole, AttachStockImageInput, AttachStockCoverInput } from './types';
 
 const api = getApiClient();
 
@@ -21,7 +21,6 @@ export const qk = {
   audit: ['audit'] as const,
   cost: (id: string) => ['courses', id, 'cost'] as const,
   folders: ['folders'] as const,
-  branding: ['branding'] as const,
   videos: ['videos'] as const,
   videoChannels: ['videos', 'channels'] as const,
   users: ['users'] as const,
@@ -1028,9 +1027,7 @@ export function useCourseQuote(courseId: string, input: PricingQuoteInput) {
   });
 }
 
-// --- Branding white-label ---------------------------------------------------
 
-/** Branding white-label della web app (nome, colore, logo, favicon). */
 // --- Utenti (admin) ---------------------------------------------------------
 
 export const useUsers = () =>
@@ -1045,24 +1042,6 @@ export function useCreateUser() {
   });
 }
 
-export const useBranding = () =>
-  useQuery({ queryKey: qk.branding, queryFn: () => api.getBranding(), staleTime: 5 * 60_000 });
-
-export function useUpdateBranding() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (patch: UpdateAppBranding) => api.updateBranding(patch),
-    onSuccess: (data) => qc.setQueryData(qk.branding, data),
-  });
-}
-
-export function useUploadBrandingLogo() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (file: File) => api.uploadBrandingLogo(file),
-    onSuccess: (data) => qc.setQueryData(qk.branding, data),
-  });
-}
 
 // --- Libreria video per-tenant ----------------------------------------------
 

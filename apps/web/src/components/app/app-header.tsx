@@ -10,7 +10,6 @@ import { WalletBadge } from './wallet-badge';
 import { AppBrand } from './app-brand';
 import { getSession, logout, type DevSession } from '@/lib/auth';
 import { resolveOidcLogoutUrl } from '@/lib/oidc';
-import { useBranding } from '@/lib/api/hooks';
 import { APP_NAME } from '@/lib/app-brand';
 
 /** Header responsive: menu hamburger + drawer su mobile, user menu, theme toggle. */
@@ -19,12 +18,9 @@ export function AppHeader() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [session, setSession] = React.useState<DevSession | null>(null);
   React.useEffect(() => setSession(getSession()), []);
-  // Nome visibile del TENANT (sotto-brand): è il nome scelto in /settings/branding,
-  // non l'id tecnico del tenant che arriva nella sessione. Fallback al nome app.
-  const { data: branding } = useBranding();
-  const tenantLabel = session?.tenant.id.startsWith('personal-')
-    ? 'Spazio personale'
-    : branding?.appName?.trim() || APP_NAME;
+  // Il marchio della piattaforma è fisso: sotto il nome utente compare sempre il nome dell'app
+  // (o «Spazio personale» per gli account personali).
+  const tenantLabel = session?.tenant.id.startsWith('personal-') ? 'Spazio personale' : APP_NAME;
 
   // Chiusura del drawer con Esc (accessibilità da tastiera).
   React.useEffect(() => {

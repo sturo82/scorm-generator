@@ -34,8 +34,6 @@ import type {
   FolderKind,
   CreateFolder,
   UpdateFolder,
-  AppBrandingView,
-  UpdateAppBranding,
   VideoAssetView,
   CreateExternalVideo,
   UpdateVideoAsset,
@@ -474,22 +472,6 @@ export class HttpApiClient implements ApiClient {
   createUser(input: { email: string; displayName?: string; role: AppUserRole }) {
     return this.request<AdminUserView>('/admin/users', { method: 'POST', body: JSON.stringify(input) });
   }
-  getBranding() { return this.request<AppBrandingView>('/tenant/branding'); }
-  updateBranding(patch: UpdateAppBranding) {
-    return this.request<AppBrandingView>('/tenant/branding', { method: 'PUT', body: JSON.stringify(patch) });
-  }
-  async uploadBrandingLogo(file: File) {
-    const session = getSession();
-    const form = new FormData();
-    form.append('file', file);
-    const headers = new Headers();
-    if (session) headers.set('Authorization', `Bearer ${session.token}`);
-    const res = await fetch(`${this.baseUrl}/tenant/branding/logo`, { method: 'POST', headers, body: form });
-    if (res.status === 401) void handleSessionExpired();
-    if (!res.ok) throw new Error(`Upload logo fallito: ${res.status}`);
-    return (await res.json()) as AppBrandingView;
-  }
-
   // Libreria video per-tenant
   listVideos(filter?: { source?: string; channel?: string }) {
     const qs = new URLSearchParams();

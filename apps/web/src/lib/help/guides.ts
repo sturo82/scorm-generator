@@ -113,7 +113,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           ['**Utilizzo**', 'I consumi e le funzionalità del tuo piano.'],
           ['**Wallet**', 'I crediti con cui si paga ciò che l’AI genera. Compare solo se i crediti sono attivi.'],
           ['**Audit**', 'Il registro delle operazioni fatte.'],
-          ['**Impostazioni**', 'Gli **Avatar**, il **Branding** dell’azienda e gli **Utenti** (solo per gli amministratori).'],
+          ['**Impostazioni**', 'Gli **Avatar** e gli **Utenti** (solo per gli amministratori).'],
         ],
       },
       {
@@ -890,8 +890,8 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'callout',
         tone: 'info',
-        title: 'Il brand dell’azienda',
-        text: 'In **Impostazioni** → **Branding** trovi l’aspetto dell’applicazione per la tua azienda.',
+        title: 'Brand della piattaforma e brand dei corsi',
+        text: 'Il marchio di K Coach nell’applicazione è fisso e non si cambia. Qui scegli invece il brand dei tuoi corsi, pacchetti e video.',
       },
     ],
     action: { label: 'Apri i Brand', href: '/brands/' },

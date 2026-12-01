@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Sparkles, Palette, Users } from 'lucide-react';
+import { Sparkles, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { getSession } from '@/lib/auth';
@@ -19,12 +19,11 @@ interface Tab {
 
 const TABS: Tab[] = [
   { href: '/settings/avatars', label: 'Avatar', icon: Sparkles },
-  { href: '/settings/branding', label: 'Branding', icon: Palette },
   { href: '/settings/users', label: 'Utenti', icon: Users, requiresRole: 'ADMIN' },
 ];
 
 /**
- * Navigazione a tab dell'area Impostazioni (Avatar / Branding / Utenti). Le
+ * Navigazione a tab dell'area Impostazioni (Avatar / Utenti). Le
  * voci che richiedono un ruolo superiore a quello dell'utente sono nascoste
  * (gating cosmetico; l'enforcement reale è server-side).
  */

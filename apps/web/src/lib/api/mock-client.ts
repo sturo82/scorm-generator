@@ -31,8 +31,6 @@ import type {
   ScormProfile,
   UpdateFolder,
   UsageView,
-  AppBrandingView,
-  UpdateAppBranding,
   VideoAssetView,
   CreateExternalVideo,
   UpdateVideoAsset,
@@ -842,12 +840,6 @@ export class MockApiClient implements ApiClient {
     c.folderId = folderId;
   }
 
-  /** Sotto-brand del tenant in-memory (nome visibile + logo). */
-  private branding: AppBrandingView = {
-    appName: null,
-    logoKey: null,
-    logoUrl: null,
-  };
   /** Utenti in-memory per il pannello admin (demo). */
   private users: AdminUserView[] = [
     { id: 'u-owner', email: 'owner@demo.test', displayName: 'Dev Owner', role: 'OWNER', createdAt: new Date().toISOString() },
@@ -871,22 +863,6 @@ export class MockApiClient implements ApiClient {
     this.users.push(u);
     return u;
   }
-  async getBranding(): Promise<AppBrandingView> {
-    await delay(120);
-    return { ...this.branding };
-  }
-  async updateBranding(patch: UpdateAppBranding): Promise<AppBrandingView> {
-    await delay();
-    this.branding = { ...this.branding, ...patch };
-    return { ...this.branding };
-  }
-  async uploadBrandingLogo(file: File): Promise<AppBrandingView> {
-    await delay();
-    const url = URL.createObjectURL(file);
-    this.branding = { ...this.branding, logoKey: `mock/logo`, logoUrl: url };
-    return { ...this.branding };
-  }
-
   /** Libreria video in-memory. */
   private videos: VideoAssetView[] = [];
   async listVideos(filter?: { source?: string; channel?: string }): Promise<VideoAssetView[]> {

@@ -22,7 +22,6 @@ export * from './pricing.js';
 export * from './heygen-engines.js';
 export * from './default-feeds.js';
 export * from './folder.js';
-export * from './app-branding.js';
 export * from './video-asset.js';
 export * from './stock-image.js';
 export * from './video-spec.js';
