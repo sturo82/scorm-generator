@@ -78,6 +78,8 @@ export interface SlideImportManifest {
   error?: string;
   /** Numero di pagine del PDF (noto durante la conversione). */
   pages?: number;
+  /** Ultima modifica di un tratto dopo la generazione: il video va rimontato. */
+  editedAt?: string;
   slides: ImportedSlide[];
 }
 
@@ -482,6 +484,41 @@ export class SlidesService {
     manifest.slides = next;
     await this.saveManifest(tenantId, manifest);
     return this.toView(manifest);
+  }
+
+  /**
+   * Cambia il tratto di un capitolo anche dopo la generazione dei copioni (o lo riporta al video
+   * intero con `null`). Non tocca le clip: il video si adatta alla voce nel rimontaggio. Ritorna la
+   * nuova durata, da usare per aggiornare la taratura del copione.
+   */
+  async trimChapter(
+    tenantId: string,
+    courseId: string,
+    importId: string,
+    index: number,
+    input: { start: number; end: number } | null,
+  ): Promise<{ view: SlideImportView; durationSec: number }> {
+    const manifest = await this.loadManifest(tenantId, courseId, importId);
+    if (manifest.kind !== 'videos') throw new BadRequestException('Questo import non è da video');
+    const cur = manifest.slides.find((x) => x.index === index);
+    if (!cur?.video) throw new BadRequestException(`Video ${index} inesistente`);
+    const full = cur.video.fileDurationSec;
+    let trim: { start: number; end: number } | undefined;
+    if (input) {
+      if (!Number.isFinite(input.start) || !Number.isFinite(input.end)) throw new BadRequestException('Tratto non valido');
+      const start = Math.min(Math.max(0, input.start), full);
+      const end = Math.min(Math.max(start, input.end), full);
+      if (end - start < 2) throw new BadRequestException('Il tratto deve durare almeno 2 secondi');
+      trim = end - start >= full - 0.05 ? undefined : { start: Math.round(start * 100) / 100, end: Math.round(end * 100) / 100 };
+    }
+    const chapterSec = trim ? trim.end - trim.start : full;
+    if (chapterSec > VIDEO_SCRIPT.maxChapterSec + 0.5) {
+      throw new BadRequestException(`Il capitolo dura troppo: al massimo ${VIDEO_SCRIPT.maxChapterSec / 60} minuti.`);
+    }
+    cur.video.trim = trim;
+    manifest.editedAt = new Date().toISOString();
+    await this.saveManifest(tenantId, manifest);
+    return { view: await this.toView(manifest), durationSec: videoDurationSec(cur.video) };
   }
 
   private async hasScripts(tenantId: string, courseId: string, importId: string): Promise<boolean> {

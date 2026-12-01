@@ -831,6 +831,8 @@ export interface ApiClient {
     onProgress?: (fraction: number) => void,
   ): Promise<SlideImportView>;
   updateImportVideos(courseId: string, importId: string, input: import('@scorm/contracts').UpdateVideoImport): Promise<SlideImportView>;
+  /** Tratto di un capitolo, anche a copioni generati (`null` = video intero). */
+  trimImportVideo(courseId: string, importId: string, index: number, trim: { start: number; end: number } | null): Promise<SlideImportView>;
   // --- Podcast ---------------------------------------------------------------
   listPodcasts(): Promise<PodcastListItem[]>;
   getPodcast(id: string): Promise<PodcastView>;

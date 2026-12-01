@@ -1364,6 +1364,14 @@ export function useApplySlideChanges(courseId: string, importId: string | null) 
 }
 
 /** Adatta alla durata del video il copione di un elemento (l'AI lo accorcia o lo allunga). */
+/** Cambia il tratto di un capitolo dopo la generazione; copioni e modifiche in attesa si rileggono. */
+export function useTrimImportVideo(courseId: string, importId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { index: number; trim: { start: number; end: number } | null }) => api.trimImportVideo(courseId, importId as string, v.index, v.trim),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['courses', courseId, 'slides', importId] }),
+  });
+}
 export function useFitSlideScript(courseId: string, importId: string | null) {
   const qc = useQueryClient();
   return useMutation({

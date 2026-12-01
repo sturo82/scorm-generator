@@ -1282,6 +1282,7 @@ export class MockApiClient implements ApiClient {
   async createVideoImport(): Promise<never> { return this.slidesUnavailable(); }
   async addImportVideo(): Promise<never> { return this.slidesUnavailable(); }
   async updateImportVideos(): Promise<never> { return this.slidesUnavailable(); }
+  async trimImportVideo(): Promise<never> { return this.slidesUnavailable(); }
   async listPodcasts(): Promise<never> { return this.slidesUnavailable(); }
   async movePodcast(): Promise<never> { return this.slidesUnavailable(); }
   async getPodcast(): Promise<never> { return this.slidesUnavailable(); }

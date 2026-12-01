@@ -891,6 +891,13 @@ export class HttpApiClient implements ApiClient {
   updateImportVideos(courseId: string, importId: string, input: import('@scorm/contracts').UpdateVideoImport) {
     return this.request<SlideImportView>(`/courses/${courseId}/slides/imports/${importId}/videos`, { method: 'PUT', body: JSON.stringify(input) });
   }
+  /** Tratto di un capitolo, anche a copioni generati (`null` = video intero). */
+  trimImportVideo(courseId: string, importId: string, index: number, trim: { start: number; end: number } | null) {
+    return this.request<SlideImportView>(`/courses/${courseId}/slides/imports/${importId}/videos/${index}/trim`, {
+      method: 'PUT',
+      body: JSON.stringify(trim ?? {}),
+    });
+  }
   // --- Podcast ---------------------------------------------------------------
   listPodcasts() {
     return this.request<PodcastListItem[]>('/podcasts');

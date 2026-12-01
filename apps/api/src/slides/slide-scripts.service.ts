@@ -826,6 +826,13 @@ export class SlideScriptsService {
     return next;
   }
 
+  /** Aggiorna la durata da coprire di un capitolo (dopo un cambio di tratto): il copione resta, si ritara con «Adatta». */
+  async retarget(tenantId: string, courseId: string, importId: string, index: number, targetSec: number): Promise<void> {
+    const doc = await this.get(tenantId, courseId, importId);
+    if (!doc?.slides.some((x) => x.index === index)) return;
+    doc.slides = doc.slides.map((e) => (e.index === index ? { ...e, targetSec: Math.round(targetSec * 10) / 10 } : e));
+    await this.save(tenantId, doc);
+  }
   /** Copioni dei video fuori misura rispetto alla durata (per bloccare l'approvazione e fermare l'autopilot). */
   async videoFitProblems(doc: SlideScriptsDoc, wps: number): Promise<Array<{ index: number; words: number; max: number; min: number; status: 'long' | 'short' | 'empty' }>> {
     const out: Array<{ index: number; words: number; max: number; min: number; status: 'long' | 'short' | 'empty' }> = [];

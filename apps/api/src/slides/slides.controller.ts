@@ -219,6 +219,21 @@ export class SlidesController {
     return this.slides.updateVideos(ctx.tenant.tenantId, courseId, importId, body);
   }
 
+  /** Cambia il tratto di un capitolo, anche dopo la generazione (`null` = video intero). */
+  @Put('imports/:importId/videos/:index/trim')
+  @Roles('EDITOR')
+  trimChapter(
+    @CurrentContext() ctx: AuthContext,
+    @Param('courseId') courseId: string,
+    @Param('importId') importId: string,
+    @Param('index') index: string,
+    @Body() body: { start?: number; end?: number } | null,
+  ): Promise<SlideImportView> {
+    const i = Number(index);
+    if (!Number.isInteger(i) || i < 1) throw new BadRequestException('Capitolo non valido');
+    const trim = body && typeof body.start === 'number' && typeof body.end === 'number' ? { start: body.start, end: body.end } : null;
+    return this.lessons.trimChapter(ctx.tenant.tenantId, courseId, importId, i, trim);
+  }
   /** Copioni correnti (o `status: 'none'`) con lo stato dell'eventuale generazione in background. */
   @Get('imports/:importId/scripts')
   async getScripts(

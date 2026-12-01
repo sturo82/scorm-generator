@@ -44,7 +44,7 @@ import { SlideClipsService } from './slide-clips.service.js';
 import { SlideScriptsService } from './slide-scripts.service.js';
 import { isLibrary, meterCourseId } from './slide-owner.js';
 import { BillingService, ESTIMATE_MARGIN, avatarFeature, type Reservation } from '../billing/billing.service.js';
-import { SlidesService, videoDurationSec } from './slides.service.js';
+import { SlidesService, videoDurationSec, type SlideImportView } from './slides.service.js';
 import { currentPayer, runWithPayer } from '../billing/payer-context.js';
 
 const MEDIA_URL_TTL_SEC = 3 * 3600;
@@ -420,7 +420,11 @@ export class SlideLessonService {
     const running = clipsView.status === 'running' ? 'clips' : doc.status === 'running' ? 'lesson' : null;
     if (running || doc.status !== 'completed' || clipsView.status !== 'completed') return { ...empty, running };
     const est = await this.clips.estimate(tenantId, courseId, importId, clipsView.engine, clipsView.avatarType as never);
-    const outdated = Boolean(clipsView.updatedAt && doc.updatedAt && clipsView.updatedAt > doc.updatedAt);
+    const manifestNow = await this.slides.loadManifest(tenantId, courseId, importId);
+    // Cambi di tratto fatti dopo l'ultimo montaggio contano come modifiche da applicare.
+    const outdated = Boolean(
+      (clipsView.updatedAt && doc.updatedAt && clipsView.updatedAt > doc.updatedAt) || (manifestNow.editedAt && doc.updatedAt && manifestNow.editedAt > doc.updatedAt),
+    );
     const scriptsDoc = await this.scripts.get(tenantId, courseId, importId);
     const skipped = new Set((scriptsDoc?.slides ?? []).filter((x) => x.skip).map((x) => x.index));
     const removed = clipsView.clips.filter((c) => skipped.has(c.index)).length;
@@ -444,6 +448,21 @@ export class SlideLessonService {
       running: null,
       total: clipsCredits === null || renderCredits === null ? null : clipsCredits + renderCredits,
     };
+  }
+
+  /** Cambia il tratto di un capitolo dopo la generazione e ritara la durata del suo copione. */
+  async trimChapter(
+    tenantId: string,
+    courseId: string,
+    importId: string,
+    index: number,
+    trim: { start: number; end: number } | null,
+  ): Promise<SlideImportView> {
+    const running = await this.load(tenantId, courseId, importId);
+    if (running?.status === 'running' && (running.leaseUntil ?? 0) > Date.now()) throw new ConflictException('Montaggio in corso: riprova a fine lavoro.');
+    const { view, durationSec } = await this.slides.trimChapter(tenantId, courseId, importId, index, trim);
+    await this.scripts.retarget(tenantId, courseId, importId, index, durationSec);
+    return view;
   }
 
   /**

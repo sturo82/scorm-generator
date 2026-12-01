@@ -1,5 +1,6 @@
 'use client';
 
+import { ChapterTimeline } from '@/components/courses/chapter-timeline';
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, CheckCircle2, Clapperboard, Eye, FileText, Loader2, Palette, Play, Rocket, Settings2, Sparkles, Wand2 } from 'lucide-react';
@@ -102,6 +103,7 @@ export function SlideStudio({ courseId, importId, onOpenClassic }: { courseId: s
         {tab === 'preview' && <CoursePreview courseId={courseId} />}
         {tab === 'scripts' && (
           <div className="space-y-8">
+            <ChapterTimeline courseId={courseId} importId={importId} />
             <StudioScripts courseId={courseId} importId={importId} changes={changes.data} />
             <SlidePipeline courseId={courseId} importId={importId} show={['header', 'clips']} />
           </div>

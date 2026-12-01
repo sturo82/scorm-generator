@@ -10,6 +10,7 @@ import { cn } from '@/lib/cn';
 import { ChangesBar, StudioScripts } from '@/components/courses/slide-studio';
 import { SlidePipeline } from '@/components/courses/slide-video-dialog';
 import { VideoDirector } from '@/components/courses/video-director';
+import { ChapterTimeline } from '@/components/courses/chapter-timeline';
 import { AutopilotScreen } from '@/components/courses/autopilot-screen';
 import { useAutopilot, useSlideChanges, useSlideImport, useSlideLesson, useVideos } from '@/lib/api/hooks';
 
@@ -120,6 +121,7 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
             {tab === 'preview' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} />}
             {tab === 'scripts' && (
               <div className="space-y-8">
+                <ChapterTimeline courseId={LIBRARY} importId={importId} />
                 <StudioScripts courseId={LIBRARY} importId={importId} changes={changes.data} />
                 <SlidePipeline courseId={LIBRARY} importId={importId} show={['header', 'clips']} library />
               </div>
