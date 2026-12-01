@@ -63,6 +63,26 @@ interface Draft {
 }
 
 /** Toglie le modifiche per slide rimaste vuote. */
+/** Cosa cambierà applicando: tutto il video e/o le slide con modifiche proprie diverse dal salvato. */
+function changeSummary(
+  a: { layout: string; pipPosition: string; avatarLook: object; avatarFrame: object; slideLooks: Record<string, object>; slideFrames: Record<string, object>; slidePositions: Record<string, string>; slideShots: Record<string, string> },
+  b: typeof a,
+): string {
+  const global =
+    a.layout !== b.layout || a.pipPosition !== b.pipPosition || JSON.stringify(a.avatarLook) !== JSON.stringify(b.avatarLook) || JSON.stringify(a.avatarFrame) !== JSON.stringify(b.avatarFrame);
+  const keys = new Set([a.slideLooks, a.slideFrames, a.slidePositions, a.slideShots, b.slideLooks, b.slideFrames, b.slidePositions, b.slideShots].flatMap((m) => Object.keys(m)));
+  const slides = [...keys]
+    .filter((k) =>
+      (['slideLooks', 'slideFrames', 'slidePositions', 'slideShots'] as const).some(
+        (f) => JSON.stringify((a[f] as Record<string, unknown>)[k] ?? null) !== JSON.stringify((b[f] as Record<string, unknown>)[k] ?? null),
+      ),
+    )
+    .map(Number)
+    .sort((x, y) => x - y);
+  const parts = [global ? 'tutto il video' : '', slides.length ? `slide ${slides.join(', ')}` : ''].filter(Boolean);
+  return parts.join(' e ') || 'nessuna differenza';
+}
+
 function compact<T extends object>(m: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(m).filter(([, v]) => Object.keys(v).length > 0));
 }
@@ -428,7 +448,12 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
                   type="button"
                   role="option"
                   aria-selected={c.index === current.index}
-                  onClick={() => setSel(c.index)}
+                  onClick={() => {
+                    // Chi sceglie una slide vuole regolare quella: le modifiche passano a «Solo slide N».
+                    // «Tutte le slide» resta a un clic nel riquadro «dove applicare».
+                    setSel(c.index);
+                    setScope('slide');
+                  }}
                   className={cn(
                     'relative aspect-video w-24 shrink-0 overflow-hidden rounded-md border bg-muted transition',
                     c.index === current.index ? 'ring-2 ring-primary' : 'opacity-75 hover:opacity-100',
@@ -647,7 +672,8 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
             </>
           ) : dirty ? (
             <>
-              <Sparkles className="size-4 text-primary" /> Modifiche visibili nell&apos;anteprima, non ancora nel video.
+              <Sparkles className="size-4 text-primary" /> Modifiche visibili nell&apos;anteprima, non ancora nel video:{' '}
+              <strong>{changeSummary(saved, d)}</strong>.
             </>
           ) : (
             <span className="text-muted-foreground">Il video corrisponde alla regia attuale.</span>
