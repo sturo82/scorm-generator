@@ -25,9 +25,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditorialStatusBadge } from '@/components/status-badge';
 import { getSession } from '@/lib/auth';
-import { CourseKindBadge } from '@/components/courses/kind-badge';
+import { CourseKindBadge, VideoKindBadge } from '@/components/courses/kind-badge';
 import { cn } from '@/lib/cn';
-import { useDashboardSummary, useWallet } from '@/lib/api/hooks';
+import { useDashboardSummary, useVideos, useWallet } from '@/lib/api/hooks';
 
 const fmt = (n: number) => n.toLocaleString('it-IT');
 
@@ -191,6 +191,7 @@ export default function DashboardPage() {
       )}
 
       {data && data.recentCourses.length > 0 && data.media.lessonVideos + data.media.library.total === 0 && <EmptyVideos />}
+      <RecentVideos />
 
       <h2 className="mb-3 mt-8 text-lg font-semibold">Scorciatoie</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -324,6 +325,48 @@ function Stat(props: {
   );
 }
 
+/** Ultimi video della libreria, con il tipo ben visibile (avatar, caricato, esterno). */
+function RecentVideos() {
+  const videos = useVideos();
+  const list = (videos.data ?? []).slice(0, 4);
+  if (list.length === 0) return null;
+  return (
+    <section aria-labelledby="dashboard-videos" className="mt-8">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 id="dashboard-videos" className="text-lg font-semibold">
+          Ultimi video
+        </h2>
+        <Link href="/videos" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          Tutti i video <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {list.map((v) => (
+          <Link key={v.id} href={v.slideImportId ? `/videos/studio/?import=${encodeURIComponent(v.slideImportId)}` : '/videos'}>
+            <Card className="group h-full overflow-hidden transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevate motion-reduce:transform-none">
+              <div className="relative aspect-video w-full bg-gradient-to-br from-primary/15 to-accent/40">
+                {v.thumbnailUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={v.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+                ) : (
+                  <div className="grid size-full place-items-center text-primary/40">
+                    <Video className="size-8" />
+                  </div>
+                )}
+                <VideoKindBadge source={v.source} avatar={Boolean(v.slideImportId)} className="absolute left-2 top-2" />
+              </div>
+              <CardContent className="p-3">
+                <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]" title={v.title}>
+                  {v.title}
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 function CourseTile({ course: c, showCredits, showAuthor }: { course: DashboardCourse; showCredits: boolean; showAuthor?: boolean }) {
   const pct = c.lessons > 0 ? Math.round((c.lessonsReady / c.lessons) * 100) : 0;
   return (
@@ -359,10 +402,10 @@ function CourseTile({ course: c, showCredits, showAuthor }: { course: DashboardC
           <div className="absolute right-2 top-2">
             <EditorialStatusBadge status={c.status} />
           </div>
+          <CourseKindBadge kind={c.kind} className="absolute bottom-2 left-2 shadow ring-1 ring-black/5" />
         </div>
         <CardContent className="space-y-3 p-4">
           <div>
-            <CourseKindBadge kind={c.kind} className="mb-1.5" />
             <h3 className="font-semibold leading-snug [overflow-wrap:anywhere]" title={c.title}>{c.title}</h3>
             <p className="line-clamp-1 text-xs text-muted-foreground">{c.description || 'Nessuna descrizione'}</p>
             {showAuthor && (
