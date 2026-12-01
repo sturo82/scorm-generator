@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Upload, Plus, Trash2, Loader2, Video as VideoIcon, X, Youtube, Clapperboard, Download, Play, Camera, ImageUp, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
@@ -225,18 +226,10 @@ export default function VideosPage() {
                 <div className="flex items-start justify-between gap-2">
                   <p className="line-clamp-2 text-sm font-semibold">{v.title}</p>
                   {v.slideImportId && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Modifica copioni, clip e montaggio"
-                      title="Modifica copioni, clip e montaggio"
-                      className="shrink-0 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
-                      onClick={() => {
-                        setSlidesImportId(v.slideImportId);
-                        setSlidesOpen(true);
-                      }}
-                    >
-                      <Pencil className="size-4" />
+                    <Button asChild size="sm" variant="outline" className="shrink-0" title="Copioni, clip, regia e download">
+                      <Link href={`/videos/studio/?import=${encodeURIComponent(v.slideImportId)}`} aria-label={`Modifica il video ${v.title}`}>
+                        <Pencil className="size-4" /> Modifica
+                      </Link>
                     </Button>
                   )}
                   {v.downloadUrl && (

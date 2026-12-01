@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, CheckCircle2, Clapperboard, Eye, FileText, Loader2, Palette, Play, Rocket, Sparkles, Wand2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clapperboard, Eye, FileText, Loader2, Palette, Play, Rocket, Settings2, Sparkles, Wand2 } from 'lucide-react';
 import { videoWordBudget } from '@scorm/contracts';
 import { WordMeter } from '@/components/courses/word-meter';
 import { apiErrorText } from '@/lib/api/error-message';
@@ -69,8 +69,8 @@ export function SlideStudio({ courseId, importId, onOpenClassic }: { courseId: s
               </p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onOpenClassic} title="La vista a passi dei corsi a testo">
-            Editor classico
+          <Button variant="ghost" size="sm" onClick={onOpenClassic} title="Moduli, lezioni scritte, test, copertina e impostazioni del corso">
+            <Settings2 className="size-4" /> Editor completo
           </Button>
         </CardContent>
       </Card>
@@ -144,7 +144,7 @@ export function SlideStudio({ courseId, importId, onOpenClassic }: { courseId: s
 }
 
 /** Barra delle modifiche: cosa va rifatto, quanto costa in totale e un solo pulsante per applicarlo. */
-function ChangesBar({ courseId, importId, view, loading }: { courseId: string; importId: string; view?: SlideChangesView; loading: boolean }) {
+export function ChangesBar({ courseId, importId, view, loading }: { courseId: string; importId: string; view?: SlideChangesView; loading: boolean }) {
   const toast = useToast();
   const wallet = useWallet();
   const apply = useApplySlideChanges(courseId, importId);

@@ -252,22 +252,39 @@ type PipelinePart = 'header' | 'scripts' | 'clips' | 'lesson';
  * Le sezioni del flusso "Video da slide" fuori dalla finestra: lo Studio video le mostra in schede
  * (copioni e clip, aspetto e montaggio) sullo stesso import.
  */
-export function SlidePipeline({ courseId, importId, show }: { courseId: string; importId: string; show: PipelinePart[] }) {
+export function SlidePipeline({
+  courseId,
+  importId,
+  show,
+  library = false,
+}: {
+  courseId: string;
+  importId: string;
+  show: PipelinePart[];
+  /** Video della libreria: niente riepilogo, lezioni e quiz; a fine montaggio si aggiorna la libreria. */
+  library?: boolean;
+}) {
   const qc = useQueryClient();
   return (
-    <Pipeline
-      courseId={courseId}
-      importId={importId}
-      show={show}
-      director={false}
-      onReplace={() => undefined}
-      onLessonDone={() => {
-        qc.invalidateQueries({ queryKey: qk.modules(courseId) });
-        qc.invalidateQueries({ queryKey: ['courses', courseId, 'assessments'] });
-        qc.invalidateQueries({ queryKey: qk.cost(courseId) });
-      }}
-      onClose={() => undefined}
-    />
+    <LibraryContext.Provider value={{ library }}>
+      <Pipeline
+        courseId={courseId}
+        importId={importId}
+        show={show}
+        director={false}
+        onReplace={() => undefined}
+        onLessonDone={() => {
+          if (library) {
+            qc.invalidateQueries({ queryKey: qk.videos });
+            return;
+          }
+          qc.invalidateQueries({ queryKey: qk.modules(courseId) });
+          qc.invalidateQueries({ queryKey: ['courses', courseId, 'assessments'] });
+          qc.invalidateQueries({ queryKey: qk.cost(courseId) });
+        }}
+        onClose={() => undefined}
+      />
+    </LibraryContext.Provider>
   );
 }
 

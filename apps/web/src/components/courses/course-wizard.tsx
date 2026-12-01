@@ -37,7 +37,7 @@ import { wizardLandingKey } from '@/lib/wizard-landing';
 import { getSession } from '@/lib/auth';
 import { slidesAutoOpenKey } from '@/lib/slides-autoopen';
 
-type TabId = 'content' | 'settings' | 'publish';
+export type TabId = 'content' | 'settings' | 'publish';
 interface TabDef {
   id: TabId;
   title: string;
@@ -54,7 +54,17 @@ const TABS: TabDef[] = [
  * Pagina del corso: una frase di stato con la prossima azione e tre aree (Contenuti, Impostazioni,
  * Pubblica). Lo stato deriva dai dati reali del corso; la generazione automatica prosegue sul server.
  */
-export function CourseWizard({ courseId }: { courseId: string }) {
+export function CourseWizard({
+  courseId,
+  initialTab,
+  focusLessonId,
+}: {
+  courseId: string;
+  /** Area da aprire (arrivando dalla panoramica del corso). */
+  initialTab?: TabId;
+  /** Lezione da aprire e portare in vista nei Contenuti. */
+  focusLessonId?: string;
+}) {
   const course = useCourse(courseId);
   const creditsOn = useWallet().data?.enabled === true;
   const modules = useModules(courseId);
@@ -67,7 +77,7 @@ export function CourseWizard({ courseId }: { courseId: string }) {
   const setShareable = useSetCourseShareable(courseId);
   const activeJobs = useActiveJobs(courseId);
   const toast = useToast();
-  const [active, setActive] = React.useState<TabId>('content');
+  const [active, setActive] = React.useState<TabId>(initialTab ?? 'content');
   // Il passo iniziale si calcola dallo stato reale del corso (una volta sola), così chi apre un corso
   // già avanzato, anche di un collega, non riparte dal brief. I flag locali (anteprima dopo la
   // generazione automatica, dialog slide) hanno la precedenza.
@@ -147,10 +157,10 @@ export function CourseWizard({ courseId }: { courseId: string }) {
   React.useEffect(() => {
     if (startedRef.current || !course.data || !modules.data) return;
     startedRef.current = true;
-    if (landedRef.current) return;
+    if (landedRef.current || initialTab || focusLessonId) return;
     if (allLessonsReady) setActive('publish');
     else if (!hasStructure && !hasBrief) setActive('settings');
-  }, [course.data, modules.data, allLessonsReady, hasStructure, hasBrief]);
+  }, [course.data, modules.data, allLessonsReady, hasStructure, hasBrief, initialTab, focusLessonId]);
   const me = getSession()?.user.id;
   const author = course.data?.createdBy;
   const othersCourse = Boolean(author && me && author.id !== me);
@@ -335,7 +345,7 @@ export function CourseWizard({ courseId }: { courseId: string }) {
             </>
           ) : (
             <>
-              <CourseBuilder courseId={courseId} mode="content" highlightTests={highlightTests} />
+              <CourseBuilder courseId={courseId} mode="content" highlightTests={highlightTests} focusLessonId={focusLessonId} />
               <details className="rounded-lg border bg-muted/20" onToggle={(e) => setStructureOpen((e.currentTarget as HTMLDetailsElement).open)}>
                 <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
                   Modifica moduli e lezioni

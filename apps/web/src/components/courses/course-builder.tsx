@@ -82,9 +82,12 @@ export function CourseBuilder({
   mode = 'content',
   highlightTests = false,
   autoOpenSlides = false,
+  focusLessonId,
 }: {
   courseId: string;
   mode?: 'structure' | 'content';
+  /** Apre e porta in vista questa lezione (arrivando dalla panoramica del corso con «Modifica»). */
+  focusLessonId?: string;
   /** Apre subito il dialog "Video da slide" (corso creato dal percorso "Da slide"). */
   autoOpenSlides?: boolean;
   /** Evidenzia la card dei test (navigazione dal banner "test da generare"). */
@@ -248,14 +251,14 @@ export function CourseBuilder({
   }
 
   // --- Modalità CONTENUTI ---------------------------------------------------
-  return <ContentBuilder courseId={courseId} highlightTests={highlightTests} />;
+  return <ContentBuilder courseId={courseId} highlightTests={highlightTests} focusLessonId={focusLessonId} />;
 }
 
 /**
  * Step contenuti: genera i contenuti di tutte le lezioni in un colpo (job a
  * cascata) con avanzamento, oppure di una singola lezione come override.
  */
-function ContentBuilder({ courseId, highlightTests = false }: { courseId: string; highlightTests?: boolean }) {
+function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { courseId: string; highlightTests?: boolean; focusLessonId?: string }) {
   const modules = useModules(courseId);
   const estimate = useExistingCourseEstimate(courseId);
   const genAll = useGenerateAllContent(courseId);
@@ -265,6 +268,16 @@ function ContentBuilder({ courseId, highlightTests = false }: { courseId: string
   const toast = useToast();
   // Accordion moduli: uno aperto per volta (null = tutti chiusi).
   const [openModuleId, setOpenModuleId] = React.useState<string | null>(null);
+  // Arrivando da «Modifica» su una lezione: si apre il suo modulo (una volta, a dati caricati).
+  const focusedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!focusLessonId || focusedRef.current || !modules.data) return;
+    const m = modules.data.find((x) => x.lessons.some((l) => l.id === focusLessonId));
+    if (m) {
+      focusedRef.current = true;
+      setOpenModuleId(m.id);
+    }
+  }, [focusLessonId, modules.data]);
   // Flusso "video-lezione da slide con avatar" (PDF → copioni → clip → lezione).
   const [slideVideoOpen, setSlideVideoOpen] = React.useState(false);
 
@@ -421,6 +434,7 @@ function ContentBuilder({ courseId, highlightTests = false }: { courseId: string
             batchActive={batchActive}
             open={openModuleId === m.id}
             onToggle={() => setOpenModuleId((cur) => (cur === m.id ? null : m.id))}
+            focusLessonId={focusLessonId}
           />
         ))}
       </div>
@@ -705,9 +719,12 @@ function ModuleCard({
   batchActive = false,
   open = false,
   onToggle,
+  focusLessonId,
 }: {
   courseId: string;
   module: ModuleView;
+  /** Lezione da aprire e portare in vista. */
+  focusLessonId?: string;
   moduleIndex?: number;
   /** Modalità struttura: consenti aggiunta/eliminazione lezioni, niente contenuti. */
   editableLessons?: boolean;
@@ -725,7 +742,15 @@ function ModuleCard({
   const [newLesson, setNewLesson] = React.useState('');
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   // Accordion lezioni dentro il modulo: una aperta per volta.
-  const [openLessonId, setOpenLessonId] = React.useState<string | null>(null);
+  const [openLessonId, setOpenLessonId] = React.useState<string | null>(
+    focusLessonId && module.lessons.some((l) => l.id === focusLessonId) ? focusLessonId : null,
+  );
+  // La lezione scelta dalla panoramica si porta in vista appena il modulo è aperto.
+  React.useEffect(() => {
+    if (!open || !focusLessonId || openLessonId !== focusLessonId) return;
+    const t = setTimeout(() => document.getElementById(`lesson-${focusLessonId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    return () => clearTimeout(t);
+  }, [open, focusLessonId, openLessonId]);
 
   async function handleAddLesson(e: React.FormEvent) {
     e.preventDefault();
@@ -1162,7 +1187,7 @@ function LessonCard({
   const blockCount = lesson.blocks.length;
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-background">
+    <div id={`lesson-${lesson.id}`} className="scroll-mt-24 overflow-hidden rounded-lg border bg-background">
       {/* Riga header della lezione: cliccabile per espandere/comprimere. */}
       <div className="flex items-center gap-2 px-3 py-2">
         <button
