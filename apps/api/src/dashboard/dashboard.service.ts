@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DashboardCourse, DashboardSummary } from '@scorm/contracts';
+import { courseKindOf, resolveLessonLayout, type DashboardCourse, type DashboardSummary } from '@scorm/contracts';
 import type { ObjectStorage } from '@scorm/domain';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OBJECT_STORAGE } from '../providers/provider.constants.js';
@@ -44,7 +44,8 @@ export class DashboardService {
       autopilot: true,
       createdById: true,
       createdBy: { select: { displayName: true, email: true } },
-      modules: { select: { lessons: { select: { blocks: true } } } },
+      slidesImportId: true,
+      modules: { select: { lessons: { select: { blocks: true, format: true, videoFirst: true, pillola: true } } } },
     } as const;
 
     const [byStatus, brands, knowledgeDocs, libraryRows, media, month, total, recentMine, recentOthers, mineCount] = await Promise.all([
@@ -116,6 +117,7 @@ export class DashboardService {
           modules: c.modules.length,
           lessons: lessons.length,
           lessonsReady: lessons.filter((l) => Array.isArray(l.blocks) && (l.blocks as unknown[]).length > 0).length,
+          kind: courseKindOf({ avatar: Boolean(c.slidesImportId), formats: lessons.map((l) => resolveLessonLayout(l)) }),
           videos: row ? n(row.videos) : 0,
           generating: ap?.status === 'running' || ap?.status === 'paused',
           needsAttention: ap?.status === 'failed' || ap?.status === 'cancelled' || (ap?.status === 'completed' && (ap.issues?.length ?? 0) > 0),

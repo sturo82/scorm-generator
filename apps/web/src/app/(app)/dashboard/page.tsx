@@ -25,6 +25,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditorialStatusBadge } from '@/components/status-badge';
 import { getSession } from '@/lib/auth';
+import { CourseKindBadge } from '@/components/courses/kind-badge';
 import { cn } from '@/lib/cn';
 import { useDashboardSummary, useWallet } from '@/lib/api/hooks';
 
@@ -361,7 +362,8 @@ function CourseTile({ course: c, showCredits, showAuthor }: { course: DashboardC
         </div>
         <CardContent className="space-y-3 p-4">
           <div>
-            <h3 className="line-clamp-2 font-semibold leading-snug">{c.title}</h3>
+            <CourseKindBadge kind={c.kind} className="mb-1.5" />
+            <h3 className="font-semibold leading-snug [overflow-wrap:anywhere]" title={c.title}>{c.title}</h3>
             <p className="line-clamp-1 text-xs text-muted-foreground">{c.description || 'Nessuna descrizione'}</p>
             {showAuthor && (
               <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">

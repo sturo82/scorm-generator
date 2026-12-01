@@ -41,31 +41,33 @@ export function isOidcEnabled(): boolean {
  * URL dell'endpoint di logout di Cognito. Invalida la **sessione del pool**
  * (cookie su auth.knowkube.com): senza questo, il logout locale non basta e un
  * nuovo accesso rientra senza richiedere credenziali. `logout_uri` deve essere
- * tra gli "Allowed sign-out URLs" dell'app-client. Ritorna null se OIDC/dominio
- * non configurati (si fa solo il logout locale).
+ * tra gli "Allowed sign-out URLs" dell'app-client.
+ *
+ * Il `client_id` deve essere quello REALE dell'app-client (config runtime
+ * dell'API): le variabili di build possono riferirsi a un client precedente e
+ * Cognito risponde "Invalid request" sulla pagina di logout. Per questo la
+ * config runtime si legge dall'API se non è già in cache (tab nuova, sessione
+ * scaduta). Se non è disponibile ritorna null e si fa solo il logout locale:
+ * meglio nessun logout del pool che una pagina di errore.
  */
-export function oidcLogoutUrl(): string | null {
+export async function resolveOidcLogoutUrl(): Promise<string | null> {
   if (!isOidcEnabled()) return null;
-  // Preferisci la config runtime (zero-touch) messa in cache al login; fallback
-  // alle env build-time. Il client_id del logout deve combaciare con quello del
-  // login, quindi usiamo lo stesso valore risolto.
+  const redirectUri = process.env.NEXT_PUBLIC_OIDC_REDIRECT_URI;
+  if (!redirectUri) return null;
   let runtime: RuntimeOidcConfig | null = null;
   try {
-    const cached = sessionStorage.getItem(RUNTIME_CFG_KEY);
-    runtime = cached ? (JSON.parse(cached) as RuntimeOidcConfig) : null;
+    runtime = await fetchRuntimeOidcConfig(3000);
   } catch {
     runtime = null;
   }
-  const authDomain = runtime?.authDomain ?? process.env.NEXT_PUBLIC_OIDC_AUTH_DOMAIN;
-  const clientId = runtime?.clientId ?? process.env.NEXT_PUBLIC_OIDC_CLIENT_ID;
-  const redirectUri = process.env.NEXT_PUBLIC_OIDC_REDIRECT_URI;
-  if (!authDomain || !clientId || !redirectUri) return null;
+  const authDomain = runtime?.authDomain ?? undefined;
+  const clientId = runtime?.clientId ?? undefined;
+  if (!authDomain || !clientId) return null;
   // Torna alla pagina di login dopo il sign-out del pool.
   const logoutUri = new URL('/login', redirectUri).toString();
   const p = new URLSearchParams({ client_id: clientId, logout_uri: logoutUri });
   return `https://${authDomain}/logout?${p.toString()}`;
 }
-
 /** Risposta dell'endpoint runtime config OIDC dell'API (onboarding zero-touch). */
 interface RuntimeOidcConfig {
   issuer: string | null;
@@ -84,13 +86,15 @@ const RUNTIME_CFG_KEY = 'scorm.oidc.runtime';
  * legge qui. Best-effort + cache per sessione; ritorna null se non disponibile
  * (si ricade sulle env build-time).
  */
-async function fetchRuntimeOidcConfig(): Promise<RuntimeOidcConfig | null> {
+async function fetchRuntimeOidcConfig(timeoutMs?: number): Promise<RuntimeOidcConfig | null> {
   const cached = sessionStorage.getItem(RUNTIME_CFG_KEY);
   if (cached) return JSON.parse(cached) as RuntimeOidcConfig;
   const apiBase = process.env.NEXT_PUBLIC_API_URL;
   if (!apiBase) return null;
   try {
-    const res = await fetch(`${apiBase.replace(/\/$/, '')}/ecosystem/oidc-config`);
+    const res = await fetch(`${apiBase.replace(/\/$/, '')}/ecosystem/oidc-config`, {
+      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+    });
     if (!res.ok) return null;
     const doc = (await res.json()) as RuntimeOidcConfig;
     sessionStorage.setItem(RUNTIME_CFG_KEY, JSON.stringify(doc));

@@ -9,7 +9,7 @@ import { SidebarNav } from './sidebar';
 import { WalletBadge } from './wallet-badge';
 import { AppBrand } from './app-brand';
 import { getSession, logout, type DevSession } from '@/lib/auth';
-import { oidcLogoutUrl } from '@/lib/oidc';
+import { resolveOidcLogoutUrl } from '@/lib/oidc';
 import { useBranding } from '@/lib/api/hooks';
 import { APP_NAME } from '@/lib/app-brand';
 
@@ -40,14 +40,14 @@ export function AppHeader() {
     ? session.user.displayName.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()
     : 'U';
 
-  function handleLogout() {
+  async function handleLogout() {
     // Pulisce la sessione locale...
     logout();
     // ...e invalida anche la SESSIONE del pool Cognito (altrimenti un nuovo
     // accesso rientra senza chiedere credenziali). L'endpoint /logout di Cognito
     // chiude il cookie di sessione e rimanda a /login. Fallback locale se OIDC
     // non è configurato.
-    const url = oidcLogoutUrl();
+    const url = await resolveOidcLogoutUrl();
     if (url) {
       window.location.assign(url);
     } else {

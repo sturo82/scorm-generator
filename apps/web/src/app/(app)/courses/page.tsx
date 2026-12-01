@@ -25,6 +25,7 @@ import {
 } from '@/lib/api/hooks';
 import { GeneratingBadge } from '@/components/courses/generating-badge';
 import { FolderTree } from '@/components/courses/folder-tree';
+import { CourseKindBadge } from '@/components/courses/kind-badge';
 import { FolderDialog, flatOptions, folderPath } from '@/components/courses/folder-dialog';
 
 type Selection = { kind: 'all' } | { kind: 'root' } | { kind: 'folder'; id: string };
@@ -37,11 +38,10 @@ export default function CoursesPage() {
   // Elenco corsi: in ricerca ignora la cartella (cross-folder); altrimenti filtra.
   const folderFilter = q
     ? undefined
-    : selected.kind === 'all'
-      ? undefined
-      : selected.kind === 'root'
-        ? 'root'
-        : selected.id;
+    : selected.kind === 'all' || selected.kind === 'root'
+      ? // Un corso in una cartella si vede solo nella sua cartella, non anche fuori.
+        'root'
+      : selected.id;
   const courses = useCourses({ folderId: folderFilter, q: q || undefined });
   // Totali per i contatori della sidebar (indipendenti dal filtro corrente).
   const allCourses = useCourses();
@@ -126,11 +126,9 @@ export default function CoursesPage() {
   const title =
     q
       ? `Risultati per «${q}»`
-      : selected.kind === 'all'
-        ? 'Tutti i corsi'
-        : selected.kind === 'root'
-          ? 'Senza cartella'
-          : folderName(selected.id);
+      : selected.kind === 'all' || selected.kind === 'root'
+        ? 'I tuoi corsi'
+        : folderName(selected.id);
 
   return (
     <>
@@ -138,7 +136,7 @@ export default function CoursesPage() {
         title="Corsi"
         description="Organizza i corsi in cartelle e trovali con la ricerca."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => setFolderDialog({ mode: 'create', parentId: currentFolderId(selected) })}>
               <FolderPlus className="size-4" /> Nuova cartella
             </Button>
@@ -245,7 +243,7 @@ export default function CoursesPage() {
             </div>
           )}
 
-          {courses.data && courses.data.length === 0 && (
+          {courses.data && courses.data.length === 0 && !(subfolders.length > 0 && !q && selected.kind !== 'folder') && (
             <Card className="border-dashed">
               <CardContent className="py-14 text-center text-muted-foreground">
                 {q
@@ -306,10 +304,13 @@ export default function CoursesPage() {
                   )}
                   <div className="space-y-1.5 p-3">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="line-clamp-2 text-sm font-semibold leading-snug">{c.title}</p>
+                      <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]" title={c.title}>{c.title}</p>
                       <EditorialStatusBadge status={c.status} />
                     </div>
-                    {generatingIds.has(c.id) && <GeneratingBadge className="w-fit" />}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <CourseKindBadge kind={c.kind} />
+                      {generatingIds.has(c.id) && <GeneratingBadge className="w-fit" />}
+                    </div>
                     <p className="line-clamp-1 text-xs text-muted-foreground">
                       {c.description || 'Nessuna descrizione'}
                     </p>

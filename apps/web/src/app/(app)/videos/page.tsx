@@ -22,6 +22,7 @@ import {
   useClearVideoThumbnail,
 } from '@/lib/api/hooks';
 import type { VideoAssetView } from '@/lib/api/types';
+import { VideoKindBadge } from '@/components/courses/kind-badge';
 
 type SourceFilter = 'all' | 'upload' | 'youtube' | 'vimeo' | 'twitch';
 
@@ -33,12 +34,6 @@ const SOURCE_TABS: Array<{ id: SourceFilter; label: string }> = [
   { id: 'twitch', label: 'Twitch' },
 ];
 
-const SOURCE_LABEL: Record<string, string> = {
-  upload: 'Caricato',
-  youtube: 'YouTube',
-  vimeo: 'Vimeo',
-  twitch: 'Twitch',
-};
 
 export default function VideosPage() {
   const toast = useToast();
@@ -86,7 +81,7 @@ export default function VideosPage() {
         title="Video"
         description="Libreria video del tuo team: carica file o collega canali esterni (YouTube, Vimeo, Twitch)."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               onClick={() => {
@@ -223,13 +218,11 @@ export default function VideosPage() {
                     <VideoIcon className="size-10 text-primary/40" />
                   </div>
                 )}
-                <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                  {SOURCE_LABEL[v.source] ?? v.source}
-                </span>
+                <VideoKindBadge source={v.source} avatar={Boolean(v.slideImportId)} className="absolute left-2 top-2" />
               </div>
               <CardContent className="p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="line-clamp-2 text-sm font-semibold">{v.title}</p>
+                  <p className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]" title={v.title}>{v.title}</p>
                   {v.slideImportId && (
                     <Button asChild size="sm" variant="outline" className="shrink-0" title="Copioni, clip, regia e download">
                       <Link href={`/videos/studio/?import=${encodeURIComponent(v.slideImportId)}`} aria-label={`Modifica il video ${v.title}`}>

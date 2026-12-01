@@ -31,6 +31,7 @@ function makeService(opts?: {
       findFirst: async () => (opts?.courseExists === false ? null : { id: 'c1', title: 'Corso', description: '', language: 'it', status: 'DRAFT', brief: null }),
       update,
     },
+    lesson: { findMany: async () => [] },
     brand: { count: async () => opts?.brandCount ?? 0 },
   } as unknown as PrismaService;
 

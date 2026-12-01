@@ -62,8 +62,8 @@ export async function handleSessionExpired(): Promise<void> {
 
   logout();
   try {
-    const { oidcLogoutUrl } = await import('./oidc');
-    const url = oidcLogoutUrl();
+    const { resolveOidcLogoutUrl } = await import('./oidc');
+    const url = await resolveOidcLogoutUrl();
     if (url) {
       window.location.assign(url);
       return;

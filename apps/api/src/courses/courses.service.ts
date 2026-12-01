@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { Brief, BriefDraft, type Brief as BriefType, type BriefDraft as BriefDraftType } from '@scorm/contracts';
+import {
+  Brief,
+  BriefDraft,
+  courseKindOf,
+  resolveLessonLayout,
+  type Brief as BriefType,
+  type BriefDraft as BriefDraftType,
+  type CourseKind,
+  type LessonFormat,
+} from '@scorm/contracts';
 import type { ObjectStorage } from '@scorm/domain';
 import { ensureDefaultBrandId } from '../brands/default-brand.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -46,6 +55,8 @@ export interface CourseView {
   instructor?: { name: string; role?: string; avatarUrl?: string };
   /** Cartella di organizzazione (null = radice). */
   folderId: string | null;
+  /** Tipo di corso: video con avatar, pillole, studio… (per riconoscerlo negli elenchi). */
+  kind: CourseKind;
   /** Opt-in di condivisione verso il catalogo integrazioni (B2B). */
   shareable: boolean;
   /** Autore del corso (assente per i corsi precedenti o se l'utente è stato rimosso). */
@@ -115,7 +126,8 @@ export class CoursesService {
       orderBy: { createdAt: 'desc' },
       include: { createdBy: { select: { id: true, displayName: true, email: true } } },
     });
-    return Promise.all(courses.map((c) => this.toView(c)));
+    const kinds = await this.kindsFor(courses.map((c) => ({ id: c.id, avatar: Boolean(c.slidesImportId) })));
+    return Promise.all(courses.map((c) => this.toView(c, kinds.get(c.id))));
   }
 
   async get(tenantId: string, courseId: string): Promise<CourseView> {
@@ -279,6 +291,24 @@ export class CoursesService {
     }
   }
 
+  /** Tipo di ciascun corso, ricavato dai formati delle sue lezioni (una sola query per elenco). */
+  private async kindsFor(courses: Array<{ id: string; avatar: boolean }>): Promise<Map<string, CourseKind>> {
+    const out = new Map<string, CourseKind>();
+    if (courses.length === 0) return out;
+    const rows = await this.prisma.lesson.findMany({
+      where: { module: { courseId: { in: courses.map((c) => c.id) } } },
+      select: { format: true, videoFirst: true, pillola: true, module: { select: { courseId: true } } },
+    });
+    const formats = new Map<string, LessonFormat[]>();
+    for (const r of rows) {
+      const list = formats.get(r.module.courseId) ?? [];
+      list.push(resolveLessonLayout(r));
+      formats.set(r.module.courseId, list);
+    }
+    for (const c of courses) out.set(c.id, courseKindOf({ avatar: c.avatar, formats: formats.get(c.id) ?? [] }));
+    return out;
+  }
+
   private async toView(course: {
     id: string;
     title: string;
@@ -300,7 +330,7 @@ export class CoursesService {
     shareable?: boolean | null;
     slidesImportId?: string | null;
     createdBy?: { id: string; displayName: string | null; email: string } | null;
-  }): Promise<CourseView> {
+  }, kind?: CourseKind): Promise<CourseView> {
     const briefResult = course.brief ? BriefDraft.safeParse(course.brief) : null;
     let coverImageUrl: string | undefined;
     if (course.coverImageKey) {
@@ -349,6 +379,7 @@ export class CoursesService {
       primaryBrandId: course.primaryBrandId ?? undefined,
       instructor,
       folderId: course.folderId ?? null,
+      kind: kind ?? (await this.kindsFor([{ id: course.id, avatar: Boolean(course.slidesImportId) }])).get(course.id) ?? 'study',
       shareable: course.shareable === true,
       ...(course.slidesImportId ? { slidesImportId: course.slidesImportId } : {}),
       ...(course.createdBy

@@ -49,7 +49,8 @@ export default function PodcastsPage() {
       all.filter((p) => {
         // In ricerca si cerca in tutte le cartelle.
         if (!q) {
-          if (selected.kind === 'root' && p.folderId) return false;
+          // Una serie in una cartella si vede solo nella sua cartella, non anche fuori.
+          if ((selected.kind === 'root' || selected.kind === 'all') && p.folderId) return false;
           if (selected.kind === 'folder' && p.folderId !== selected.id) return false;
         }
         if (category && p.category !== category) return false;
@@ -69,11 +70,9 @@ export default function PodcastsPage() {
 
   const title = q
     ? `Risultati per «${search.trim()}»`
-    : selected.kind === 'all'
-      ? 'Tutti i podcast'
-      : selected.kind === 'root'
-        ? 'Senza cartella'
-        : folderName(selected.id);
+    : selected.kind === 'all' || selected.kind === 'root'
+      ? 'I tuoi podcast'
+      : folderName(selected.id);
 
   async function handleDeleteFolder(folder: FolderView) {
     if (!confirm(`Eliminare la cartella "${folder.name}"? I podcast e le sottocartelle NON vengono eliminati: tornano fuori dalla cartella.`)) return;
@@ -103,7 +102,7 @@ export default function PodcastsPage() {
         title="Podcast"
         description="Le tue serie audio con due conduttori. Organizzale in cartelle e trovale con la ricerca."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {(voiceCaps.data?.design || voiceCaps.data?.library) && (
               <Button variant="outline" asChild>
                 <Link href="/podcasts/voci">

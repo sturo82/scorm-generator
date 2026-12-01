@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CourseEstimateOptions } from './course-plan.js';
+import type { CourseKind } from './course.js';
 
 /**
  * Generazione automatica del corso: dopo il preventivo, il server esegue in sequenza struttura,
@@ -111,6 +112,8 @@ export interface DashboardCourse {
   lessons: number;
   /** Lezioni con i contenuti già generati. */
   lessonsReady: number;
+  /** Tipo di corso (video con avatar, pillole, studio…). */
+  kind: CourseKind;
   /** Video presenti nelle lezioni (caricati o generati). */
   videos: number;
   /** La generazione automatica è in corso o in attesa. */

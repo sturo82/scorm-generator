@@ -35,7 +35,8 @@ type Selection = { kind: 'all' } | { kind: 'root' } | { kind: 'folder'; id: stri
 interface FolderTreeProps {
   folders: FolderView[];
   totalCount: number;
-  rootCount: number;
+  /** Non più mostrato (le risorse in cartella non compaiono fuori): resta per compatibilità. */
+  rootCount?: number;
   selected: Selection;
   onSelect: (sel: Selection) => void;
   onRename: (folder: FolderView) => void;
@@ -52,7 +53,6 @@ interface FolderTreeProps {
 export function FolderTree({
   folders,
   totalCount,
-  rootCount,
   selected,
   onSelect,
   onRename,
@@ -69,13 +69,6 @@ export function FolderTree({
         count={totalCount}
         active={selected.kind === 'all'}
         onClick={() => onSelect({ kind: 'all' })}
-      />
-      <SpecialRow
-        icon={<FolderIcon className="size-4" />}
-        label="Senza cartella"
-        count={rootCount}
-        active={selected.kind === 'root'}
-        onClick={() => onSelect({ kind: 'root' })}
       />
       {tree.length > 0 && <div className="my-2 h-px bg-border" />}
       <ul className="space-y-0.5">

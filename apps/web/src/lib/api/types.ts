@@ -78,6 +78,8 @@ export interface CourseView {
   instructor?: { name: string; role?: string; avatarUrl?: string };
   /** Cartella di organizzazione (null = radice). */
   folderId?: string | null;
+  /** Tipo di corso (video con avatar, pillole, studio…). */
+  kind?: import('@scorm/contracts').CourseKind;
   /** Opt-in di condivisione verso il catalogo integrazioni (B2B). */
   shareable?: boolean;
   /** Autore del corso (assente per i corsi precedenti alla tracciatura). */

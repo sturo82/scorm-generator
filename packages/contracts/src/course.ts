@@ -50,6 +50,20 @@ export function lessonFlagsFromFormat(format: LessonFormat): { videoFirst: boole
   };
 }
 
+/**
+ * Tipo di corso, per riconoscerlo a colpo d'occhio negli elenchi: 'avatar' = video-lezione
+ * raccontata da un avatar (nata da slide o da video); gli altri derivano dai formati delle lezioni.
+ */
+export const CourseKind = z.enum(['avatar', 'study', 'video', 'pillola', 'interactive', 'mixed']);
+export type CourseKind = z.infer<typeof CourseKind>;
+export function courseKindOf(args: { avatar: boolean; formats: LessonFormat[] }): CourseKind {
+  if (args.avatar) return 'avatar';
+  const set = new Set(args.formats);
+  if (set.size === 0) return 'study';
+  if (set.size > 1) return 'mixed';
+  const only = [...set][0]!;
+  return only === 'pillola' ? 'pillola' : only === 'pillola_interattiva' ? 'interactive' : only === 'video_first' ? 'video' : 'study';
+}
 /** Deriva il formato lezione dai flag booleani storici (pillola ha precedenza). */
 export function lessonFormatFromFlags(flags: { videoFirst?: boolean; pillola?: boolean }): LessonFormat {
   if (flags.pillola) return 'pillola';
