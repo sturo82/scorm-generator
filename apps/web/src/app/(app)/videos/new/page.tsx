@@ -10,7 +10,10 @@ import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { NewAvatarLesson } from '@/components/courses/new-avatar-lesson';
 import { CreateStepper } from '@/components/resource/create-shell';
-import { useCreateCourse } from '@/lib/api/hooks';
+import { useCreateCourse, useDeleteCourse } from '@/lib/api/hooks';
+import { getApiClient } from '@/lib/api/client';
+import { clearVideoDraft, getVideoDraft, type VideoDraft } from '@/lib/video-draft';
+import type { SlideImportView } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 
 const LANGUAGES = [
@@ -32,6 +35,10 @@ type Where = 'library' | 'course';
 export default function NewAvatarVideoPage() {
   const toast = useToast();
   const createCourse = useCreateCourse();
+  const deleteCourse = useDeleteCourse();
+  // Bozza non avviata (materiale già caricato): si può riprendere o scartare.
+  const [draft, setDraft] = React.useState<{ meta: VideoDraft; view: SlideImportView } | null>(null);
+  const [resumeView, setResumeView] = React.useState<SlideImportView | undefined>(undefined);
   const [step, setStep] = React.useState(0);
   const [where, setWhere] = React.useState<Where>('library');
   const [title, setTitle] = React.useState('');
@@ -48,6 +55,44 @@ export default function NewAvatarVideoPage() {
       setStep(1);
     }
   }, []);
+
+  React.useEffect(() => {
+    const meta = getVideoDraft();
+    if (!meta) return;
+    let cancelled = false;
+    const api = getApiClient();
+    // La bozza vale solo se il materiale esiste ancora e la generazione non è partita.
+    Promise.all([api.getSlideImport(meta.courseId, meta.importId), api.getAutopilot(meta.where === 'library' ? `library:${meta.importId}` : meta.courseId).catch(() => null)])
+      .then(([view, ap]) => {
+        if (cancelled) return;
+        if (ap) clearVideoDraft();
+        else setDraft({ meta, view });
+      })
+      .catch(() => clearVideoDraft());
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function resumeDraft() {
+    if (!draft) return;
+    setWhere(draft.meta.where);
+    setTitle(draft.meta.title);
+    setLanguage(draft.meta.language);
+    setCourseId(draft.meta.where === 'course' ? draft.meta.courseId : null);
+    setResumeView(draft.view);
+    setStep(2);
+    setDraft(null);
+  }
+  async function discardDraft() {
+    if (!draft) return;
+    const { meta } = draft;
+    clearVideoDraft();
+    setDraft(null);
+    // Per un corso nato solo per questo video e mai avviato, si toglie anche il corso vuoto.
+    if (meta.where === 'course') await deleteCourse.mutateAsync(meta.courseId).catch(() => undefined);
+    toast.show('Bozza scartata', 'success');
+  }
 
   const titleOk = title.trim().length >= 2;
 
@@ -75,6 +120,25 @@ export default function NewAvatarVideoPage() {
         <CreateStepper steps={STEPS} step={step} />
         <Card>
           <CardContent className="flex flex-col gap-6 pt-6">
+            {step === 0 && draft && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4" role="status">
+                <div className="min-w-0 text-sm">
+                  <p className="font-medium">Hai una bozza non avviata</p>
+                  <p className="text-muted-foreground [overflow-wrap:anywhere]">
+                    «{draft.meta.title || draft.view.filename}» · {draft.view.slides.length} {draft.meta.kind === 'videos' ? (draft.view.slides.length === 1 ? 'capitolo' : 'capitoli') : 'slide'} già caricati
+                    {draft.meta.where === 'course' ? ' · in un nuovo corso' : ' · nella libreria'}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button type="button" variant="ghost" onClick={() => void discardDraft()}>
+                    Scarta
+                  </Button>
+                  <Button type="button" onClick={resumeDraft}>
+                    Riprendi
+                  </Button>
+                </div>
+              </div>
+            )}
             {step === 0 && (
               <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Dove vuoi il video?">
                 {(
@@ -136,6 +200,8 @@ export default function NewAvatarVideoPage() {
 
             {step === 2 && (where === 'library' || courseId) && (
               <NewAvatarLesson
+                key={resumeView?.importId ?? 'new'}
+                resume={resumeView}
                 library={where === 'library'}
                 courseId={where === 'library' ? 'library' : courseId!}
                 title={title}

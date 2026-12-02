@@ -430,6 +430,15 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        kind: 'table',
+        head: ['In «Aggiungi video» scegli', 'Cosa fa'],
+        rows: [
+          ['**Carica un file**', 'Salva un tuo video MP4 o WebM (fino a 200 MB) e lo trascrive in automatico.'],
+          ['**Collega da YouTube, Vimeo o Twitch**', 'Salva solo il link: il video resta sul sito originale.'],
+          ['**Crea con un avatar**', 'Apre la creazione guidata (vedi sotto): un avatar racconta le tue slide o i tuoi video.'],
+        ],
+      },
+      {
         kind: 'steps',
         title: 'Creare il video',
         items: [
@@ -497,7 +506,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'callout',
         tone: 'info',
         title: 'Voci',
-        text: 'Nello **Studio voci** puoi creare nuove voci. La creazione può non essere disponibile su tutti gli account.',
+        text: 'In **Le tue voci** (pulsante nella pagina Podcast) puoi creare nuove voci. La creazione può non essere disponibile su tutti gli account.',
       },
     ],
     action: { label: 'Apri i Podcast', href: '/podcasts/' },

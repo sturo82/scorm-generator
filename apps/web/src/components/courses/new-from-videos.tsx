@@ -34,6 +34,7 @@ import { getApiClient } from '@/lib/api/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useKnowledge, useSlideImportEstimate, useWallet } from '@/lib/api/hooks';
 import type { SlideImportView } from '@/lib/api/types';
+import { clearVideoDraft, saveVideoDraft } from '@/lib/video-draft';
 import { videoDuration, videoHasAudio, videoStills } from '@/lib/video-frames';
 
 const fmt = (n: number) => n.toLocaleString('it-IT');
@@ -81,7 +82,10 @@ export function NewFromVideos({
   initialFiles,
   onSwitch,
   library = false,
+  resume,
 }: {
+  /** Bozza da riprendere: video già caricati, si riparte dalla scelta dell'avatar. */
+  resume?: SlideImportView;
   /** Video della libreria: nessun corso, `courseId` è "library". */
   library?: boolean;
   courseId: string;
@@ -99,7 +103,11 @@ export function NewFromVideos({
   const [items, setItems] = React.useState<Item[]>([]);
   const [reading, setReading] = React.useState(0);
   const [uploading, setUploading] = React.useState(false);
-  const [imported, setImported] = React.useState<SlideImportView | null>(null);
+  const [imported, setImported] = React.useState<SlideImportView | null>(resume ?? null);
+  // Materiale caricato ma non ancora avviato: si ricorda per poterlo riprendere.
+  React.useEffect(() => {
+    if (imported) saveVideoDraft({ importId: imported.importId, courseId, where: library ? 'library' : 'course', title, language, kind: 'videos' });
+  }, [imported, courseId, library, title, language]);
   const [choice, setChoice] = React.useState<AvatarChoice | null>(null);
   const [docIds, setDocIds] = React.useState<string[]>([]);
   const [reviewScripts, setReviewScripts] = React.useState(true);
@@ -296,6 +304,7 @@ export function NewFromVideos({
           sections,
         },
       });
+      clearVideoDraft();
       if (library) {
         router.push(`/videos/studio?import=${encodeURIComponent(imported.importId)}`);
         return;
@@ -313,7 +322,10 @@ export function NewFromVideos({
     }
   }
 
-  const totalSec = items.reduce((t, it) => t + len(it), 0);
+  // Con una bozza ripresa i capitoli non sono in memoria: i numeri si leggono dal server.
+  const totalSec = items.length > 0 ? items.reduce((t, it) => t + len(it), 0) : (imported?.slides ?? []).reduce((t, s) => t + (s.video?.durationSec ?? 0), 0);
+  const manualCount = items.length > 0 ? items.filter((x) => x.mode === 'manual').length : (imported?.slides ?? []).filter((s) => s.video?.mode === 'manual').length;
+  const aiCount = (imported?.slides.length ?? items.length) - manualCount;
 
   // --- Dopo il caricamento: avatar e avvio --------------------------------------
   if (imported) {
@@ -330,7 +342,7 @@ export function NewFromVideos({
             <CheckCircle2 className="size-5 shrink-0" aria-hidden />
             <span>
               {imported.slides.length} {imported.slides.length === 1 ? 'capitolo' : 'capitoli'} · {fmtTime(totalSec)} in tutto. Copioni:{' '}
-              {items.filter((x) => x.mode === 'manual').length} scritti da te, {items.filter((x) => x.mode !== 'manual').length} dall&apos;AI.
+              {manualCount} scritti da te, {aiCount} dall&apos;AI.
             </span>
           </div>
         </section>

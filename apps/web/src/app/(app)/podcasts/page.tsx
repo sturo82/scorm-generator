@@ -100,18 +100,19 @@ export default function PodcastsPage() {
     <>
       <PageHeader
         title="Podcast"
-        description="Le tue serie audio con due conduttori. Organizzale in cartelle e trovale con la ricerca."
+        description="Le tue serie audio con conduttori virtuali: ogni serie ha puntate, un feed per Spotify e Apple Podcasts e le sue voci."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {(voiceCaps.data?.design || voiceCaps.data?.library) && (
-              <Button variant="outline" asChild>
+              <Button variant="outline" asChild title="Crea, clona e ascolta le voci dei conduttori">
                 <Link href="/podcasts/voci">
-                  <AudioLines className="size-4" /> Studio voci
+                  <AudioLines className="size-4" /> Le tue voci
                 </Link>
               </Button>
             )}
             <Button
               variant="outline"
+              title="Raggruppa i podcast in una cartella"
               onClick={() => setFolderDialog({ mode: 'create', parentId: selected.kind === 'folder' ? selected.id : null })}
             >
               <FolderPlus className="size-4" /> Nuova cartella

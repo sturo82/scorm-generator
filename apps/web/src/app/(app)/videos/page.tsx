@@ -23,10 +23,11 @@ import {
 import type { VideoAssetView } from '@/lib/api/types';
 import { VideoKindBadge } from '@/components/courses/kind-badge';
 
-type SourceFilter = 'all' | 'upload' | 'youtube' | 'vimeo' | 'twitch';
+type SourceFilter = 'all' | 'avatar' | 'upload' | 'youtube' | 'vimeo' | 'twitch';
 
 const SOURCE_TABS: Array<{ id: SourceFilter; label: string }> = [
   { id: 'all', label: 'Tutti' },
+  { id: 'avatar', label: 'Con avatar' },
   { id: 'upload', label: 'Caricati' },
   { id: 'youtube', label: 'YouTube' },
   { id: 'vimeo', label: 'Vimeo' },
@@ -39,7 +40,7 @@ export default function VideosPage() {
   const [source, setSource] = React.useState<SourceFilter>('all');
   const [channel, setChannel] = React.useState<string>('');
   const videos = useVideos({
-    source: source === 'all' ? undefined : source,
+    source: source === 'all' || source === 'avatar' ? undefined : source,
     channel: channel || undefined,
   });
   const channels = useVideoChannels();
@@ -49,6 +50,9 @@ export default function VideosPage() {
   const fileInput = React.useRef<HTMLInputElement>(null);
   const [externalOpen, setExternalOpen] = React.useState(false);
   const [playingId, setPlayingId] = React.useState<string | null>(null);
+  const [addOpen, setAddOpen] = React.useState(false);
+  // «Con avatar» si filtra qui: i video creati con un avatar sono quelli nati da slide o da video.
+  const list = React.useMemo(() => (source === 'avatar' ? (videos.data ?? []).filter((v) => v.slideImportId) : (videos.data ?? [])), [videos.data, source]);
   const playing = videos.data?.find((v) => v.id === playingId) ?? null;
 
   async function handleUpload(file: File | undefined) {
@@ -75,20 +79,12 @@ export default function VideosPage() {
     <>
       <PageHeader
         title="Video"
-        description="Libreria video del tuo team: carica file o collega canali esterni (YouTube, Vimeo, Twitch)."
+        description="I video del tuo team: caricati da te, collegati da YouTube, Vimeo o Twitch, oppure creati con un avatar."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild>
-              <Link href="/videos/new/">
-                <Clapperboard className="size-4" /> Crea video con avatar
-              </Link>
-            </Button>
-            <Button variant="outline" onClick={() => setExternalOpen(true)}>
-              <Youtube className="size-4" /> Aggiungi esterno
-            </Button>
-            <Button className="brand-glow" onClick={() => fileInput.current?.click()} disabled={uploadVideo.isPending}>
-              {uploadVideo.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-              Carica video
+            <Button className="brand-glow" onClick={() => setAddOpen(true)} disabled={uploadVideo.isPending}>
+              {uploadVideo.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+              {uploadVideo.isPending ? 'Carico il video…' : 'Aggiungi video'}
             </Button>
             <input
               ref={fileInput}
@@ -104,6 +100,18 @@ export default function VideosPage() {
         }
       />
 
+      <AddVideoDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onUpload={() => {
+          setAddOpen(false);
+          fileInput.current?.click();
+        }}
+        onExternal={() => {
+          setAddOpen(false);
+          setExternalOpen(true);
+        }}
+      />
       {/* Tab sorgente + filtro canale */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1 rounded-lg border bg-card p-1" role="tablist">
@@ -142,23 +150,26 @@ export default function VideosPage() {
         </div>
       )}
 
-      {videos.data && videos.data.length === 0 && (
+      {videos.data && list.length === 0 && (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
             <div className="brand-glow grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground">
               <VideoIcon className="size-7" />
             </div>
             <div>
-              <p className="font-semibold">Nessun video</p>
-              <p className="text-sm text-muted-foreground">Carica un file o collega un video da YouTube, Vimeo o Twitch.</p>
+              <p className="font-semibold">{source === 'all' ? 'Nessun video' : 'Nessun video in questa vista'}</p>
+              <p className="text-sm text-muted-foreground">Carica un tuo file, collega un video da YouTube, Vimeo o Twitch, oppure creane uno con un avatar.</p>
             </div>
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus className="size-4" /> Aggiungi video
+            </Button>
           </CardContent>
         </Card>
       )}
 
-      {videos.data && videos.data.length > 0 && (
+      {videos.data && list.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {videos.data.map((v) => (
+          {list.map((v) => (
             <Card key={v.id} className="group overflow-hidden transition-all hover:border-primary/40 hover:shadow-elevate">
               <div className="relative aspect-video w-full bg-black">
                 {v.source === 'upload' && v.url ? (
@@ -422,7 +433,7 @@ function ExternalVideoDialog({
   const valid = title.trim().length > 0 && /^https?:\/\//.test(url.trim());
 
   return (
-    <Dialog open={open} onClose={onClose} title="Aggiungi video esterno">
+    <Dialog open={open} onClose={onClose} title="Collega un video esterno">
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -456,7 +467,7 @@ function ExternalVideoDialog({
           </Button>
           <Button type="submit" disabled={!valid || saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-            Aggiungi
+            Collega il video
           </Button>
         </div>
       </form>
@@ -466,4 +477,46 @@ function ExternalVideoDialog({
 
 function cleanErr(msg: string): string {
   return msg.replace(/^API \d+:\s*/, '').slice(0, 160);
+}
+
+/** «Aggiungi video»: le tre strade, ognuna con una riga che spiega cosa succede. */
+function AddVideoDialog({ open, onClose, onUpload, onExternal }: { open: boolean; onClose: () => void; onUpload: () => void; onExternal: () => void }) {
+  const options = [
+    { icon: Upload, title: 'Carica un file', desc: 'Un tuo video MP4 o WebM (fino a 200 MB). Viene trascritto in automatico.', onClick: onUpload, href: undefined },
+    { icon: Youtube, title: 'Collega da YouTube, Vimeo o Twitch', desc: 'Il video resta sul sito originale: qui salvi solo il link.', onClick: onExternal, href: undefined },
+    { icon: Clapperboard, title: 'Crea con un avatar', desc: 'Da un PDF di slide o dai tuoi video: un avatar li racconta, con copioni da rivedere.', onClick: undefined, href: '/videos/new/' },
+  ];
+  return (
+    <Dialog open={open} onClose={onClose} title="Aggiungi un video">
+      <ul className="space-y-2">
+        {options.map((o) => {
+          const body = (
+            <>
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+                <o.icon className="size-5" aria-hidden />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold">{o.title}</span>
+                <span className="block text-sm text-muted-foreground">{o.desc}</span>
+              </span>
+            </>
+          );
+          const cls = 'flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+          return (
+            <li key={o.title}>
+              {o.href ? (
+                <Link href={o.href} className={cls}>
+                  {body}
+                </Link>
+              ) : (
+                <button type="button" onClick={o.onClick} className={cls}>
+                  {body}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Dialog>
+  );
 }

@@ -9,6 +9,7 @@ import { Dropzone } from '@/components/knowledge/dropzone';
 import { useToast } from '@/components/ui/toast';
 import { SlideAvatarPicker, type AvatarChoice } from '@/components/courses/slide-avatar-picker';
 import { getApiClient } from '@/lib/api/client';
+import { clearVideoDraft, saveVideoDraft } from '@/lib/video-draft';
 import { useImportSlides, useKnowledge, useSlideImportEstimate, useWallet } from '@/lib/api/hooks';
 import type { SlideImportView } from '@/lib/api/types';
 
@@ -26,7 +27,10 @@ export function NewFromSlides({
   initialFile,
   onSwitch,
   library = false,
+  resume,
 }: {
+  /** Bozza da riprendere: import già caricato, si riparte dalla scelta dell'avatar. */
+  resume?: SlideImportView;
   /** Video della libreria: nessun corso, `courseId` è "library". */
   library?: boolean;
   courseId: string;
@@ -42,7 +46,11 @@ export function NewFromSlides({
   const wallet = useWallet();
   const importSlides = useImportSlides(courseId);
   const knowledge = useKnowledge('GLOBAL');
-  const [imported, setImported] = React.useState<SlideImportView | null>(null);
+  const [imported, setImported] = React.useState<SlideImportView | null>(resume ?? null);
+  // Materiale caricato ma non ancora avviato: si ricorda per poterlo riprendere.
+  React.useEffect(() => {
+    if (imported) saveVideoDraft({ importId: imported.importId, courseId, where: library ? 'library' : 'course', title, language, kind: 'slides' });
+  }, [imported, courseId, library, title, language]);
   const [choice, setChoice] = React.useState<AvatarChoice | null>(null);
   const [docIds, setDocIds] = React.useState<string[]>([]);
   const [reviewScripts, setReviewScripts] = React.useState(true);
@@ -100,6 +108,7 @@ export function NewFromSlides({
           sections,
         },
       });
+      clearVideoDraft();
       if (library) {
         router.push(`/videos/studio?import=${encodeURIComponent(imported.importId)}`);
         return;

@@ -15,7 +15,7 @@ export default function VoiceStudioPage() {
   return (
     <>
       <PageHeader
-        title="Studio voci"
+        title="Le tue voci"
         description="Crea una voce descrivendola (lingua, accento, età, timbro, carattere) oppure clona la tua da una registrazione. La ascolti prima di tenerla."
         actions={
           <Button variant="outline" asChild>
