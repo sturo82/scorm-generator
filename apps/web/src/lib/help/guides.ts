@@ -104,8 +104,9 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'table',
         head: ['Voce del menu', 'A cosa serve'],
         rows: [
-          ['**Dashboard**', 'Le scorciatoie (**Crea e genera un corso**, **Carica un video**, **Crea un avatar**), gli ultimi corsi e i contatori.'],
-          ['**Corsi**', 'Tutti i tuoi corsi. Da qui ne crei di nuovi e rientri in quelli esistenti per modificarli.'],
+          ['**Dashboard**', 'Le scorciatoie (**Crea**, **Carica un video**, **Crea un avatar**), gli ultimi corsi e i contatori.'],
+          ['**Crea**', 'Il pulsante in alto nel menu: da qui parte ogni creazione (corso, video con avatar, podcast), sempre con gli stessi passi.'],
+          ['**Corsi**', 'Tutti i tuoi corsi. Rientri in quelli esistenti per modificarli, organizzati in cartelle.'],
           ['**Knowledge**', 'I tuoi documenti (PDF, Word, PowerPoint…) che l’AI usa come fonte per scrivere corsi e copioni.'],
           ['**Video**', 'La libreria dei video: file caricati, link esterni (YouTube, Vimeo, Twitch) e i video con avatar creati da slide o da video.'],
           ['**Podcast**', 'Serie di podcast con voci generate, puntate e feed per Spotify e Apple Podcasts.'],
@@ -214,7 +215,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Dal menu apri **Corsi** e premi **Nuovo corso** (oppure usa **Crea e genera un corso** nella Dashboard).' },
+          { text: 'Premi **Crea** nel menu e scegli **Corso** (oppure **Nuovo corso** dall’elenco dei corsi).' },
           { text: 'Nel passo **Sorgente** scegli **Da un argomento**.' },
           {
             text: 'Nel passo **Dettagli** scrivi **Di cosa parla il corso?** (massimo 300 caratteri).',
@@ -270,7 +271,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Apri **Corsi**, premi **Nuovo corso**, poi nel passo **Sorgente** scegli **Dal mio materiale**.' },
+          { text: 'Premi **Crea** → **Corso**, poi nel passo **Sorgente** scegli **Dal mio materiale**.' },
           {
             text: 'Nel passo **Dettagli**, sotto **Scegli i documenti**, spunta i documenti della tua Knowledge già pronti.',
             detail: 'Ne hai di nuovi? Trascinali nel riquadro qui sotto: si caricano, si elaborano e si selezionano da soli appena sono pronti.',
@@ -308,7 +309,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Apri **Corsi**, premi **Nuovo corso** e nel passo **Sorgente** scegli **Video-lezione con avatar**.' },
+          { text: 'Premi **Crea** → **Video con avatar**. Al passo **Dove** scegli **Nella libreria video** oppure **In un nuovo corso**.' },
           {
             text: 'Nel passo **Dettagli** scrivi il **Titolo del corso** e scegli la **Lingua del corso**.',
             detail: 'I copioni saranno scritti in questa lingua, anche se le slide sono in un’altra.',
@@ -339,7 +340,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         text: 'Il server scrive i copioni, genera una clip con l’avatar per ogni slide, monta il video e prepara riepilogo e quiz. Alla fine lo trovi nell’anteprima del corso, pronto da rivedere e modificare nello [[studio-copioni|Studio video]].',
       },
     ],
-    action: { label: 'Crea un video-lezione', href: '/courses/new/' },
+    action: { label: 'Crea un video con avatar', href: '/videos/new/' },
     related: ['studio-copioni', 'studio-regia', 'avatar-voci'],
     keywords: ['pdf', 'slide', 'powerpoint', 'avatar', 'copioni', 'heygen', 'presentazione'],
   },
@@ -356,7 +357,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Parti da **Corsi** → **Nuovo corso** → **Video-lezione con avatar** (per un video fuori da un corso vedi [[video-libreria|Video della libreria]]).' },
+          { text: 'Premi **Crea** → **Video con avatar** e scegli dove vuoi il video (vedi [[video-libreria|Dove vive il video]]).' },
           { text: 'Dopo titolo e lingua, nel passo **Materiale e avatar** trascina i video. Il tipo di file viene riconosciuto da solo.' },
           {
             text: 'Ogni video diventa un __capitolo__. Mettili nell’ordine in cui vanno raccontati con **Sposta su** e **Sposta giù**; **Togli il capitolo** lo elimina.',
@@ -407,42 +408,55 @@ export const HELP_GUIDES: HelpGuide[] = [
         text: 'Se la differenza è piccola (entro il 10%), il video rallenta o accelera appena per finire insieme alla voce. Se è maggiore, il video si ferma sull’ultimo fotogramma (più corto) o viene tagliato (più lungo).',
       },
     ],
-    action: { label: 'Crea un video-lezione', href: '/courses/new/' },
+    action: { label: 'Crea un video con avatar', href: '/videos/new/' },
     related: ['studio-timeline', 'knowledge', 'video-libreria'],
     keywords: ['video', 'audio', 'sottofondo', 'muto', 'trascrizione', 'capitolo', 'spezzone', 'taglio', 'trim'],
   },
   {
     id: 'video-libreria',
     category: 'create',
-    title: 'Video con avatar nella libreria (senza corso)',
-    summary: 'Crea un video con avatar da slide o da video e scaricalo, senza passare da un corso.',
+    title: 'Dove vive un video con avatar',
+    summary: 'Nella libreria video oppure in un nuovo corso: la scelta e come riusare un video in un corso esistente.',
     icon: 'library',
-    time: '10 min + generazione',
-    cost: 'credits',
+    time: '3 min',
+    cost: 'free',
     blocks: [
       {
+        kind: 'table',
+        head: ['Scelta al passo «Dove»', 'Cosa ottieni'],
+        rows: [
+          ['**Nella libreria video**', 'Un video da guardare e scaricare in MP4. Lo ritrovi in **Video**, con il pulsante **Modifica**, e lo puoi collegare a una lezione.'],
+          ['**In un nuovo corso**', 'Una video-lezione con riepilogo e quiz, pronta da esportare in SCORM. Lo ritrovi in **Corsi**.'],
+        ],
+      },
+      {
         kind: 'steps',
+        title: 'Creare il video',
         items: [
-          { text: 'Apri **Video** dal menu.' },
-          { text: 'Da slide: premi **Crea da slide**. Da video: premi **Crea da video**.' },
-          {
-            text: 'Con **Crea da video** compila **Titolo del video** e **Lingua del parlato**, poi segui gli stessi passi di [[video-video|Video con avatar dai tuoi video]].',
-          },
-          { text: 'Premi **Crea e genera il video**: si apre lo **Studio video** con l’avanzamento.' },
-          { text: 'Quando la generazione si ferma per la revisione dei copioni, leggili, correggili e vai avanti.' },
-          { text: 'A video finito, nello Studio trovi **Contenuti**, **Aspetto**, **Anteprima** e **Pubblica** (qui scarichi l’MP4).' },
+          { text: 'Premi **Crea** → **Video con avatar**.' },
+          { text: 'Scegli dove (**Dove**), poi scrivi il titolo e la lingua (**Dettagli**).' },
+          { text: 'In **Materiale e avatar** carica un PDF di slide oppure i tuoi video e segui i passi di [[video-slide|Video da un PDF di slide]] o [[video-video|Video dai tuoi video]].' },
+          { text: 'Premi **Crea e genera**: si apre lo **Studio video** con l’avanzamento.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: 'Usare un video della libreria in un corso già fatto',
+        items: [
+          { text: 'Apri la lezione del corso (scheda **Contenuti** → **Modifica**).' },
+          { text: 'Sul blocco video premi **Dalla libreria** e scegli il video.' },
         ],
       },
       {
         kind: 'callout',
         tone: 'tip',
         title: 'Per ritrovarlo',
-        text: 'Nell’elenco **Video** ogni video creato ha il pulsante **Modifica**, sempre visibile: apre lo Studio a pagina intera.',
+        text: 'Nell’elenco **Video** ogni video con avatar ha il pulsante **Modifica**, sempre visibile: apre lo Studio a pagina intera.',
       },
     ],
-    action: { label: 'Apri i Video', href: '/videos/' },
+    action: { label: 'Crea un video con avatar', href: '/videos/new/' },
     related: ['studio-copioni', 'studio-timeline', 'studio-regia'],
-    keywords: ['libreria', 'scarica', 'mp4', 'fuori dal corso'],
+    keywords: ['libreria', 'scarica', 'mp4', 'fuori dal corso', 'nuovo corso', 'collegare'],
   },
   {
     id: 'podcast',

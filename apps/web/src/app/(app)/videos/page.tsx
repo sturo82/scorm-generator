@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Upload, Plus, Trash2, Loader2, Video as VideoIcon, X, Youtube, Clapperboard, Film, Download, Play, Camera, ImageUp, Pencil } from 'lucide-react';
+import { Upload, Plus, Trash2, Loader2, Video as VideoIcon, X, Youtube, Clapperboard, Download, Play, Camera, ImageUp, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,7 +11,6 @@ import { Select } from '@/components/ui/select';
 import { Dialog } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
-import { SlideVideoDialog } from '@/components/courses/slide-video-dialog';
 import {
   useVideos,
   useVideoChannels,
@@ -49,9 +48,6 @@ export default function VideosPage() {
   const del = useDeleteVideoAsset();
   const fileInput = React.useRef<HTMLInputElement>(null);
   const [externalOpen, setExternalOpen] = React.useState(false);
-  const [slidesOpen, setSlidesOpen] = React.useState(false);
-  // Import da riaprire (video creato da slide); null = nuovo video da slide.
-  const [slidesImportId, setSlidesImportId] = React.useState<string | null>(null);
   const [playingId, setPlayingId] = React.useState<string | null>(null);
   const playing = videos.data?.find((v) => v.id === playingId) ?? null;
 
@@ -82,18 +78,9 @@ export default function VideosPage() {
         description="Libreria video del tuo team: carica file o collega canali esterni (YouTube, Vimeo, Twitch)."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSlidesImportId(null);
-                setSlidesOpen(true);
-              }}
-            >
-              <Clapperboard className="size-4" /> Crea da slide
-            </Button>
-            <Button asChild variant="outline">
+            <Button asChild>
               <Link href="/videos/new/">
-                <Film className="size-4" /> Crea da video
+                <Clapperboard className="size-4" /> Crea video con avatar
               </Link>
             </Button>
             <Button variant="outline" onClick={() => setExternalOpen(true)}>
@@ -117,13 +104,6 @@ export default function VideosPage() {
         }
       />
 
-      <SlideVideoDialog
-        courseId="library"
-        libraryMode
-        initialImportId={slidesImportId}
-        open={slidesOpen}
-        onClose={() => setSlidesOpen(false)}
-      />
       {/* Tab sorgente + filtro canale */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1 rounded-lg border bg-card p-1" role="tablist">

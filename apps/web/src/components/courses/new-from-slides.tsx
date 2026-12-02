@@ -25,7 +25,10 @@ export function NewFromSlides({
   language,
   initialFile,
   onSwitch,
+  library = false,
 }: {
+  /** Video della libreria: nessun corso, `courseId` è "library". */
+  library?: boolean;
   courseId: string;
   title: string;
   language: string;
@@ -83,7 +86,7 @@ export function NewFromSlides({
     if (!imported || !choice) return;
     setStarting(true);
     try {
-      await getApiClient().startAutopilot(courseId, {
+      await getApiClient().startAutopilot(library ? `library:${imported.importId}` : courseId, {
         reviewStructure: false,
         slides: {
           importId: imported.importId,
@@ -97,6 +100,10 @@ export function NewFromSlides({
           sections,
         },
       });
+      if (library) {
+        router.push(`/videos/studio?import=${encodeURIComponent(imported.importId)}`);
+        return;
+      }
       try {
         // Se apri i copioni per rivederli, il pannello delle slide riparte da questo import.
         window.localStorage.setItem(`slide-video-import:${courseId}`, imported.importId);

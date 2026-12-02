@@ -27,7 +27,6 @@ import { EditorialStatusBadge } from '@/components/status-badge';
 import { BlockPreview } from '@/components/courses/block-preview';
 import { BlockEditorDialog } from '@/components/courses/block-editor-dialog';
 import { StockPhotoPicker } from '@/components/courses/stock-photo-picker';
-import { SlideVideoDialog } from '@/components/courses/slide-video-dialog';
 import { useToast } from '@/components/ui/toast';
 import {
   useModules,
@@ -81,15 +80,12 @@ export function CourseBuilder({
   courseId,
   mode = 'content',
   highlightTests = false,
-  autoOpenSlides = false,
   focusLessonId,
 }: {
   courseId: string;
   mode?: 'structure' | 'content';
   /** Apre e porta in vista questa lezione (arrivando dalla panoramica del corso con «Modifica»). */
   focusLessonId?: string;
-  /** Apre subito il dialog "Video da slide" (corso creato dal percorso "Da slide"). */
-  autoOpenSlides?: boolean;
   /** Evidenzia la card dei test (navigazione dal banner "test da generare"). */
   highlightTests?: boolean;
 }) {
@@ -103,8 +99,6 @@ export function CourseBuilder({
   const [outlineJobId, setOutlineJobId] = React.useState<string | null>(null);
   // Accordion moduli (modalità struttura): uno aperto per volta.
   const [openStructModuleId, setOpenStructModuleId] = React.useState<string | null>(null);
-  // Flusso "video-lezione da slide con avatar": disponibile anche con corso vuoto.
-  const [slideVideoOpen, setSlideVideoOpen] = React.useState(autoOpenSlides);
 
   // Polling del job di generazione struttura: alla fine ricarica i moduli.
   const outlineJob = useJobStatus(courseId, outlineJobId);
@@ -153,7 +147,7 @@ export function CourseBuilder({
             aggiungerne altri in seguito.
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4">
           <Card className="border-primary/20 bg-accent/30">
             <CardContent className="flex h-full flex-col gap-3 p-5">
               <div className="flex items-start gap-3">
@@ -175,25 +169,6 @@ export function CourseBuilder({
                   <CreditsTag value={estimate.data?.prices.structure} billed={estimate.data?.billed} />
                 </Button>
               )}
-            </CardContent>
-          </Card>
-          <Card className="border-primary/20 bg-accent/30">
-            <CardContent className="flex h-full flex-col gap-3 p-5">
-              <div className="flex items-start gap-3">
-                <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-                  <Clapperboard className="size-5" />
-                </div>
-                <div>
-                  <p className="font-medium">Video-lezione da slide</p>
-                  <p className="text-sm text-muted-foreground">
-                    Carica le slide in PDF: un avatar le racconta in video. Aggiunge un modulo con video,
-                    trascrizione, riepilogo e quiz. Non serve il brief.
-                  </p>
-                </div>
-              </div>
-              <Button className="mt-auto self-start" variant="outline" onClick={() => setSlideVideoOpen(true)} disabled={generatingStructure}>
-                <Clapperboard className="size-4" /> Aggiungi video-lezione da slide
-              </Button>
             </CardContent>
           </Card>
         </div>
@@ -245,7 +220,6 @@ export function CourseBuilder({
           <CourseEstimate courseId={courseId} title="Preventivo del corso (moduli di testo)" />
         )}
 
-        <SlideVideoDialog courseId={courseId} open={slideVideoOpen} onClose={() => setSlideVideoOpen(false)} />
       </div>
     );
   }
@@ -278,8 +252,6 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
       setOpenModuleId(m.id);
     }
   }, [focusLessonId, modules.data]);
-  // Flusso "video-lezione da slide con avatar" (PDF → copioni → clip → lezione).
-  const [slideVideoOpen, setSlideVideoOpen] = React.useState(false);
 
   // Job batch "genera tutti": vive sul server. Il jobId è idratato dai job
   // attivi del corso, così dopo un reload/navigazione lo stato viene ripreso.
@@ -393,14 +365,6 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button
               variant="outline"
-              onClick={() => setSlideVideoOpen(true)}
-              disabled={batchActive}
-              title="Aggiunge al corso una lezione video: carichi un PDF di slide e un avatar le racconta, con riepilogo e quiz. Vedi il costo prima di confermare."
-            >
-              <Clapperboard className="size-4" /> Aggiungi video-lezione da slide
-            </Button>
-            <Button
-              variant="outline"
               onClick={handleApproveAll}
               disabled={approveAll.isPending || batchActive || allApproved}
               title={allApproved ? 'Tutti i moduli e le lezioni sono già approvati' : 'Approva in blocco moduli, lezioni e test'}
@@ -441,7 +405,6 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
 
       <AssessmentManager courseId={courseId} modules={modules.data} highlight={highlightTests} />
 
-      <SlideVideoDialog courseId={courseId} open={slideVideoOpen} onClose={() => setSlideVideoOpen(false)} />
     </div>
   );
 }

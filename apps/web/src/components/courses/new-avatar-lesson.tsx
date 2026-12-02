@@ -16,7 +16,7 @@ const isVideo = (f: File) => /^video\/(mp4|webm|quicktime)$/.test(f.type) || /\.
  * diventa una lezione da slide, uno o più video diventano capitoli raccontati dall'avatar: il
  * tipo si riconosce dal file e la pagina si adatta, senza chiedere prima "da slide o da video".
  */
-export function NewAvatarLesson({ courseId, title, language }: { courseId: string; title: string; language: string }) {
+export function NewAvatarLesson({ courseId, title, language, library = false }: { courseId: string; title: string; language: string; library?: boolean }) {
   const toast = useToast();
   const [pick, setPick] = React.useState<{ kind: 'slides'; file: File } | { kind: 'videos'; files: File[] } | { kind: 'manual'; as: 'slides' | 'videos' } | null>(null);
 
@@ -43,6 +43,7 @@ export function NewAvatarLesson({ courseId, title, language }: { courseId: strin
   if (pick?.kind === 'slides' || (pick?.kind === 'manual' && pick.as === 'slides')) {
     return (
       <NewFromSlides
+        library={library}
         courseId={courseId}
         title={title}
         language={language}
@@ -54,6 +55,7 @@ export function NewAvatarLesson({ courseId, title, language }: { courseId: strin
   if (pick?.kind === 'videos' || (pick?.kind === 'manual' && pick.as === 'videos')) {
     return (
       <NewFromVideos
+        library={library}
         courseId={courseId}
         title={title}
         language={language}

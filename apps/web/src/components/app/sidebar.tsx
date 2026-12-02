@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Plus } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { NAV_ITEMS, ROLE_RANK } from './nav-items';
 import { AppBrand } from './app-brand';
@@ -24,6 +25,14 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   );
   return (
     <nav className="flex flex-col gap-0.5 px-3 py-4" aria-label="Navigazione principale">
+      {/* Un solo punto di partenza per creare: corso, video con avatar o podcast. */}
+      <Link
+        href="/create"
+        onClick={onNavigate}
+        className="mb-3 flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        <Plus className="size-4" aria-hidden /> Crea
+      </Link>
       {items.map((item, i) => {
         const active = pathname === item.href || pathname.startsWith(item.href + '/');
         return (

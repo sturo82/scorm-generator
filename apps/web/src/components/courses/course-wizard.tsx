@@ -35,7 +35,6 @@ import { usePendingAssessments } from '@/lib/use-pending-assessments';
 import { cn } from '@/lib/cn';
 import { wizardLandingKey } from '@/lib/wizard-landing';
 import { getSession } from '@/lib/auth';
-import { slidesAutoOpenKey } from '@/lib/slides-autoopen';
 
 export type TabId = 'content' | 'settings' | 'publish';
 interface TabDef {
@@ -83,17 +82,8 @@ export function CourseWizard({
   // generazione automatica, dialog slide) hanno la precedenza.
   const landedRef = React.useRef(false);
   const startedRef = React.useRef(false);
-  // Corso creato dal percorso "Da slide": apre il passo Struttura con il dialog già aperto.
-  const [autoOpenSlides, setAutoOpenSlides] = React.useState(false);
   React.useEffect(() => {
     try {
-      const key = slidesAutoOpenKey(courseId);
-      if (window.localStorage.getItem(key) === '1') {
-        window.localStorage.removeItem(key);
-        landedRef.current = true;
-        setActive('content');
-        setAutoOpenSlides(true);
-      }
       // Dopo una generazione automatica si apre l'anteprima.
       const landing = wizardLandingKey(courseId);
       if (window.localStorage.getItem(landing) === 'review') {
@@ -341,7 +331,7 @@ export function CourseWizard({
           {!hasStructure ? (
             <>
               <p className="text-sm text-muted-foreground">Genera moduli e lezioni dalle impostazioni del corso, oppure aggiungili a mano.</p>
-              <CourseBuilder courseId={courseId} mode="structure" autoOpenSlides={autoOpenSlides} />
+              <CourseBuilder courseId={courseId} mode="structure" />
             </>
           ) : (
             <>

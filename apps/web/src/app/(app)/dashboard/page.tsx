@@ -65,8 +65,8 @@ export default function DashboardPage() {
         description="I tuoi corsi, i contenuti creati e i crediti a colpo d'occhio."
         actions={
           <Button asChild className="brand-glow">
-            <Link href="/courses/new">
-              <Plus className="size-4" /> Nuovo corso
+            <Link href="/create">
+              <Plus className="size-4" /> Crea
             </Link>
           </Button>
         }
@@ -222,8 +222,8 @@ function Hero({ name, generating, className }: { name: string; generating: numbe
         </div>
         <div>
           <Button asChild size="sm">
-            <Link href="/courses/new">
-              <Sparkles className="size-4" /> Crea e genera un corso <ArrowRight className="size-3.5" />
+            <Link href="/create">
+              <Sparkles className="size-4" /> Crea e genera <ArrowRight className="size-3.5" />
             </Link>
           </Button>
         </div>

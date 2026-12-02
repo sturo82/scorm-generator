@@ -26,7 +26,7 @@ import { CourseEstimate } from '@/components/app/course-estimate';
 import { CreditCost } from '@/components/ui/credit-cost';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
-import { NewAvatarLesson } from '@/components/courses/new-avatar-lesson';
+import { CreateStepper } from '@/components/resource/create-shell';
 import { getApiClient } from '@/lib/api/client';
 import type { LessonFormatValue, RssPreviewResult } from '@/lib/api/types';
 import { LESSON_FORMATS } from '@/lib/lesson-formats';
@@ -37,7 +37,6 @@ import {
   useCreateCourseFromKnowledge,
   useKnowledge,
   useUploadKnowledge,
-  useCreateCourse,
   useCourseEstimate,
 } from '@/lib/api/hooks';
 
@@ -53,16 +52,12 @@ const LANGUAGES = [
 const KNOWLEDGE_ACCEPT =
   '.pdf,.docx,.pptx,.xlsx,.txt,.md,.html,.csv,.srt,.vtt,.rtf,.json,application/pdf,text/plain,text/markdown,text/html,text/csv';
 
-type Origin = 'topic' | 'material' | 'avatar';
-/** Percorsi che creano il corso vuoto e poi caricano i materiali (slide o video) con l'avatar. */
-const isMedia = (o: Origin | null): o is 'avatar' => o === 'avatar';
+type Origin = 'topic' | 'material';
 type Source = 'everywhere' | 'mine';
 
 const FORMAT_OPTIONS = LESSON_FORMATS;
 
 const STEPS = ['Sorgente', 'Dettagli', 'Formato e conferma'];
-/** Percorso "da slide": sorgente, titolo e lingua, poi slide e avatar; il resto lo fa la generazione automatica. */
-const STEPS_AVATAR = ['Sorgente', 'Dettagli', 'Materiale e avatar'];
 
 
 export default function NewCoursePage() {
@@ -76,10 +71,6 @@ export default function NewCoursePage() {
   const createKnow = useCreateCourseFromKnowledge();
   const globalDocs = useKnowledge('GLOBAL');
   const uploadKnowledge = useUploadKnowledge();
-  const createBlank = useCreateCourse();
-  // Percorso da slide: il corso vuoto si crea una volta sola, anche se si torna indietro.
-  const [slidesCourseId, setSlidesCourseId] = React.useState<string | null>(null);
-
   // Stato wizard.
   const [step, setStep] = React.useState(0);
   const [origin, setOrigin] = React.useState<Origin | null>(null);
@@ -210,7 +201,7 @@ export default function NewCoursePage() {
     cover: true,
     options: { lessonVideos: true, ...extras },
   };
-  const estimate = useCourseEstimate(step === 2 && !isMedia(origin) ? estimateInput : null);
+  const estimate = useCourseEstimate(step === 2 ? estimateInput : null);
   const notEnough = Boolean(
     estimate.data?.billed && estimate.data.available !== undefined && estimate.data.available < estimate.data.total,
   );
@@ -291,28 +282,12 @@ export default function NewCoursePage() {
   }
 
   // Avanzamento consentito per step.
-  const steps = isMedia(origin) ? STEPS_AVATAR : STEPS;
+  const steps = STEPS;
   const canLeaveSource = origin !== null;
   const canLeaveDetails =
     origin === 'topic'
       ? topic.trim().length >= 2
-      : isMedia(origin)
-        ? title.trim().length >= 2
-        : selectedDocs.length > 0;
-
-  /** Crea il corso vuoto (una volta) e passa al caricamento delle slide e alla scelta dell'avatar. */
-  async function handleCreateFromSlides() {
-    try {
-      if (!slidesCourseId) {
-        const course = await createBlank.mutateAsync({ title: title.trim(), language });
-        setSlidesCourseId(course.id);
-      }
-      setStep(2);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-      toast.show(msg || 'Creazione non riuscita', 'error');
-    }
-  }
+      : selectedDocs.length > 0;
 
   return (
     <>
@@ -323,37 +298,18 @@ export default function NewCoursePage() {
       />
 
       <div className="mx-auto max-w-2xl">
-        {/* Stepper */}
-        <ol className="mb-6 flex items-center gap-2 text-sm">
-          {steps.map((label, i) => (
-            <li key={label} className="flex flex-1 items-center gap-2">
-              <span
-                className={cn(
-                  'grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold',
-                  i <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-                )}
-              >
-                {i + 1}
-              </span>
-              <span className={cn('hidden sm:inline', i === step ? 'font-medium' : 'text-muted-foreground')}>
-                {label}
-              </span>
-              {i < steps.length - 1 && <span className="h-px flex-1 bg-border" />}
-            </li>
-          ))}
-        </ol>
-
+        <CreateStepper steps={steps} step={step} />
         <Card>
           <CardContent className="flex flex-col gap-6 pt-6">
             {/* STEP 1 — Sorgente */}
             {step === 0 && (
               <div className="grid gap-3 sm:grid-cols-3">
                 <OriginCard
-                  active={origin === 'avatar'}
+                  active={false}
                   icon={<Clapperboard className="size-5" />}
                   title="Video-lezione con avatar"
                   desc="Carica un PDF di slide o i tuoi video: un avatar li racconta, con copioni pronti da rivedere."
-                  onClick={() => setOrigin('avatar')}
+                  onClick={() => router.push('/videos/new/?dove=corso')}
                 />
                 <OriginCard
                   active={origin === 'topic'}
@@ -373,42 +329,7 @@ export default function NewCoursePage() {
             )}
 
             {/* STEP 2 — Dettagli + anteprima */}
-            {step === 1 && isMedia(origin) && (
-              <div className="flex flex-col gap-5">
-                <div className="space-y-2">
-                  <Label htmlFor="slides-title" className="text-base">Titolo del corso</Label>
-                  <Input
-                    id="slides-title"
-                    value={title}
-                    maxLength={200}
-                    autoFocus
-                    className="h-12 text-base"
-                    placeholder="Es. Child Safeguarding Policy"
-                    onChange={(e) => setTitle(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="slides-lang">Lingua del corso</Label>
-                  <Select id="slides-lang" value={language} onChange={(e) => setLanguage(e.target.value)}>
-                    {LANGUAGES.map((l) => (
-                      <option key={l.value} value={l.value}>{l.label}</option>
-                    ))}
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    I copioni dell&apos;avatar sono scritti in questa lingua, anche se slide o video sono in un&apos;altra.
-                  </p>
-                </div>
-                <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
-                  <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                  Al passo dopo carichi il PDF delle slide oppure i tuoi video e scegli l&apos;avatar che li racconta.
-                </div>
-                <Button type="button" size="lg" disabled={!canLeaveDetails || createBlank.isPending} onClick={() => void handleCreateFromSlides()}>
-                  {createBlank.isPending ? <Loader2 className="size-4 animate-spin" /> : <Clapperboard className="size-4" />}
-                  {createBlank.isPending ? 'Creazione…' : 'Continua'}
-                </Button>
-              </div>
-            )}
-            {step === 1 && !isMedia(origin) && (
+            {step === 1 && (
               <div className="flex flex-col gap-5">
                 {origin === 'topic' ? (
                   <div className="space-y-2">
@@ -580,10 +501,7 @@ export default function NewCoursePage() {
             )}
 
             {/* STEP 3 — Formato per lezione */}
-            {step === 2 && isMedia(origin) && slidesCourseId && (
-              <NewAvatarLesson courseId={slidesCourseId} title={title} language={language} />
-            )}
-            {step === 2 && !isMedia(origin) && (
+            {step === 2 && (
               <div className="flex flex-col gap-5">
                 <div className="space-y-2">
                   <Label className="text-base">Formato di default</Label>
@@ -680,7 +598,7 @@ export default function NewCoursePage() {
             )}
 
             {/* STEP 3 (seconda parte) — Conferma e crea */}
-            {step === 2 && !isMedia(origin) && (
+            {step === 2 && (
               <div className="flex flex-col gap-4 border-t pt-6">
                 <h2 className="text-base font-semibold">Conferma e crea</h2>
                 <div className="rounded-lg border bg-muted/30 p-4 text-sm">
@@ -796,9 +714,7 @@ export default function NewCoursePage() {
               <Button type="button" variant="ghost" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>
                 Indietro
               </Button>
-              {step < steps.length - 1 && isMedia(origin) && step === 1 ? (
-                <span />
-              ) : step < steps.length - 1 ? (
+              {step < steps.length - 1 ? (
                 <Button
                   type="button"
                   disabled={(step === 0 && !canLeaveSource) || (step === 1 && (!canLeaveDetails || busyPreview))}
