@@ -251,7 +251,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'callout',
         tone: 'tip',
         title: 'Dopo la generazione',
-        text: 'Il corso si apre sulla panoramica: leggi le lezioni, guarda l’anteprima e modifica ciò che non ti convince. Vedi [[rientrare|Rientrare in un corso]] e [[modifica-lezione|Modificare e rigenerare una lezione]].',
+        text: 'Il corso si apre sulla **Panoramica**: leggi le lezioni, guarda l’anteprima e modifica ciò che non ti convince. Vedi [[rientrare|Rientrare in un corso]] e [[modifica-lezione|Modificare e rigenerare una lezione]].',
       },
     ],
     action: { label: 'Crea un corso', href: '/courses/new/' },
@@ -553,23 +553,27 @@ export const HELP_GUIDES: HelpGuide[] = [
     cost: 'free',
     blocks: [
       {
-        kind: 'steps',
-        title: 'Corsi di testo',
-        items: [
-          { text: 'Apri **Corsi** e clicca il corso: si apre la __panoramica__, con una frase che ti dice qual è il prossimo passo (es. **Genera i contenuti**, **Pubblica**).' },
-          { text: 'Nella scheda **Contenuti** vedi ogni lezione con il suo stato: **Da scrivere**, **Da aggiornare**, **Pronta**, **Approvata**.' },
-          { text: 'Premi **Modifica** sulla lezione che vuoi cambiare: si apre l’editor sul suo modulo.' },
-          { text: 'Le schede **Anteprima** e **Pubblica** servono a guardare il corso e a esportarlo.' },
-          { text: 'Per struttura, test, copertina, brand e docente premi **Editor completo**.', detail: 'L’editor completo ha tre aree: **Contenuti**, **Impostazioni** e **Pubblica**. Si apre solo quando lo chiedi.' },
+        kind: 'text',
+        text: 'Ogni risorsa (corso, video con avatar, podcast) ha la stessa pagina, con le stesse schede: **Panoramica**, **Contenuti**, **Aspetto**, **Anteprima**, **Pubblica**. In alto vedi il tipo, lo stato e il prossimo passo consigliato.',
+      },
+      {
+        kind: 'table',
+        head: ['Scheda', 'Cosa trovi'],
+        rows: [
+          ['**Panoramica**', 'A che punto è il lavoro. Per un corso, moduli e lezioni con lo stato (**Da scrivere**, **Da rigenerare**, **Pronta**, **Approvata**) e **Modifica** su ognuna. Per un video con avatar, copioni, clip e montaggio.'],
+          ['**Contenuti**', 'Le lezioni, i test e la struttura del corso. Per un video con avatar, anche linea del tempo, copioni e clip.'],
+          ['**Aspetto**', 'Informazioni e obiettivi, fonti, copertina, brand, docente, stile e voce. Per un video con avatar, anche la regia.'],
+          ['**Anteprima**', 'Il risultato come lo vedrà chi lo segue.'],
+          ['**Pubblica**', 'Esportazione SCORM per i corsi, MP4 per i video della libreria, feed per i podcast, e i crediti usati.'],
         ],
       },
       {
         kind: 'steps',
-        title: 'Corsi con video-lezione e video della libreria',
+        title: 'Rientrare',
         items: [
-          { text: 'Un corso creato con avatar si apre direttamente nello **Studio video**.' },
-          { text: 'Un video della libreria si riapre da **Video** con il pulsante **Modifica**.' },
-          { text: 'Nello Studio trovi **Contenuti** (copioni e clip), **Aspetto** (regia), **Anteprima** e **Pubblica**.' },
+          { text: 'Corsi: apri **Corsi** e clicca il corso. Video: apri **Video** e premi **Modifica** sul video. Podcast: apri **Podcast** e clicca la serie.' },
+          { text: 'Per cambiare una lezione, in **Panoramica** premi **Modifica** sulla riga: si apre nella scheda **Contenuti**.' },
+          { text: 'Per cambiare struttura o test, usa la scheda **Contenuti**; per copertina, brand e docente la scheda **Aspetto**.' },
         ],
       },
       {
@@ -581,7 +585,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     action: { label: 'Apri i Corsi', href: '/courses/' },
     related: ['modifica-lezione', 'studio-copioni'],
-    keywords: ['riaprire', 'modificare', 'editor completo', 'panoramica', 'lezioni'],
+    keywords: ['riaprire', 'modificare', 'schede', 'panoramica', 'lezioni', 'pagina del corso'],
   },
   {
     id: 'modifica-lezione',
@@ -596,7 +600,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'steps',
         title: 'Aprire la lezione',
         items: [
-          { text: 'Dalla panoramica del corso premi **Modifica** sulla lezione (oppure **Editor completo** → **Contenuti**).' },
+          { text: 'Nella **Panoramica** del corso premi **Modifica** sulla lezione (oppure vai alla scheda **Contenuti**).' },
           { text: 'Apri il modulo e la lezione: vedi i blocchi che la compongono.' },
         ],
       },
@@ -614,7 +618,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           ['Aggiungere un video alla lezione', '**Carica video** (MP4/WebM), **Dalla libreria**, oppure **Genera video avatar**.'],
           ['Sistemare i sottotitoli del video', '**Rigenera trascrizione** o **Modifica trascrizione**.'],
           ['Approvare i contenuti', 'Segna ogni lezione come approvata, oppure premi **Approva tutto**.'],
-          ['Aggiungere o togliere lezioni e moduli', 'Nell’**Editor completo** → **Contenuti** puoi aggiungere un modulo a mano, rigenerare la struttura o eliminare lezioni e moduli.'],
+          ['Aggiungere o togliere lezioni e moduli', 'Nella scheda **Contenuti** puoi aggiungere un modulo a mano, rigenerare la struttura o eliminare lezioni e moduli.'],
         ],
       },
       {
@@ -627,7 +631,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'callout',
         tone: 'tip',
         title: 'Lezione «Da aggiornare»',
-        text: 'Compare quando hai cambiato impostazioni o formato dopo aver generato: il contenuto esistente non è stato toccato. Premi **Rigenera** (o **Aggiorna** dalla panoramica) per allinearlo.',
+        text: 'Compare quando hai cambiato impostazioni o formato dopo aver generato: il contenuto esistente non è stato toccato. Premi **Rigenera** per allinearlo.',
       },
     ],
     action: { label: 'Apri i Corsi', href: '/courses/' },
@@ -656,10 +660,10 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'steps',
         title: '2. Applicarla a un corso di testo',
         items: [
-          { text: 'Apri il corso → **Editor completo** → **Impostazioni** → **Informazioni e obiettivi**.' },
+          { text: 'Apri il corso → scheda **Aspetto** → **Informazioni e obiettivi**.' },
           { text: 'In **Documenti knowledge per la generazione** spunta i documenti da usare, o caricane di nuovi nel riquadro: si selezionano da soli.', detail: 'Se non ne selezioni nessuno, la generazione usa tutta la knowledge pertinente del tuo account, non solo le fonti del corso: la pagina te lo segnala.' },
           { text: 'Salva, poi vai in **Contenuti** e premi **Rigenera** sulle lezioni che vuoi rifare (o **Genera tutti i contenuti**).', detail: 'Le lezioni già scritte non cambiano da sole: la nuova knowledge vale per le prossime generazioni.' },
-          { text: 'In **Impostazioni** → **Fonti del corso** puoi scaricare, eliminare o riprocessare le fonti.', detail: 'Eliminare una fonte la toglie dalle future rigenerazioni; il contenuto già generato resta com’è.' },
+          { text: 'Nella scheda **Aspetto** → **Fonti del corso** puoi scaricare, eliminare o riprocessare le fonti.', detail: 'Eliminare una fonte la toglie dalle future rigenerazioni; il contenuto già generato resta com’è.' },
         ],
       },
       {
@@ -695,7 +699,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Apri il corso → **Editor completo** → **Contenuti** e scorri fino alla scheda **Test del corso**.' },
+          { text: 'Apri il corso → scheda **Contenuti** e scorri fino a **Test del corso**.' },
           { text: 'Per generare tutti i test delle lezioni già scritte usa il pulsante di generazione in blocco; per un singolo modulo usa **Intermedio: nome del modulo**; per la verifica finale usa il pulsante del test finale.' },
           { text: 'Per togliere un test usa **Elimina test**. Poi puoi generarlo di nuovo.' },
         ],
@@ -704,7 +708,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'callout',
         tone: 'tip',
         title: 'Test che mancano',
-        text: 'La panoramica del corso ti avvisa quando mancano test (es. «Mancano 2 test») e ti porta qui con **Vai ai test**.',
+        text: 'La testata del corso ti avvisa quando mancano test (es. «Mancano 2 test») e ti porta qui.',
       },
     ],
     related: ['modifica-lezione'],
@@ -896,7 +900,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'steps',
         items: [
           { text: 'Apri **Brand** dal menu e premi **Nuovo brand**: scegli nome, logo, colori e font.' },
-          { text: 'Per un corso scegli il brand in **Editor completo** → **Impostazioni** → **Aspetto** (insieme a copertina, stile, voce di narrazione e docente).' },
+          { text: 'Per un corso scegli il brand nella scheda **Aspetto** (insieme a copertina, stile, voce di narrazione e docente).' },
           { text: 'Nell’esportazione SCORM scegli il brand nel campo **Brand**.' },
           { text: 'Nei video con avatar il brand si sceglie in **Brand (colori e logo)** e nella scheda **Aspetto**.' },
         ],

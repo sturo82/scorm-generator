@@ -2,7 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, Mic, Rss, Search, Wand2 } from 'lucide-react';
+import { Loader2, Mic, Search, Wand2 } from 'lucide-react';
 import { PODCAST_LIMITS, type PodcastEpisodeView, type PodcastScript, type UpdatePodcastEpisodes } from '@scorm/contracts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { useDeletePodcast, usePodcast, usePodcastActions, usePodcastEstimate } from '@/lib/api/hooks';
+import { ResourceTabs } from '@/components/resource/resource-ui';
 import { EpisodeCard } from './episode-card';
 import { FeedPanel } from './feed-panel';
 import { IdeasCard } from './ideas-card';
@@ -41,7 +42,7 @@ export function PodcastDetail() {
   const del = useDeletePodcast();
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
-  const [tab, setTab] = React.useState<'episodes' | 'feed'>('episodes');
+  const [tab, setTab] = React.useState<'content' | 'look' | 'publish'>('content');
   const [query, setQuery] = React.useState('');
   const [filter, setFilter] = React.useState<Filter>('all');
   const [recentFirst, setRecentFirst] = React.useState<boolean | null>(null);
@@ -116,7 +117,7 @@ export function PodcastDetail() {
         onNewEpisode={() => setNewEpisode({ open: true, initial: null })}
         onSettings={() => setSettingsOpen(true)}
         onDelete={() => setConfirmDelete(true)}
-        onOpenFeed={() => setTab('feed')}
+        onOpenFeed={() => setTab('publish')}
       />
       {busy && (
         <Card>
@@ -161,28 +162,26 @@ export function PodcastDetail() {
         </Card>
       )}
 
-      <div role="tablist" aria-label="Sezioni del podcast" className="flex gap-1 border-b">
-        {([
-          ['episodes', 'Puntate', String(episodes.length)],
-          ['feed', 'Feed RSS e pubblicazione', feedLive ? 'attivo' : ''],
-        ] as const).map(([id2, label, badge]) => (
-          <button
-            key={id2}
-            role="tab"
-            aria-selected={tab === id2}
-            onClick={() => setTab(id2)}
-            className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${tab === id2 ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-          >
-            {id2 === 'feed' && <Rss className="size-4" />}
-            {label}
-            {badge && <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground">{badge}</span>}
-          </button>
-        ))}
-      </div>
+      <ResourceTabs
+        label="Sezioni del podcast"
+        tabs={[{ id: 'content', label: 'Puntate', badge: episodes.length || undefined }, { id: 'look' }, { id: 'publish', label: feedLive ? 'Pubblica · feed attivo' : 'Pubblica' }]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'look' && (
+        <Card>
+          <CardContent className="space-y-3 p-5">
+            <div>
+              <p className="font-medium">Aspetto del podcast</p>
+              <p className="text-sm text-muted-foreground">Titolo, descrizione, copertina, conduttori e voci.</p>
+            </div>
+            <Button onClick={() => setSettingsOpen(true)}>Modifica l&apos;aspetto</Button>
+          </CardContent>
+        </Card>
+      )}
+      {tab === 'publish' && <FeedPanel podcast={p} busy={busy} />}
 
-      {tab === 'feed' && <FeedPanel podcast={p} busy={busy} />}
-
-      {tab === 'episodes' && (
+      {tab === 'content' && (
         <div className="space-y-4">
           <IdeasCard podcast={p} disabled={busy} onUse={(idea) => setNewEpisode({ open: true, initial: idea })} />
           {episodes.length === 0 && (

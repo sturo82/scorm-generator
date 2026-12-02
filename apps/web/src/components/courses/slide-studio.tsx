@@ -1,131 +1,28 @@
 'use client';
 
-import { ChapterTimeline } from '@/components/courses/chapter-timeline';
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, CheckCircle2, Clapperboard, Loader2, Play, Settings2, Sparkles, Wand2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Loader2, Play, Sparkles, Wand2 } from 'lucide-react';
 import { videoWordBudget } from '@scorm/contracts';
 import { WordMeter } from '@/components/courses/word-meter';
 import { apiErrorText } from '@/lib/api/error-message';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
-import { CourseKindBadge } from '@/components/courses/kind-badge';
-import { ResourceIcon, ResourceSummary, ResourceTabs } from '@/components/resource/resource-ui';
-import { CoursePreview } from '@/components/courses/course-preview';
-import { CoursePricingPanel } from '@/components/courses/course-pricing-panel';
-import { ExportDialog } from '@/components/courses/export-dialog';
-import { SlidePipeline } from '@/components/courses/slide-video-dialog';
-import { VideoDirector } from '@/components/courses/video-director';
 import {
   useApplySlideChanges,
   useFitSlideScript,
   useVideoTiming,
   useSaveSlideScripts,
-  useSlideChanges,
   useSlideClips,
   useSlideImport,
-  useSlideLesson,
   useSlideScripts,
   useWallet,
 } from '@/lib/api/hooks';
 import type { SlideChangesView, SlideScriptEntry, VideoTiming } from '@/lib/api/types';
 
 const fmt = (n: number) => n.toLocaleString('it-IT');
-
-type Tab = 'content' | 'look' | 'preview' | 'publish';
-
-/**
- * Studio video: dove si rivede e si modifica un corso nato da slide. Al posto del wizard a passi
- * (pensato per i corsi a testo), schede sul video: anteprima, copioni con le clip, aspetto del
- * montaggio e pubblicazione. Le modifiche si accumulano e si applicano insieme, con un solo costo.
- */
-export function SlideStudio({ courseId, importId, onOpenClassic }: { courseId: string; importId: string; onOpenClassic: () => void }) {
-  const [tab, setTab] = React.useState<Tab>('preview');
-  const imp = useSlideImport(courseId, importId);
-  const changes = useSlideChanges(courseId, importId);
-  const lesson = useSlideLesson(courseId, importId);
-  const lessonView = lesson.data && 'step' in lesson.data ? lesson.data : null;
-
-  return (
-    <div className="space-y-4">
-      <ResourceSummary
-        lead={
-          <ResourceIcon>
-            <Clapperboard className="size-6" />
-          </ResourceIcon>
-        }
-        badge={<CourseKindBadge kind="avatar" />}
-        status={
-          <span>
-            {imp.data ? `${imp.data.slides.length} ${imp.data.kind === 'videos' ? (imp.data.slides.length === 1 ? 'capitolo' : 'capitoli') : 'slide'}` : ''}
-            {lessonView?.status === 'completed' ? ' · video pronto' : lessonView?.status === 'running' ? ' · montaggio in corso' : ''}
-          </span>
-        }
-        actions={
-          <Button variant="ghost" size="sm" onClick={onOpenClassic} title="Moduli, lezioni scritte, test, copertina e impostazioni del corso">
-            <Settings2 className="size-4" /> Impostazioni del corso
-          </Button>
-        }
-      >
-        <p className="truncate text-sm font-medium">{imp.data?.filename ?? 'Video-lezione'}</p>
-      </ResourceSummary>
-
-      <ChangesBar courseId={courseId} importId={importId} view={changes.data} loading={changes.isLoading} />
-
-      <ResourceTabs
-        label="Sezioni dello Studio video"
-        tabs={[{ id: 'content', badge: changes.data?.clips.slides || undefined }, { id: 'look' }, { id: 'preview' }, { id: 'publish' }]}
-        value={tab}
-        onChange={setTab}
-      />
-      <div role="tabpanel">
-        {tab === 'preview' && <CoursePreview courseId={courseId} />}
-        {tab === 'content' && (
-          <div className="space-y-8">
-            <ChapterTimeline courseId={courseId} importId={importId} />
-            <StudioScripts courseId={courseId} importId={importId} changes={changes.data} />
-            <SlidePipeline courseId={courseId} importId={importId} show={['header', 'clips']} />
-          </div>
-        )}
-        {tab === 'look' && (
-          <div className="space-y-4">
-            <VideoDirector courseId={courseId} importId={importId} />
-            <details className="group rounded-lg border bg-muted/20">
-              <summary className="cursor-pointer list-none px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-                Copertina, schermata finale, sottotitoli e brand
-              </summary>
-              <div className="border-t p-4">
-                <SlidePipeline courseId={courseId} importId={importId} show={['lesson']} />
-              </div>
-            </details>
-          </div>
-        )}
-        {tab === 'publish' && (
-          <div className="space-y-6">
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div>
-                  <p className="font-medium">Esporta il pacchetto SCORM</p>
-                  <p className="text-sm text-muted-foreground">Controlla prima l&apos;anteprima: il pacchetto contiene il video, il riepilogo e il quiz.</p>
-                </div>
-                <ExportDialog courseId={courseId} />
-              </CardContent>
-            </Card>
-            <details className="group rounded-lg border bg-muted/20">
-              <summary className="cursor-pointer list-none px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">Crediti usati</summary>
-              <div className="border-t p-4">
-                <CoursePricingPanel courseId={courseId} />
-              </div>
-            </details>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 /** Barra delle modifiche: cosa va rifatto, quanto costa in totale e un solo pulsante per applicarlo. */
 export function ChangesBar({ courseId, importId, view, loading }: { courseId: string; importId: string; view?: SlideChangesView; loading: boolean }) {

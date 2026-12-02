@@ -7,18 +7,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
-import { ChangesBar, StudioScripts } from '@/components/courses/slide-studio';
+import { ChangesBar } from '@/components/courses/slide-studio';
 import { SlidePipeline } from '@/components/courses/slide-video-dialog';
-import { VideoDirector } from '@/components/courses/video-director';
 import { VideoKindBadge } from '@/components/courses/kind-badge';
-import { ResourceIcon, ResourceSummary, ResourceTabs } from '@/components/resource/resource-ui';
-import { ChapterTimeline } from '@/components/courses/chapter-timeline';
+import { ResourceIcon, ResourceSummary, ResourceTabs, type ResourceTabId } from '@/components/resource/resource-ui';
+import { AvatarContentPanel, AvatarLookPanel, AvatarOverview } from '@/components/courses/avatar-panels';
 import { AutopilotScreen } from '@/components/courses/autopilot-screen';
 import { useAutopilot, useSlideChanges, useSlideImport, useSlideLesson, useVideos } from '@/lib/api/hooks';
 
 const LIBRARY = 'library';
 
-type Tab = 'content' | 'look' | 'preview' | 'publish';
+type Tab = ResourceTabId;
 
 /**
  * Studio di un video avatar della libreria, a pagina intera. Finché il video non è montato mostra
@@ -31,7 +30,7 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
   const changes = useSlideChanges(LIBRARY, importId);
   const videos = useVideos();
   const autopilot = useAutopilot(`library:${importId}`);
-  const [tab, setTab] = React.useState<Tab>('preview');
+  const [tab, setTab] = React.useState<Tab>('overview');
   const view = lesson.data && 'step' in lesson.data ? lesson.data : null;
   const built = Boolean(view && (view.status === 'completed' || view.remaster));
   const produced = (videos.data ?? []).filter((v) => v.slideImportId === importId);
@@ -95,33 +94,16 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
         <>
           <ChangesBar courseId={LIBRARY} importId={importId} view={changes.data} loading={changes.isLoading} />
           <ResourceTabs
-            label="Sezioni dello Studio video"
-            tabs={[{ id: 'content', badge: changes.data?.clips.slides || undefined }, { id: 'look' }, { id: 'preview' }, { id: 'publish' }]}
+            label="Sezioni del video"
+            tabs={[{ id: 'overview' }, { id: 'content', badge: changes.data?.clips.slides || undefined }, { id: 'look' }, { id: 'preview' }, { id: 'publish' }]}
             value={tab}
             onChange={setTab}
           />
           <div role="tabpanel">
+            {tab === 'overview' && <AvatarOverview courseId={LIBRARY} importId={importId} onGo={setTab} />}
+            {tab === 'content' && <AvatarContentPanel courseId={LIBRARY} importId={importId} library />}
+            {tab === 'look' && <AvatarLookPanel courseId={LIBRARY} importId={importId} library />}
             {tab === 'preview' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} />}
-            {tab === 'content' && (
-              <div className="space-y-8">
-                <ChapterTimeline courseId={LIBRARY} importId={importId} />
-                <StudioScripts courseId={LIBRARY} importId={importId} changes={changes.data} />
-                <SlidePipeline courseId={LIBRARY} importId={importId} show={['header', 'clips']} library />
-              </div>
-            )}
-            {tab === 'look' && (
-              <div className="space-y-4">
-                <VideoDirector courseId={LIBRARY} importId={importId} library />
-                <details className="group rounded-lg border bg-muted/20">
-                  <summary className="cursor-pointer list-none px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-                    Copertina, schermata finale, sottotitoli e brand
-                  </summary>
-                  <div className="border-t p-4">
-                    <SlidePipeline courseId={LIBRARY} importId={importId} show={['lesson']} library />
-                  </div>
-                </details>
-              </div>
-            )}
             {tab === 'publish' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} download />}
           </div>
         </>
