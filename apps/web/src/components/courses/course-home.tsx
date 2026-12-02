@@ -7,19 +7,18 @@ import {
   ChevronRight,
   CircleDashed,
   Clapperboard,
-  Eye,
-  FileText,
   Layers,
   ListChecks,
   Loader2,
   PencilLine,
   RefreshCw,
-  Rocket,
   Settings2,
   Sparkles,
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CourseKindBadge } from '@/components/courses/kind-badge';
+import { ResourceSummary, ResourceTabs } from '@/components/resource/resource-ui';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CoursePreview } from '@/components/courses/course-preview';
@@ -34,12 +33,7 @@ import type { TabId } from './course-wizard';
 /** Dove portare l'utente nell'editor completo. */
 export type AdvancedTarget = { tab?: TabId; lessonId?: string };
 
-type HomeTab = 'lessons' | 'preview' | 'publish';
-const TABS: Array<{ id: HomeTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'lessons', label: 'Lezioni', icon: Layers },
-  { id: 'preview', label: 'Anteprima', icon: Eye },
-  { id: 'publish', label: 'Pubblica', icon: Rocket },
-];
+type HomeTab = 'content' | 'look' | 'preview' | 'publish';
 
 const FORMAT: Record<NonNullable<LessonView['format']>, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   standard: { label: 'Lezione completa', icon: BookOpen },
@@ -76,7 +70,7 @@ export function CourseHome({ courseId, onAdvanced }: { courseId: string; onAdvan
   const generating = (jobs.data?.length ?? 0) > 0;
   const [tab, setTab] = React.useState<HomeTab | null>(null);
   // Scheda iniziale dallo stato reale: corso pronto → anteprima, altrimenti le lezioni.
-  const current: HomeTab = tab ?? (allReady && !stale ? 'preview' : 'lessons');
+  const current: HomeTab = tab ?? (allReady && !stale ? 'preview' : 'content');
 
   if (course.isLoading || modules.isLoading) return <Skeleton className="h-72 w-full" />;
   if (!course.data) return null;
@@ -90,7 +84,7 @@ export function CourseHome({ courseId, onAdvanced }: { courseId: string; onAdvan
       : !allReady
         ? { text: `${lessons.length - ready} ${lessons.length - ready === 1 ? 'lezione da scrivere' : 'lezioni da scrivere'}.`, label: 'Genera i contenuti', run: () => onAdvanced({ tab: 'content' }) }
         : stale > 0
-          ? { text: `${stale} ${stale === 1 ? 'lezione da aggiornare' : 'lezioni da aggiornare'}: le impostazioni sono cambiate dopo la generazione.`, label: 'Aggiorna', run: () => onAdvanced({ tab: 'content' }) }
+          ? { text: `${stale} ${stale === 1 ? 'lezione da aggiornare' : 'lezioni da aggiornare'}: le impostazioni sono cambiate dopo la generazione.`, label: 'Rigenera le lezioni', run: () => onAdvanced({ tab: 'content' }) }
           : pendingTests.pendingCount > 0
             ? { text: pendingTests.pendingCount === 1 ? 'Manca 1 test.' : `Mancano ${pendingTests.pendingCount} test.`, label: 'Vai ai test', run: () => onAdvanced({ tab: 'content' }) }
             : !hasCover
@@ -99,10 +93,9 @@ export function CourseHome({ courseId, onAdvanced }: { courseId: string; onAdvan
 
   return (
     <div className="space-y-4">
-      {/* Testata: copertina, numeri, stato e prossima azione. */}
-      <Card className="relative overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-emerald-300 to-sky-300" />
-        <CardContent className="flex flex-col gap-4 p-4 pt-5 sm:flex-row sm:items-center">
+      {/* Testata: stessa struttura di ogni risorsa (corso, video, podcast). */}
+      <ResourceSummary
+        lead={
           <div className="aspect-[16/9] w-full shrink-0 overflow-hidden rounded-lg border bg-muted sm:w-44">
             {course.data.coverImageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
@@ -113,52 +106,34 @@ export function CourseHome({ courseId, onAdvanced }: { courseId: string; onAdvan
               </div>
             )}
           </div>
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="text-xs text-muted-foreground">
-              {mods.length} {mods.length === 1 ? 'modulo' : 'moduli'} · {lessons.length} {lessons.length === 1 ? 'lezione' : 'lezioni'}
-              {hasStructure ? ` · ${ready}/${lessons.length} pronte` : ''}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {generating && <Loader2 className="size-4 animate-spin text-primary" />}
-              <p className="text-sm font-medium">{next.text}</p>
-            </div>
-            <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Completamento del corso" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-            {next.label && next.run && (
-              <Button onClick={next.run} disabled={generating}>
-                {next.label} <ChevronRight className="size-4" />
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" onClick={() => onAdvanced()} title="Struttura, impostazioni, copertina, brand e test: tutte le opzioni">
-              <Settings2 className="size-4" /> Editor completo
+        }
+        badge={<CourseKindBadge kind={course.data.kind} />}
+        status={
+          <span>
+            {mods.length} {mods.length === 1 ? 'modulo' : 'moduli'} · {lessons.length} {lessons.length === 1 ? 'lezione' : 'lezioni'}
+            {hasStructure ? ` · ${ready}/${lessons.length} pronte` : ''}
+          </span>
+        }
+        actions={
+          next.label && next.run ? (
+            <Button onClick={next.run} disabled={generating}>
+              {next.label} <ChevronRight className="size-4" />
             </Button>
-          </div>
-        </CardContent>
-      </Card>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {generating && <Loader2 className="size-4 animate-spin text-primary" />}
+          <p className="text-sm font-medium">{next.text}</p>
+        </div>
+        <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Completamento del corso" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+        </div>
+      </ResourceSummary>
 
-      <div role="tablist" aria-label="Sezioni del corso" className="flex gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={current === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              'flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors',
-              current === t.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <t.icon className="size-4" /> {t.label}
-          </button>
-        ))}
-      </div>
-
+      <ResourceTabs label="Sezioni del corso" tabs={[{ id: 'content' }, { id: 'look' }, { id: 'preview' }, { id: 'publish' }]} value={current} onChange={setTab} />
       <div role="tabpanel">
-        {current === 'lessons' && (
+        {current === 'content' && (
           <div className="space-y-4">
             {!hasStructure ? (
               <Card className="border-dashed">
@@ -207,12 +182,38 @@ export function CourseHome({ courseId, onAdvanced }: { courseId: string; onAdvan
                 <Button variant="outline" size="sm" onClick={() => onAdvanced({ tab: 'content' })}>
                   <ListChecks className="size-4" /> Test del corso{pendingTests.pendingCount > 0 ? ` (${pendingTests.pendingCount} da generare)` : ''}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => onAdvanced({ tab: 'settings' })}>
-                  <FileText className="size-4" /> Copertina, brand e docente
+                <Button variant="outline" size="sm" onClick={() => onAdvanced({ tab: 'content' })}>
+                  <Layers className="size-4" /> Struttura del corso
                 </Button>
               </div>
             )}
           </div>
+        )}
+        {current === 'look' && (
+          <Card>
+            <CardContent className="space-y-4 p-5">
+              <div>
+                <p className="font-medium">Aspetto del corso</p>
+                <p className="text-sm text-muted-foreground">Copertina, brand, docente, stile e voce di narrazione.</p>
+              </div>
+              <ul className="divide-y rounded-lg border text-sm">
+                {[
+                  ['Copertina', hasCover ? 'Presente' : 'Manca'],
+                  ['Brand', course.data.primaryBrandId ? 'Scelto' : 'Predefinito'],
+                  ['Docente', course.data.instructor?.name ?? 'Non impostato'],
+                  ['Stile', course.data.interactionStyle === 'lively' ? 'Vivace' : 'Sobrio'],
+                ].map(([k, v]) => (
+                  <li key={k} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="text-muted-foreground">{k}</span>
+                    <span className="font-medium">{v}</span>
+                  </li>
+                ))}
+              </ul>
+              <Button onClick={() => onAdvanced({ tab: 'settings' })}>
+                <Settings2 className="size-4" /> Modifica l&apos;aspetto
+              </Button>
+            </CardContent>
+          </Card>
         )}
         {current === 'preview' && <CoursePreview courseId={courseId} />}
         {current === 'publish' && (

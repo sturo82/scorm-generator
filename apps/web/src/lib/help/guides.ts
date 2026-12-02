@@ -430,7 +430,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           },
           { text: 'Premi **Crea e genera il video**: si apre lo **Studio video** con l’avanzamento.' },
           { text: 'Quando la generazione si ferma per la revisione dei copioni, leggili, correggili e vai avanti.' },
-          { text: 'A video finito, nello Studio trovi **Anteprima**, **Copioni e clip**, **Regia** e **Scarica** (MP4).' },
+          { text: 'A video finito, nello Studio trovi **Contenuti**, **Aspetto**, **Anteprima** e **Pubblica** (qui scarichi l’MP4).' },
         ],
       },
       {
@@ -543,7 +543,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: 'Corsi di testo',
         items: [
           { text: 'Apri **Corsi** e clicca il corso: si apre la __panoramica__, con una frase che ti dice qual è il prossimo passo (es. **Genera i contenuti**, **Pubblica**).' },
-          { text: 'Nella scheda **Lezioni** vedi ogni lezione con il suo stato: **Da scrivere**, **Da aggiornare**, **Pronta**, **Approvata**.' },
+          { text: 'Nella scheda **Contenuti** vedi ogni lezione con il suo stato: **Da scrivere**, **Da aggiornare**, **Pronta**, **Approvata**.' },
           { text: 'Premi **Modifica** sulla lezione che vuoi cambiare: si apre l’editor sul suo modulo.' },
           { text: 'Le schede **Anteprima** e **Pubblica** servono a guardare il corso e a esportarlo.' },
           { text: 'Per struttura, test, copertina, brand e docente premi **Editor completo**.', detail: 'L’editor completo ha tre aree: **Contenuti**, **Impostazioni** e **Pubblica**. Si apre solo quando lo chiedi.' },
@@ -555,7 +555,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         items: [
           { text: 'Un corso creato con avatar si apre direttamente nello **Studio video**.' },
           { text: 'Un video della libreria si riapre da **Video** con il pulsante **Modifica**.' },
-          { text: 'Nello Studio trovi **Anteprima**, **Copioni e clip**, **Regia** e **Pubblica** (o **Scarica**).' },
+          { text: 'Nello Studio trovi **Contenuti** (copioni e clip), **Aspetto** (regia), **Anteprima** e **Pubblica**.' },
         ],
       },
       {
@@ -710,7 +710,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Apri lo **Studio video** (dal corso, oppure **Video** → **Modifica**) e vai alla scheda **Copioni e clip**.' },
+          { text: 'Apri lo **Studio video** (dal corso, oppure **Video** → **Modifica**) e vai alla scheda **Contenuti**.' },
           { text: 'Per ogni capitolo vedi miniatura, copione e stato della clip: **In attesa**, **Clip aggiornata**, **Da rigenerare**, **Clip con errore**, **Esclusa dal video**.' },
           { text: 'Modifica il testo che l’avatar pronuncia. Nei video la barra delle parole ti dice se sta nella durata.' },
           { text: 'Premi **Salva i copioni**. Le clip dei copioni cambiati diventano **Da rigenerare**.', detail: 'Salva sempre prima di usare **Adatta alla durata** su un capitolo: il pulsante non parte con modifiche non salvate.' },
@@ -750,7 +750,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     blocks: [
       {
         kind: 'text',
-        text: 'Nella scheda **Copioni e clip** dello Studio, sopra l’elenco dei copioni, c’è la **Linea del tempo**: ogni capitolo è largo quanto dura. Il colore dice a che punto è: verde clip aggiornata, giallo da rifare, rosso errore, grigio escluso, azzurro senza copione.',
+        text: 'Nella scheda **Contenuti** dello Studio, sopra l’elenco dei copioni, c’è la **Linea del tempo**: ogni capitolo è largo quanto dura. Il colore dice a che punto è: verde clip aggiornata, giallo da rifare, rosso errore, grigio escluso, azzurro senza copione.',
       },
       {
         kind: 'steps',
@@ -801,20 +801,20 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Nello Studio apri la scheda **Regia** (disponibile quando il video è montato).' },
+          { text: 'Nello Studio apri la scheda **Aspetto** (disponibile quando il video è montato).' },
           { text: 'Scegli la disposizione: **Regia automatica** (alterna le disposizioni), **Presentatore**, **Affiancata** o **Sovrimpressione**.' },
           { text: 'Regola l’avatar: **Inquadratura personalizzata** (**Zoom sul volto**, trascina il volto), resa dell’immagine (**Originale**, **Migliora**, **Luminoso**, **Caldo**, **Freddo**, **Professionale**), forma, bordo e dimensione.' },
           {
             text: 'Scegli dove applicare le modifiche: **Tutte le slide** oppure una sola. Clicca la miniatura di una slide per lavorare solo su quella: la barra ti dice cosa cambierà.',
           },
-          { text: 'Premi **Applica al video**: il video viene rimontato.' },
+          { text: 'Premi **Applica modifiche**: il video viene rimontato.' },
         ],
       },
       {
         kind: 'steps',
         title: 'Copertina, schermata finale, sottotitoli e brand',
         items: [
-          { text: 'Sempre nella scheda **Regia**, apri **Copertina, schermata finale, sottotitoli e brand**.' },
+          { text: 'Sempre nella scheda **Aspetto**, apri **Copertina, schermata finale, sottotitoli e brand**.' },
           { text: 'Aggiungi una copertina all’inizio e una schermata finale (con sottotitolo facoltativo), scegli il **Brand** per colori e logo e decidi se incidere i sottotitoli nel video.' },
         ],
       },
@@ -857,7 +857,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'callout',
         tone: 'tip',
         title: 'Video della libreria',
-        text: 'I video con avatar creati nella libreria non si esportano in SCORM: nello Studio usa **Scarica** per ottenere l’MP4.',
+        text: 'I video con avatar creati nella libreria non si esportano in SCORM: nello Studio, scheda **Pubblica**, scarichi l’MP4.',
       },
       {
         kind: 'callout',
@@ -884,7 +884,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           { text: 'Apri **Brand** dal menu e premi **Nuovo brand**: scegli nome, logo, colori e font.' },
           { text: 'Per un corso scegli il brand in **Editor completo** → **Impostazioni** → **Aspetto** (insieme a copertina, stile, voce di narrazione e docente).' },
           { text: 'Nell’esportazione SCORM scegli il brand nel campo **Brand**.' },
-          { text: 'Nei video con avatar il brand si sceglie in **Brand (colori e logo)** e nella **Regia**.' },
+          { text: 'Nei video con avatar il brand si sceglie in **Brand (colori e logo)** e nella scheda **Aspetto**.' },
         ],
       },
       {

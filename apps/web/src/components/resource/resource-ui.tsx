@@ -1,0 +1,111 @@
+'use client';
+import * as React from 'react';
+import { Eye, FileText, Layers, Palette, Rocket } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
+
+/**
+ * Schede comuni a ogni risorsa (corso, video con avatar, podcast): stesso nome, stessa icona,
+ * stesso ordine. «Contenuti» sono le lezioni di un corso o i copioni e le clip di un video;
+ * «Aspetto» raccoglie brand, copertina e regia; «Pubblica» porta fuori il risultato (SCORM, MP4, feed).
+ */
+export type ResourceTabId = 'overview' | 'content' | 'look' | 'preview' | 'publish';
+export const RESOURCE_TABS: Record<ResourceTabId, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
+  overview: { label: 'Panoramica', icon: Layers },
+  content: { label: 'Contenuti', icon: FileText },
+  look: { label: 'Aspetto', icon: Palette },
+  preview: { label: 'Anteprima', icon: Eye },
+  publish: { label: 'Pubblica', icon: Rocket },
+};
+
+export interface ResourceTabItem<T extends string = ResourceTabId> {
+  id: T;
+  /** Pallino con un numero (es. clip da rifare). */
+  badge?: number;
+  /** Etichetta diversa da quella standard, solo se serve davvero. */
+  label?: string;
+}
+
+/** Barra delle schede, identica in ogni pagina di risorsa. */
+export function ResourceTabs<T extends ResourceTabId>({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: Array<ResourceTabItem<T>>;
+  value: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1">
+      {tabs.map((t) => {
+        const def = RESOURCE_TABS[t.id];
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={value === t.id}
+            onClick={() => onChange(t.id)}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              value === t.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <def.icon className="size-4" aria-hidden /> {t.label ?? def.label}
+            {t.badge ? <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white">{t.badge}</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Testata di una risorsa: miniatura o icona, riga di stato e azione principale. Uguale per corsi
+ * e video, così chi sa usare l'una sa usare l'altra.
+ */
+export function ResourceSummary({
+  lead,
+  badge,
+  status,
+  children,
+  actions,
+}: {
+  /** Copertina o icona della risorsa. */
+  lead: React.ReactNode;
+  /** Badge del tipo (CourseKindBadge / VideoKindBadge). */
+  badge?: React.ReactNode;
+  /** Riga di stato: conteggi e avanzamento. */
+  status?: React.ReactNode;
+  /** Corpo libero (frase di stato, barra di avanzamento…). */
+  children?: React.ReactNode;
+  /** Azione principale e secondarie, a destra. */
+  actions?: React.ReactNode;
+}) {
+  return (
+    <Card className="relative overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-emerald-300 to-sky-300" />
+      <CardContent className="flex flex-col gap-4 p-4 pt-5 sm:flex-row sm:items-center">
+        <div className="shrink-0">{lead}</div>
+        <div className="min-w-0 flex-1 space-y-2">
+          {(badge || status) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {badge}
+              {status}
+            </div>
+          )}
+          {children}
+        </div>
+        {actions && <div className="flex shrink-0 flex-col gap-2 sm:items-end">{actions}</div>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Icona quadrata per le risorse senza copertina (video, podcast). */
+export function ResourceIcon({ children }: { children: React.ReactNode }) {
+  return <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">{children}</div>;
+}

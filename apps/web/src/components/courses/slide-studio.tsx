@@ -3,7 +3,7 @@
 import { ChapterTimeline } from '@/components/courses/chapter-timeline';
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, CheckCircle2, Clapperboard, Eye, FileText, Loader2, Palette, Play, Rocket, Settings2, Sparkles, Wand2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clapperboard, Loader2, Play, Settings2, Sparkles, Wand2 } from 'lucide-react';
 import { videoWordBudget } from '@scorm/contracts';
 import { WordMeter } from '@/components/courses/word-meter';
 import { apiErrorText } from '@/lib/api/error-message';
@@ -12,6 +12,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
+import { CourseKindBadge } from '@/components/courses/kind-badge';
+import { ResourceIcon, ResourceSummary, ResourceTabs } from '@/components/resource/resource-ui';
 import { CoursePreview } from '@/components/courses/course-preview';
 import { CoursePricingPanel } from '@/components/courses/course-pricing-panel';
 import { ExportDialog } from '@/components/courses/export-dialog';
@@ -33,13 +35,7 @@ import type { SlideChangesView, SlideScriptEntry, VideoTiming } from '@/lib/api/
 
 const fmt = (n: number) => n.toLocaleString('it-IT');
 
-type Tab = 'preview' | 'scripts' | 'look' | 'publish';
-const TABS: Array<{ id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'preview', label: 'Anteprima', icon: Eye },
-  { id: 'scripts', label: 'Copioni e clip', icon: FileText },
-  { id: 'look', label: 'Regia', icon: Palette },
-  { id: 'publish', label: 'Pubblica', icon: Rocket },
-];
+type Tab = 'content' | 'look' | 'preview' | 'publish';
 
 /**
  * Studio video: dove si rivede e si modifica un corso nato da slide. Al posto del wizard a passi
@@ -55,53 +51,39 @@ export function SlideStudio({ courseId, importId, onOpenClassic }: { courseId: s
 
   return (
     <div className="space-y-4">
-      <Card className="relative overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-emerald-300 to-sky-300" />
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 pt-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
-              <Clapperboard className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{imp.data?.filename ?? 'Video-lezione'}</p>
-              <p className="text-xs text-muted-foreground">
-                {imp.data ? `${imp.data.slides.length} ${imp.data.kind === 'videos' ? 'video' : 'slide'}` : ''}
-                {lessonView?.status === 'completed' ? ' · video pronto' : lessonView?.status === 'running' ? ' · montaggio in corso' : ''}
-              </p>
-            </div>
-          </div>
+      <ResourceSummary
+        lead={
+          <ResourceIcon>
+            <Clapperboard className="size-6" />
+          </ResourceIcon>
+        }
+        badge={<CourseKindBadge kind="avatar" />}
+        status={
+          <span>
+            {imp.data ? `${imp.data.slides.length} ${imp.data.kind === 'videos' ? (imp.data.slides.length === 1 ? 'capitolo' : 'capitoli') : 'slide'}` : ''}
+            {lessonView?.status === 'completed' ? ' · video pronto' : lessonView?.status === 'running' ? ' · montaggio in corso' : ''}
+          </span>
+        }
+        actions={
           <Button variant="ghost" size="sm" onClick={onOpenClassic} title="Moduli, lezioni scritte, test, copertina e impostazioni del corso">
-            <Settings2 className="size-4" /> Editor completo
+            <Settings2 className="size-4" /> Impostazioni del corso
           </Button>
-        </CardContent>
-      </Card>
+        }
+      >
+        <p className="truncate text-sm font-medium">{imp.data?.filename ?? 'Video-lezione'}</p>
+      </ResourceSummary>
 
       <ChangesBar courseId={courseId} importId={importId} view={changes.data} loading={changes.isLoading} />
 
-      <div role="tablist" aria-label="Sezioni dello Studio video" className="flex gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              'flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors',
-              tab === t.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <t.icon className="size-4" /> {t.label}
-            {t.id === 'scripts' && (changes.data?.clips.slides ?? 0) > 0 && (
-              <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white">{changes.data!.clips.slides}</span>
-            )}
-          </button>
-        ))}
-      </div>
-
+      <ResourceTabs
+        label="Sezioni dello Studio video"
+        tabs={[{ id: 'content', badge: changes.data?.clips.slides || undefined }, { id: 'look' }, { id: 'preview' }, { id: 'publish' }]}
+        value={tab}
+        onChange={setTab}
+      />
       <div role="tabpanel">
         {tab === 'preview' && <CoursePreview courseId={courseId} />}
-        {tab === 'scripts' && (
+        {tab === 'content' && (
           <div className="space-y-8">
             <ChapterTimeline courseId={courseId} importId={importId} />
             <StudioScripts courseId={courseId} importId={importId} changes={changes.data} />

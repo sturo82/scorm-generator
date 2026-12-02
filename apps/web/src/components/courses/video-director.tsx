@@ -684,7 +684,7 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
             <Undo2 className="size-4" /> Annulla modifiche
           </Button>
           <Button size="sm" onClick={() => void apply()} disabled={!dirty || running || remaster.isPending}>
-            {remaster.isPending ? <Loader2 className="size-4 animate-spin" /> : <Clapperboard className="size-4" />} Applica al video
+            {remaster.isPending ? <Loader2 className="size-4 animate-spin" /> : <Clapperboard className="size-4" />} Applica modifiche
             <CreditCost items={[{ feature: 'video_render', units: totalMin }]} />
           </Button>
         </div>

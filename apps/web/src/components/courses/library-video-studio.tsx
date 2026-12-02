@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Clapperboard, Download, Eye, FileText, Loader2, Palette, Workflow } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Download, Loader2, Workflow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,19 +10,15 @@ import { cn } from '@/lib/cn';
 import { ChangesBar, StudioScripts } from '@/components/courses/slide-studio';
 import { SlidePipeline } from '@/components/courses/slide-video-dialog';
 import { VideoDirector } from '@/components/courses/video-director';
+import { VideoKindBadge } from '@/components/courses/kind-badge';
+import { ResourceIcon, ResourceSummary, ResourceTabs } from '@/components/resource/resource-ui';
 import { ChapterTimeline } from '@/components/courses/chapter-timeline';
 import { AutopilotScreen } from '@/components/courses/autopilot-screen';
 import { useAutopilot, useSlideChanges, useSlideImport, useSlideLesson, useVideos } from '@/lib/api/hooks';
 
 const LIBRARY = 'library';
 
-type Tab = 'preview' | 'scripts' | 'look' | 'download';
-const TABS: Array<{ id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'preview', label: 'Anteprima', icon: Eye },
-  { id: 'scripts', label: 'Copioni e clip', icon: FileText },
-  { id: 'look', label: 'Regia', icon: Palette },
-  { id: 'download', label: 'Scarica', icon: Download },
-];
+type Tab = 'content' | 'look' | 'preview' | 'publish';
 
 /**
  * Studio di un video avatar della libreria, a pagina intera. Finché il video non è montato mostra
@@ -59,28 +55,29 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
 
   return (
     <div className="space-y-4">
-      <Card className="relative overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-emerald-300 to-sky-300" />
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 pt-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
-              <Clapperboard className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{imp.data.filename}</p>
-              <p className="text-xs text-muted-foreground">
-                {imp.data.slides.length} {isVideo ? (imp.data.slides.length === 1 ? 'capitolo' : 'capitoli') : 'slide'}
-                {view?.status === 'completed' ? ' · video pronto' : view?.status === 'running' ? ' · montaggio in corso' : built ? '' : ' · in preparazione'}
-              </p>
-            </div>
-          </div>
+      <ResourceSummary
+        lead={
+          <ResourceIcon>
+            <Clapperboard className="size-6" />
+          </ResourceIcon>
+        }
+        badge={<VideoKindBadge source="upload" avatar />}
+        status={
+          <span>
+            {imp.data.slides.length} {isVideo ? (imp.data.slides.length === 1 ? 'capitolo' : 'capitoli') : 'slide'}
+            {view?.status === 'completed' ? ' · video pronto' : view?.status === 'running' ? ' · montaggio in corso' : built ? '' : ' · in preparazione'}
+          </span>
+        }
+        actions={
           <Button asChild variant="ghost" size="sm">
             <Link href="/videos/">
               <ArrowLeft className="size-4" /> Tutti i video
             </Link>
           </Button>
-        </CardContent>
-      </Card>
+        }
+      >
+        <p className="truncate text-sm font-medium">{imp.data.filename}</p>
+      </ResourceSummary>
 
       {autopilot.data ? (
         <AutopilotScreen courseId={`library:${importId}`} view={autopilot.data} />
@@ -97,29 +94,15 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
       ) : (
         <>
           <ChangesBar courseId={LIBRARY} importId={importId} view={changes.data} loading={changes.isLoading} />
-          <div role="tablist" aria-label="Sezioni dello Studio video" className="flex gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  'flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                  tab === t.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <t.icon className="size-4" /> {t.label}
-                {t.id === 'scripts' && (changes.data?.clips.slides ?? 0) > 0 && (
-                  <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white">{changes.data!.clips.slides}</span>
-                )}
-              </button>
-            ))}
-          </div>
+          <ResourceTabs
+            label="Sezioni dello Studio video"
+            tabs={[{ id: 'content', badge: changes.data?.clips.slides || undefined }, { id: 'look' }, { id: 'preview' }, { id: 'publish' }]}
+            value={tab}
+            onChange={setTab}
+          />
           <div role="tabpanel">
             {tab === 'preview' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} />}
-            {tab === 'scripts' && (
+            {tab === 'content' && (
               <div className="space-y-8">
                 <ChapterTimeline courseId={LIBRARY} importId={importId} />
                 <StudioScripts courseId={LIBRARY} importId={importId} changes={changes.data} />
@@ -139,7 +122,7 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
                 </details>
               </div>
             )}
-            {tab === 'download' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} download />}
+            {tab === 'publish' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} download />}
           </div>
         </>
       )}
