@@ -116,6 +116,9 @@ const TRANSCRIPTION_POLL_INTERVAL_MS = 5_000;
  * un intervallo di 10s per non martellare l'API.
  */
 const VIDEOGEN_POLL_TIMEOUT_MS = 20 * 60_000;
+/** Oltre questo tempo una scena cartoon «in elaborazione» senza un lavoro attivo si considera interrotta (riavvio, crash). */
+const CARTOON_STALE_MS = VIDEOGEN_POLL_TIMEOUT_MS + 10 * 60_000;
+const CARTOON_SWEEP_MS = 10 * 60_000;
 const VIDEOGEN_POLL_INTERVAL_MS = 10_000;
 
 /**
@@ -178,6 +181,8 @@ export interface GenerateConceptVideoResult {
 @Injectable()
 export class MediaService implements OnModuleInit {
   private readonly logger = new Logger(MediaService.name);
+  /** Scene cartoon in lavorazione in questo processo (lezione:block:scena). */
+  private readonly activeCartoon = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -572,20 +577,30 @@ export class MediaService implements OnModuleInit {
     // i job asincroni (es. mock), si usa il percorso sincrono in background.
     const vcBlock = this.findVideoCheckpointBlock(blocks, blockId);
     let jobRef: string | undefined;
+    // Motivo per cui l'avvio non è riuscito: il video è salvato lo stesso e la trascrizione si può rifare.
+    let startError: string | undefined;
     if (vcBlock && typeof this.transcription.startJob === 'function') {
       try {
         const started = await this.transcription.startJob({ storageKey: key, contentType: file.mimeType });
         jobRef = started.jobRef;
       } catch (err) {
         this.logger.warn(`Avvio trascrizione fallito (lezione ${lessonId}): ${rawTranscriptionError(err)}`);
+        startError = describeTranscriptionError(err);
       }
     }
     if (vcBlock) {
       const payload = (vcBlock.payload ?? {}) as Record<string, unknown>;
-      payload.transcriptStatus = 'processing';
-      if (jobRef) payload.transcriptJobRef = jobRef;
-      else delete payload.transcriptJobRef;
-      delete payload.transcriptError;
+      if (startError) {
+        // Mai «in elaborazione» senza un lavoro in corso: resterebbe così per sempre.
+        payload.transcriptStatus = 'failed';
+        payload.transcriptError = startError;
+        delete payload.transcriptJobRef;
+      } else {
+        payload.transcriptStatus = 'processing';
+        if (jobRef) payload.transcriptJobRef = jobRef;
+        else delete payload.transcriptJobRef;
+        delete payload.transcriptError;
+      }
       vcBlock.payload = payload;
     }
     await this.prisma.lesson.update({
@@ -615,6 +630,14 @@ export class MediaService implements OnModuleInit {
    * lo stato bloccato su 'processing' per sempre. Best-effort e non bloccante.
    */
   async onModuleInit(): Promise<void> {
+    // Libera le scene cartoon rimaste appese da un riavvio, subito e poi a intervalli (un lavoro bloccato
+    // senza riavvio non si accorge da solo di essere interrotto).
+    const sweep = (): void =>
+      void this.recoverStaleCartoonScenes()
+        .then((n) => n > 0 && this.logger.warn(`Scene cartoon interrotte liberate: ${n}`))
+        .catch((err) => this.logger.warn(`Recupero scene cartoon non riuscito: ${err instanceof Error ? err.message : 'errore'}`));
+    setTimeout(sweep, 30_000).unref?.();
+    setInterval(sweep, CARTOON_SWEEP_MS).unref?.();
     // Riprende le trascrizioni ASR in sospeso (se il provider è asincrono).
     if (typeof this.transcription.fetchJob === 'function') {
       try {
@@ -1328,7 +1351,8 @@ export class MediaService implements OnModuleInit {
     try {
       const started = await this.transcription.startJob({
         storageKey: video.storageKey,
-        contentType: 'video/mp4',
+        // Il formato segue il file salvato (si accettano MP4 e WebM).
+        contentType: video.storageKey.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4',
         language: asrLanguage,
       });
       jobRef = started.jobRef;
@@ -1903,7 +1927,12 @@ export class MediaService implements OnModuleInit {
     const candidates = allScenes.filter((s) => {
       const m = s.media;
       if (!isPlaceholderVideo(m)) return false;
-      if (m.videoGenStatus === 'processing' && typeof m.videoGenJobRef === 'string' && m.videoGenJobRef) {
+      if (
+        m.videoGenStatus === 'processing' &&
+        typeof m.videoGenJobRef === 'string' &&
+        m.videoGenJobRef &&
+        !this.isCartoonStale(m)
+      ) {
         return false;
       }
       return true;
@@ -1947,6 +1976,9 @@ export class MediaService implements OnModuleInit {
       const scene = candidates.find((c) => c.blockId === s.blockId && c.sceneId === s.sceneId);
       if (!scene) continue;
       scene.media.videoGenStatus = 'processing';
+      scene.media.videoGenStartedAt = new Date().toISOString();
+      // La riserva si salva con la scena: se il servizio si riavvia a metà, si può liberare.
+      if (cartoonReservation) scene.media.videoGenBilling = { reservation: cartoonReservation, feature: cartoonFeature };
       delete scene.media.videoGenError;
       delete scene.media.videoGenJobRef;
     }
@@ -1999,6 +2031,8 @@ export class MediaService implements OnModuleInit {
       return;
     }
     let deliveredSec = 0;
+    const activeKeys = scenes.map((s) => `${base.lessonId}:${s.blockId}:${s.sceneId}`);
+    for (const k of activeKeys) this.activeCartoon.add(k);
     try {
     for (const s of scenes) {
       const ctx = { ...base, blockId: s.blockId, sceneId: s.sceneId };
@@ -2018,9 +2052,79 @@ export class MediaService implements OnModuleInit {
     } finally {
       // Si addebitano solo le scene consegnate; con zero scene la riserva si libera.
       if (billing) {
-        await this.billing.settle(base.tenantId, billing.reservation, { [billing.feature]: deliveredSec / 60 });
+        await this.billing
+          .settle(base.tenantId, billing.reservation, { [billing.feature]: deliveredSec / 60 })
+          .catch((err) => this.logger.warn(`Addebito cartoon (lezione ${base.lessonId}) non riuscito: ${rawVideoGenError(err)}`));
+      }
+      for (const k of activeKeys) this.activeCartoon.delete(k);
+      await this.clearCartoonBilling(base, scenes).catch(() => undefined);
+    }
+  }
+
+  /** Una scena è «interrotta» se è in elaborazione da troppo tempo e nessun lavoro di questo processo la segue. */
+  private isCartoonStale(media: Record<string, unknown>): boolean {
+    const started = typeof media.videoGenStartedAt === 'string' ? Date.parse(media.videoGenStartedAt) : NaN;
+    return Number.isNaN(started) || Date.now() - started > CARTOON_STALE_MS;
+  }
+
+  /** Toglie dalle scene la riserva già chiusa (resta solo mentre il lavoro è in corso). */
+  private async clearCartoonBilling(
+    base: { tenantId: string; courseId: string; lessonId: string },
+    scenes: Array<{ blockId: string; sceneId: string }>,
+  ): Promise<void> {
+    const lesson = await this.requireLesson(base.tenantId, base.courseId, base.lessonId);
+    const blocks = Array.isArray(lesson.blocks) ? (lesson.blocks as unknown[]) : [];
+    let changed = false;
+    for (const s of scenes) {
+      const scene = findCartoonScene(blocks, s.blockId, s.sceneId);
+      if (scene && 'videoGenBilling' in scene.media) {
+        delete scene.media.videoGenBilling;
+        delete scene.media.videoGenStartedAt;
+        changed = true;
       }
     }
+    if (changed) await this.prisma.lesson.update({ where: { id: base.lessonId }, data: { blocks: blocks as object, updatedAt: new Date() } });
+  }
+
+  /**
+   * Libera le scene cartoon rimaste «in elaborazione» dopo un riavvio o un crash: le segna come non riuscite
+   * («riprova») e rilascia i crediti prenotati. Non tocca le scene seguite da un lavoro attivo o avviate da poco
+   * (un'altra istanza potrebbe averle ancora in corso).
+   */
+  async recoverStaleCartoonScenes(): Promise<number> {
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM "Lesson" WHERE blocks::text ~ '"videoGenStatus": ?"processing"'`;
+    let recovered = 0;
+    const released = new Set<string>();
+    for (const row of rows) {
+      const lesson = await this.prisma.lesson.findUnique({
+        where: { id: row.id },
+        select: { id: true, blocks: true, format: true, module: { select: { course: { select: { id: true, tenantId: true } } } } },
+      });
+      if (!lesson) continue;
+      const blocks = Array.isArray(lesson.blocks) ? (lesson.blocks as unknown[]) : [];
+      const tenantId = lesson.module.course.tenantId;
+      let changed = false;
+      for (const sc of collectCartoonScenes(blocks, undefined, undefined, lesson.format ?? undefined)) {
+        const m = sc.media;
+        if (m.videoGenStatus !== 'processing') continue;
+        if (this.activeCartoon.has(`${lesson.id}:${sc.blockId}:${sc.sceneId}`) || !this.isCartoonStale(m)) continue;
+        const billing = m.videoGenBilling as { reservation?: Reservation } | undefined;
+        if (billing?.reservation && !released.has(billing.reservation.ref)) {
+          released.add(billing.reservation.ref);
+          await this.billing.release(tenantId, billing.reservation).catch(() => undefined);
+        }
+        m.videoGenStatus = 'failed';
+        m.videoGenError = 'La generazione è stata interrotta (riavvio del servizio). Premi «Genera» per riprovare: non è stato addebitato nulla.';
+        delete m.videoGenJobRef;
+        delete m.videoGenBilling;
+        delete m.videoGenStartedAt;
+        changed = true;
+        recovered += 1;
+      }
+      if (changed) await this.prisma.lesson.update({ where: { id: lesson.id }, data: { blocks: blocks as object, updatedAt: new Date() } });
+    }
+    return recovered;
   }
 
   /**

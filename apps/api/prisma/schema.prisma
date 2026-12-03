@@ -487,6 +487,9 @@ model KnowledgeDoc {
   status      IngestStatus   @default(PENDING)
   // Messaggio di errore in caso di ingestion fallita.
   error       String?
+  // Strutturazione AI: riserva di crediti e scadenza del lavoro (per liberare i lavori interrotti).
+  billing     Json?
+  leaseUntil  DateTime?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 

@@ -22,6 +22,25 @@ import {
   VECTOR_STORE,
 } from '../providers/provider.constants.js';
 import { chunkSections } from './chunking.js';
+/** Documento che non si può elaborare e non servirà riprovare così com'è: l'utente deve cambiare il file. */
+class PermanentIngestionError extends Error {}
+/** Messaggio per l'utente da un errore di lettura del file; `permanent` = riprovare lo stesso file non serve. */
+export function describeIngestError(err: unknown): { message: string; permanent: boolean } {
+  if (err instanceof PermanentIngestionError) return { message: err.message, permanent: true };
+  if (err instanceof UnsupportedFormatError) {
+    return { message: 'Formato non supportato. Carica un PDF, Word, PowerPoint, Excel, testo o Markdown.', permanent: true };
+  }
+  const raw = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  if (/password|encrypt|cifrat/i.test(raw)) {
+    return { message: 'Il file è protetto da password. Salvane una copia senza protezione e caricala di nuovo.', permanent: true };
+  }
+  if (/Invalid PDF|bad XRef|corrupt|end of central directory|not a valid zip|zip file|Can't find end|unexpected end|malformed|invalid (file|document)/i.test(raw)) {
+    return { message: 'Il file è danneggiato o non si riesce a leggere. Riesportalo dal programma originale e caricalo di nuovo.', permanent: true };
+  }
+  // Errori dei servizi (embedding, rete): il messaggio è già comprensibile e si può riprovare.
+  const message = err instanceof Error ? err.message : 'Errore sconosciuto';
+  return { message: `${message.slice(0, 300)} Puoi riprovare con «Riprocessa».`, permanent: false };
+}
 
 /**
  * Orchestratore dell'ingestion di un documento (Requisito 3.3 / 3.4):
@@ -79,8 +98,10 @@ export class IngestionService {
       const chunks = chunkSections(extracted.sections);
       this.logger.log(`[ingest ${doc.id}] step=chunk count=${chunks.length}`);
       if (chunks.length === 0) {
-        await this.markReady(doc.id, 0);
-        return;
+        // Un PDF di sole immagini (scansione) non ha testo: sarebbe «pronto» ma inutilizzabile.
+        throw new PermanentIngestionError(
+          'Nel documento non c’è testo leggibile. Se è una scansione (immagini), caricane una versione con testo selezionabile.',
+        );
       }
 
       // 4. Embeddings (batch).
@@ -126,13 +147,16 @@ export class IngestionService {
         err && typeof err === 'object' && 'cause' in err
           ? String((err as { cause?: unknown }).cause)
           : '';
+      const described = describeIngestError(err);
       await this.prisma.knowledgeDoc.update({
         where: { id: doc.id },
-        data: { status: 'FAILED', error: message },
+        data: { status: 'FAILED', error: described.message },
       });
       this.logger.error(
         `Ingestion fallita per ${doc.id}: name=${name} message=${message} cause=${cause}`,
       );
+      // Errore permanente: la coda non deve riprovare lo stesso file all'infinito.
+      if (described.permanent) return;
       throw err;
     }
   }

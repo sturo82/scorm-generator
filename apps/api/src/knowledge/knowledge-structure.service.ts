@@ -1,9 +1,10 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { knowledgeStructureUnits, type StructureKnowledge } from '@scorm/contracts';
 import type { DocumentExtractor, JobQueue, LLMProvider, ObjectStorage } from '@scorm/domain';
 import { DocumentExtractorRegistry } from '@scorm/adapters/extractors';
-import { BillingService } from '../billing/billing.service.js';
+import { BillingService, type Reservation } from '../billing/billing.service.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -21,6 +22,11 @@ const SINGLE_PASS_WORDS = 9000;
 /** Tetto di sicurezza sul totale delle fonti (circa 4 ore di parlato). */
 const MAX_TOTAL_WORDS = 60000;
 const MAP_CONCURRENCY = 3;
+const LEASE_MS = 3 * 60_000;
+const HEARTBEAT_MS = 60_000;
+/** Un documento «in elaborazione» senza scadenza e fermo da tanto tempo si considera interrotto. */
+const STALE_NO_LEASE_MS = 45 * 60_000;
+const INTERRUPTED = 'L’elaborazione è stata interrotta (riavvio del servizio). Riprova: non è stato addebitato nulla.';
 
 const LANGUAGE_NAMES: Record<string, string> = {
   it: 'italiano', en: 'inglese', fr: 'francese', de: 'tedesco', es: 'spagnolo', pt: 'portoghese',
@@ -74,7 +80,7 @@ const FIDELITY_RULES = [
  * strutturate da ogni segmento e poi le fonde nel documento finale.
  */
 @Injectable()
-export class KnowledgeStructureService {
+export class KnowledgeStructureService implements OnModuleInit {
   private readonly logger = new Logger(KnowledgeStructureService.name);
   private readonly registry: DocumentExtractorRegistry;
 
@@ -136,19 +142,31 @@ export class KnowledgeStructureService {
         sizeBytes: 0,
         storageKey,
         status: 'PROCESSING',
+        billing: reservation ? (reservation as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+        leaseUntil: new Date(Date.now() + LEASE_MS),
       },
     });
+    const heartbeat = setInterval(() => {
+      void this.prisma.knowledgeDoc
+        .updateMany({ where: { id: doc.id, status: 'PROCESSING' }, data: { leaseUntil: new Date(Date.now() + LEASE_MS) } })
+        .catch(() => undefined);
+    }, HEARTBEAT_MS);
+    heartbeat.unref?.();
 
     void this.run(tenantId, doc.id, storageKey, input, sources, correlationId)
-      .then((used) => this.billing.settle(tenantId, reservation, { text_standard: used }))
+      .then(async (used) => {
+        await this.billing.settle(tenantId, reservation, { text_standard: used });
+        await this.prisma.knowledgeDoc.update({ where: { id: doc.id }, data: { billing: Prisma.DbNull, leaseUntil: null } }).catch(() => undefined);
+      })
       .catch(async (err) => {
-      await this.billing.release(tenantId, reservation);
-      const message = err instanceof Error ? err.message : 'errore sconosciuto';
-      this.logger.error(`Knowledge strutturata ${doc.id} fallita: ${message}`);
-      await this.prisma.knowledgeDoc
-        .update({ where: { id: doc.id }, data: { status: 'FAILED', error: message.slice(0, 500) } })
-        .catch(() => undefined);
-    });
+        await this.billing.release(tenantId, reservation);
+        const message = err instanceof Error ? err.message : 'errore sconosciuto';
+        this.logger.error(`Knowledge strutturata ${doc.id} fallita: ${message}`);
+        await this.prisma.knowledgeDoc
+          .update({ where: { id: doc.id }, data: { status: 'FAILED', error: message.slice(0, 500), billing: Prisma.DbNull, leaseUntil: null } })
+          .catch(() => undefined);
+      })
+      .finally(() => clearInterval(heartbeat));
 
     return {
       id: doc.id,
@@ -159,6 +177,32 @@ export class KnowledgeStructureService {
       courseId: doc.courseId,
       status: doc.status,
     };
+  }
+
+  onModuleInit(): void {
+    // Libera i documenti rimasti «in elaborazione» dopo un riavvio, poi a intervalli.
+    const sweep = (): void =>
+      void this.recoverStale().catch((e) => this.logger.warn(`Recupero documenti: ${e instanceof Error ? e.message : 'errore'}`));
+    setTimeout(sweep, 20_000).unref?.();
+    setInterval(sweep, 10 * 60_000).unref?.();
+  }
+
+  /** Segna come non riusciti i documenti il cui lavoro è sparito (scadenza passata) e rilascia i crediti prenotati. */
+  async recoverStale(): Promise<number> {
+    const now = new Date();
+    const stale = await this.prisma.knowledgeDoc.findMany({
+      where: {
+        status: 'PROCESSING',
+        OR: [{ leaseUntil: { lt: now } }, { leaseUntil: null, updatedAt: { lt: new Date(now.getTime() - STALE_NO_LEASE_MS) } }],
+      },
+    });
+    for (const d of stale) {
+      const res = d.billing as unknown as Reservation | null;
+      if (res?.ref) await this.billing.release(d.tenantId, res).catch((e) => this.logger.warn(`Rilascio riserva ${res.ref}: ${e instanceof Error ? e.message : 'errore'}`));
+      await this.prisma.knowledgeDoc.update({ where: { id: d.id }, data: { status: 'FAILED', error: INTERRUPTED, billing: Prisma.DbNull, leaseUntil: null } });
+    }
+    if (stale.length > 0) this.logger.warn(`Documenti interrotti liberati: ${stale.length}`);
+    return stale.length;
   }
 
   private async run(

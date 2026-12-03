@@ -69,6 +69,7 @@ export function KnowledgeDocCard({
             {badge}
           </div>
           <p className="text-sm text-muted-foreground">{formatBytes(doc.sizeBytes)}</p>
+          {doc.status === 'FAILED' && doc.error && <p role="alert" className="mt-1 text-sm text-destructive">{doc.error}</p>}
         </div>
         <IngestStatusBadge status={doc.status} />
         {doc.status === 'FAILED' && onReprocess && (

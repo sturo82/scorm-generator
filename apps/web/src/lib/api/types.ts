@@ -168,6 +168,8 @@ export interface KnowledgeDocView {
   scope: KnowledgeScope;
   courseId: string | null;
   status: IngestStatus;
+  /** Perché l'elaborazione è fallita e cosa fare (solo documenti in errore). */
+  error?: string | null;
 }
 
 export interface BrandView {

@@ -91,6 +91,21 @@ export class PollySpeechProvider implements SpeechProvider {
   }
 
   async synthesize(input: SpeechSynthesizeInput): Promise<SpeechSynthesizeResult> {
+    // Polly rifiuta i testi lunghi (circa 3000 caratteri per chiamata): si spezza ai confini di frase
+    // e si uniscono gli MP3 (la concatenazione di MP3 è valida).
+    const ssml = input.ssml === true;
+    const chunks = ssml ? splitSsmlForTts(input.text, MAX_TTS_CHARS) : splitTextForTts(input.text, MAX_TTS_CHARS);
+    if (chunks.length <= 1) return this.synthesizeSingle(input);
+    const parts: Buffer[] = [];
+    let last: SpeechSynthesizeResult | undefined;
+    for (const chunk of chunks) {
+      last = await this.synthesizeSingle({ ...input, text: chunk });
+      parts.push(Buffer.from(last.bytes));
+    }
+    return { ...last!, bytes: Buffer.concat(parts) };
+  }
+
+  private async synthesizeSingle(input: SpeechSynthesizeInput): Promise<SpeechSynthesizeResult> {
     const voice = input.voice ?? this.voiceForLanguage(input.language) ?? this.defaultVoice;
     // Engine per-richiesta (scelta del corso/generazione) con fallback al default
     // del provider: 'standard' | 'neural' | 'generative' (voce iper-realistica).

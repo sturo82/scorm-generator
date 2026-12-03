@@ -204,6 +204,7 @@ export class KnowledgeService {
     scope: PrismaKnowledgeScope;
     courseId: string | null;
     status: string;
+    error?: string | null;
   }): KnowledgeDocView {
     return {
       id: doc.id,
@@ -213,6 +214,7 @@ export class KnowledgeService {
       scope: doc.scope,
       courseId: doc.courseId,
       status: doc.status,
+      ...(doc.status === 'FAILED' && doc.error ? { error: doc.error } : {}),
     };
   }
 }
