@@ -95,7 +95,7 @@ export function CourseEstimate(
         <p className="mt-2 text-xs text-destructive">Alcune voci non hanno ancora un prezzo: per ora non si possono generare.</p>
       )}
       {short && (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700">
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Hai {fmt(e.available ?? 0)} crediti disponibili: potrebbero non bastare per completare il corso.{' '}
           <a className="underline" href="/wallet">

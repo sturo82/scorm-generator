@@ -647,7 +647,7 @@ function StepScripts({
                 </div>
                 <div className="space-y-2">
                   {d.conflicts && d.conflicts.length > 0 && (
-                    <div className="rounded-md border border-amber-300/60 bg-amber-50 p-2 text-xs text-amber-900">
+                    <div className="rounded-md border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-2 text-xs text-amber-900 dark:text-amber-200">
                       <p className="font-semibold">Contraddizione tra slide e knowledge (nel copione prevale la slide):</p>
                       <ul className="list-disc pl-4">
                         {d.conflicts.map((c, i) => (
@@ -1227,7 +1227,7 @@ const avatars = useVideoAvatars(courseId, !started, { source });
           </div>
 
           {changing && (
-            <p className="rounded-md border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900">
+            <p className="rounded-md border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
               Cambio avatar: si rigenerano tutte le clip con il nuovo avatar (il costo è quello indicato sopra). Copioni,
               slide, regia, riepiloghi e quiz restano invariati; al termine rimonta i video dal passo 3 per applicarlo.
             </p>
@@ -1256,13 +1256,13 @@ const avatars = useVideoAvatars(courseId, !started, { source });
         <ClipsProgress view={view} onRetry={() => start.mutate({ avatarId: view.avatarId, avatarType: view.avatarType })} retrying={start.isPending} />
       )}
       {videoOutdated && !changing && (
-        <p className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-900 dark:text-amber-200">
           <strong>Le clip sono state aggiornate, ma il video no.</strong> Il video che vedi nella pagina Video è ancora
           la versione precedente: vai al passo 3 e premi <strong>«Rimonta con le clip aggiornate»</strong>.
         </p>
       )}
       {view && !changing && view.status === 'completed' && regen.data && regen.data.slides > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-900 dark:text-amber-200">
           <p>
             <strong>{regen.data.slides}</strong> {regen.data.slides === 1 ? 'clip va rigenerata' : 'clip vanno rigenerate'} per le
             modifiche a pronuncia o copioni: circa <strong>{regen.data.minutes} min</strong> di video
@@ -1747,7 +1747,7 @@ function StepLesson({
             )}
           </p>
           {videoOutdated && (
-            <div className="rounded-md border border-amber-300/60 bg-amber-50 p-2.5 text-sm text-amber-900">
+            <div className="rounded-md border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-2.5 text-sm text-amber-900 dark:text-amber-200">
               <strong>Il video non è aggiornato.</strong> Dopo l&apos;ultimo montaggio hai cambiato avatar, voce o
               pronuncia: le clip nuove ci sono, ma il video salvato{library ? ' in libreria' : ' nella lezione'} è ancora
               quello precedente. Premi <strong>«Rimonta con le clip aggiornate»</strong> (senza costi per nuove clip).

@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import Link from 'next/link';
 import { AudioLines, ChevronRight, FolderInput, FolderOpen, FolderPlus, Globe, Lock, Mic, Plus, Search, X } from 'lucide-react';
@@ -7,13 +8,14 @@ import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Dialog } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
-import { FolderDialog, flatOptions, folderPath } from '@/components/courses/folder-dialog';
+import { FolderDialog, folderPath } from '@/components/courses/folder-dialog';
 import { FolderTree } from '@/components/courses/folder-tree';
+import { RowMenu } from '@/components/ui/row-menu';
+import { MoveFolderDialog } from '@/components/courses/move-folder-dialog';
 import { PODCAST_LANGUAGES } from '@/components/podcasts/podcast-labels';
 import { useCreateFolder, useDeleteFolder, useFolders, useMovePodcast, usePodcastVoiceCapabilities, usePodcasts, useUpdateFolder } from '@/lib/api/hooks';
 
@@ -28,6 +30,7 @@ export default function PodcastsPage() {
   const movePodcast = useMovePodcast();
   const voiceCaps = usePodcastVoiceCapabilities();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const [selected, setSelected] = React.useState<Selection>({ kind: 'all' });
   const [search, setSearch] = React.useState('');
@@ -75,7 +78,7 @@ export default function PodcastsPage() {
       : folderName(selected.id);
 
   async function handleDeleteFolder(folder: FolderView) {
-    if (!confirm(`Eliminare la cartella "${folder.name}"? I podcast e le sottocartelle NON vengono eliminati: tornano fuori dalla cartella.`)) return;
+    if (!(await confirm({ title: `Eliminare la cartella «${folder.name}»?`, message: 'I podcast e le sottocartelle non vengono eliminati: tornano fuori dalla cartella.', confirmLabel: 'Elimina cartella' }))) return;
     try {
       await deleteFolder.mutateAsync(folder.id);
       if (selected.kind === 'folder' && selected.id === folder.id) setSelected({ kind: 'all' });
@@ -315,14 +318,14 @@ export default function PodcastsPage() {
                       </div>
                     </div>
                   </Link>
-                  <button
-                    type="button"
-                    aria-label={`Sposta «${p.title}» in una cartella`}
-                    onClick={() => setMoveTarget({ id: p.id, title: p.title, folderId: p.folderId })}
-                    className="absolute right-3 top-3 grid size-8 place-items-center rounded-md bg-background/90 text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-                  >
-                    <FolderInput className="size-4" />
-                  </button>
+                  <div className="absolute right-3 top-3 rounded-md bg-background/90 shadow-sm">
+                    <RowMenu
+                      label={`Azioni per «${p.title}»`}
+                      items={[
+                        { label: 'Sposta in una cartella', icon: FolderInput, onSelect: () => setMoveTarget({ id: p.id, title: p.title, folderId: p.folderId }) },
+                      ]}
+                    />
+                  </div>
                 </Card>
               );
             })}
@@ -351,24 +354,15 @@ export default function PodcastsPage() {
         }}
       />
 
-      <Dialog open={!!moveTarget} onClose={() => setMoveTarget(null)} title="Sposta podcast in cartella">
-        {moveTarget && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Scegli la cartella di destinazione per «{moveTarget.title}».</p>
-            <div className="space-y-1">
-              <Label htmlFor="move-podcast-folder">Cartella</Label>
-              <Select id="move-podcast-folder" defaultValue={moveTarget.folderId ?? ''} onChange={(e) => void handleMove(e.target.value || null)}>
-                <option value="">— Nessuna cartella (radice) —</option>
-                {flatOptions(folderList).map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-        )}
-      </Dialog>
+      <MoveFolderDialog
+        open={!!moveTarget}
+        noun="podcast"
+        title={moveTarget?.title ?? ''}
+        currentFolderId={moveTarget?.folderId ?? null}
+        folders={folderList}
+        onClose={() => setMoveTarget(null)}
+        onMove={handleMove}
+      />
     </>
   );
 }

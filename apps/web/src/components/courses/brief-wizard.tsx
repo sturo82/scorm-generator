@@ -369,7 +369,7 @@ export function BriefWizard({ courseId, initial, defaultTitle, defaultLanguage, 
 
                 {/* Avviso: whitelist svuotata → la generazione usa TUTTA la knowledge. */}
                 {availableDocs.length > 0 && whitelistEmpty && (
-                  <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="rounded-md border border-amber-300 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
                     Nessun documento selezionato: la generazione userà tutta la knowledge pertinente
                     del tenant, non solo le fonti di questo corso.
                   </p>

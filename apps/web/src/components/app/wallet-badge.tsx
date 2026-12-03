@@ -123,7 +123,7 @@ export function WalletBadge() {
           aria-live="polite"
           className={cn(
             'pointer-events-none absolute left-1/2 top-full mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold shadow-float animate-credit-float',
-            down ? 'bg-amber-400 text-amber-950' : 'bg-emerald-400 text-emerald-950',
+            down ? 'bg-amber-400 text-amber-950 dark:text-amber-100' : 'bg-emerald-400 text-emerald-950 dark:text-emerald-100',
           )}
         >
           {down ? '−' : '+'}

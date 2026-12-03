@@ -46,7 +46,7 @@ export function ChangesBar({ courseId, importId, view, loading }: { courseId: st
   }
   if (!view.pending) {
     return (
-      <p className="flex items-center gap-2 rounded-lg border border-emerald-300/60 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+      <p className="flex items-center gap-2 rounded-lg border border-emerald-300/60 dark:border-emerald-400/30 bg-emerald-50 dark:bg-emerald-400/10 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-200">
         <CheckCircle2 className="size-4" /> Il video è aggiornato con i tuoi copioni.
       </p>
     );
@@ -66,7 +66,7 @@ export function ChangesBar({ courseId, importId, view, loading }: { courseId: st
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-950">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-950 dark:text-amber-100">
       <div className="min-w-0">
         <p className="flex items-center gap-2 font-medium">
           <AlertTriangle className="size-4 shrink-0" /> Modifiche da applicare al video
@@ -189,11 +189,11 @@ export function StudioScripts({
           const status = d.skip
             ? { label: 'Esclusa dal video', tone: 'bg-muted text-muted-foreground' }
             : clip?.state === 'failed'
-              ? { label: 'Clip con errore', tone: 'bg-red-100 text-red-800' }
+              ? { label: 'Clip con errore', tone: 'bg-red-100 dark:bg-red-400/15 text-red-800 dark:text-red-200' }
               : needs
-                ? { label: 'Da rigenerare', tone: 'bg-amber-100 text-amber-900' }
+                ? { label: 'Da rigenerare', tone: 'bg-amber-100 dark:bg-amber-400/15 text-amber-900 dark:text-amber-200' }
                 : clip?.state === 'completed'
-                  ? { label: 'Clip aggiornata', tone: 'bg-emerald-100 text-emerald-900' }
+                  ? { label: 'Clip aggiornata', tone: 'bg-emerald-100 dark:bg-emerald-400/15 text-emerald-900 dark:text-emerald-200' }
                   : { label: 'In attesa', tone: 'bg-muted text-muted-foreground' };
           return (
             <li key={d.index} className={cn('grid gap-3 rounded-lg border p-3 sm:grid-cols-[168px_1fr]', d.skip && 'opacity-70')}>
@@ -251,7 +251,7 @@ export function StudioScripts({
                   </div>
                 ) : null}
                 {(d.conflicts?.length ?? 0) > 0 && (
-                  <p className="rounded-md border border-amber-300/60 bg-amber-50 p-2 text-xs text-amber-900">
+                  <p className="rounded-md border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-2 text-xs text-amber-900 dark:text-amber-200">
                     <strong>Contraddizione con la knowledge:</strong> {d.conflicts!.join(' · ')}
                   </p>
                 )}
@@ -299,7 +299,7 @@ function TimingNote({
         <span
           className={cn(
             'rounded-full px-2 py-0.5 font-medium',
-            bad ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900',
+            bad ? 'bg-amber-100 dark:bg-amber-400/15 text-amber-900 dark:text-amber-200' : 'bg-emerald-100 dark:bg-emerald-400/15 text-emerald-900 dark:text-emerald-200',
           )}
           title={`Voce ${t.voiceSec} s · video ${Math.round(t.videoSec * 10) / 10} s`}
         >

@@ -6,11 +6,12 @@ import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
 
-  const isDark = theme === 'dark';
+  // «Sistema» su un computer scuro è già scuro: si guarda il tema effettivo, così basta un clic.
+  const isDark = resolvedTheme === 'dark';
   return (
     <Button
       variant="ghost"

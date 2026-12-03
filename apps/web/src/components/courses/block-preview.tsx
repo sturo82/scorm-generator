@@ -111,9 +111,9 @@ function TranscriptStatusNote({
   }
   if (status === 'failed') {
     return (
-      <div className="rounded-md border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900">
+      <div className="rounded-md border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
         <p className="font-medium">Trascrizione automatica non riuscita</p>
-        <p className="mt-0.5 text-amber-800">
+        <p className="mt-0.5 text-amber-800 dark:text-amber-200">
           {error || 'Non è stato possibile trascrivere il video. Puoi inserire la trascrizione manualmente.'}
         </p>
         {onEdit && (
@@ -148,9 +148,9 @@ function VideoGenStatusNote({ status, error }: { status: string; error?: string 
   }
   if (status === 'failed') {
     return (
-      <div className="rounded-md border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900">
+      <div className="rounded-md border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
         <p className="font-medium">Generazione del video avatar non riuscita</p>
-        <p className="mt-0.5 text-amber-800">
+        <p className="mt-0.5 text-amber-800 dark:text-amber-200">
           {error || 'Non è stato possibile generare il video. Riprova o carica un video manualmente.'}
         </p>
       </div>

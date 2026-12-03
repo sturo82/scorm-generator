@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import { ArrowDown, ArrowUp, Download, FileText, Globe, Loader2, Pencil, Play, Trash2, Undo2 } from 'lucide-react';
 import type { PodcastEpisodeView, PodcastView } from '@scorm/contracts';
@@ -35,6 +36,7 @@ interface Props {
 export function EpisodeCard(p: Props) {
   const e = p.episode;
   const toast = useToast();
+  const confirm = useConfirm();
   const [editing, setEditing] = React.useState(false);
   const [title, setTitle] = React.useState(e.title);
   const [summary, setSummary] = React.useState(e.summary);
@@ -161,9 +163,18 @@ export function EpisodeCard(p: Props) {
             <Button
               size="sm"
               variant={e.script ? 'outline' : 'default'}
-              onClick={() => {
+              onClick={async () => {
                 // Riscrivere sostituisce il copione attuale e rende da rifare l'audio già registrato.
-                if (e.script && !window.confirm('Riscrivere il copione? Sostituisce quello attuale e l\u2019audio andrà rifatto. Il costo è quello di una nuova scrittura.')) return;
+                if (
+                  e.script &&
+                  !(await confirm({
+                    title: 'Riscrivere il copione?',
+                    message: 'Sostituisce quello attuale e l’audio andrà rifatto. Il costo è quello di una nuova scrittura.',
+                    confirmLabel: 'Riscrivi',
+                    destructive: false,
+                  }))
+                )
+                  return;
                 p.onWriteScript();
               }}
             >

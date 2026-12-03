@@ -101,7 +101,7 @@ export function ScriptEditor({
           </li>
         ))}
       </ol>
-      <p className={fit.status === 'ok' ? 'text-xs text-muted-foreground' : 'text-xs text-amber-800'}>
+      <p className={fit.status === 'ok' ? 'text-xs text-muted-foreground' : 'text-xs text-amber-800 dark:text-amber-200'}>
         {words} parole · circa {fit.estMinutes} min (previsti {minutes}
         {fit.status === 'long' ? ': troppo lungo' : fit.status === 'short' ? ': troppo corto' : ''}). Le modifiche rendono da rifare l&apos;audio.
       </p>

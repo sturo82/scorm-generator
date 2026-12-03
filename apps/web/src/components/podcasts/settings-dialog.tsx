@@ -110,7 +110,7 @@ export function SettingsDialog({ podcast, open, onClose }: { podcast: PodcastVie
           <p className="text-xs text-muted-foreground">Il carattere dei partecipanti vale per i copioni che scrivi da ora: per cambiare una puntata già scritta usa «Riscrivi il copione».</p>
         </div>
         {voicesChanged && podcast.episodes.some((e) => e.hasAudio) && (
-          <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Cambiando le voci, l&apos;audio già registrato risulterà da rifare (con il suo costo).</p>
+          <p className="rounded-md bg-amber-50 dark:bg-amber-400/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">Cambiando le voci, l&apos;audio già registrato risulterà da rifare (con il suo costo).</p>
         )}
       </div>
       <div className="mt-4 flex justify-end gap-2">

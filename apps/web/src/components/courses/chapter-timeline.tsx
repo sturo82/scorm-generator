@@ -144,12 +144,12 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
           const clip = clipsView?.clips.find((x) => x.index === c.index);
           const state = e?.skip ? 'skip' : e && !e.script.trim() ? 'empty' :  clip?.state === 'failed' ? 'failed' : stale.has(c.index) ? 'stale' : clip?.state === 'completed' ? 'ok' : 'wait';
           const tone = {
-            ok: 'bg-emerald-100 border-emerald-300 text-emerald-900',
-            stale: 'bg-amber-100 border-amber-300 text-amber-900',
-            failed: 'bg-red-100 border-red-300 text-red-900',
+            ok: 'bg-emerald-100 dark:bg-emerald-400/15 border-emerald-300 dark:border-emerald-400/30 text-emerald-900 dark:text-emerald-200',
+            stale: 'bg-amber-100 dark:bg-amber-400/15 border-amber-300 dark:border-amber-400/30 text-amber-900 dark:text-amber-200',
+            failed: 'bg-red-100 dark:bg-red-400/15 border-red-300 dark:border-red-400/30 text-red-900 dark:text-red-200',
             skip: 'bg-muted border-border text-muted-foreground line-through',
             wait: 'bg-muted/60 border-border text-foreground',
-            empty: 'bg-sky-50 border-sky-300 border-dashed text-sky-900',
+            empty: 'bg-sky-50 dark:bg-sky-400/10 border-sky-300 dark:border-sky-400/30 border-dashed text-sky-900 dark:text-sky-200',
           }[state];
           const label = { ok: 'clip aggiornata', stale: 'clip da rifare', failed: 'clip con errore', skip: 'esclusa', wait: 'in attesa', empty: 'senza copione' }[state];
           return (
@@ -192,7 +192,7 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
         <span className="ml-auto hidden sm:inline">Trascina i capitoli per riordinarli</span>
       </p>
       {noScript.length > 0 && (
-        <p className="rounded-md border border-sky-300/60 bg-sky-50 p-2 text-xs text-sky-900">
+        <p className="rounded-md border border-sky-300/60 dark:border-sky-400/30 bg-sky-50 dark:bg-sky-400/10 p-2 text-xs text-sky-900 dark:text-sky-200">
           {noScript.length === 1 ? `Il capitolo ${noScript[0]} non ha` : `I capitoli ${noScript.join(', ')} non hanno`} ancora il copione: scrivilo qui sotto (o usa «Adatta alla durata»)
           e salva i copioni, poi applica le modifiche.
         </p>
@@ -259,7 +259,7 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
               </div>
             ))}
             {tooLong && (
-              <p className="rounded-md border border-red-300/60 bg-red-50 p-2 text-red-900">
+              <p className="rounded-md border border-red-300/60 dark:border-red-400/30 bg-red-50 dark:bg-red-400/10 p-2 text-red-900 dark:text-red-200">
                 Un capitolo può durare al massimo {VIDEO_SCRIPT.maxChapterSec / 60} minuti.
               </p>
             )}

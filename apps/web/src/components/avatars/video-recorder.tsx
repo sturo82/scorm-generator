@@ -342,7 +342,7 @@ export function VideoRecorder({ onDone, onCancel }: { onDone: (file: File) => vo
 
   if (phase === 'error') {
     return (
-      <div className="space-y-3 rounded-lg border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900">
+      <div className="space-y-3 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-4 text-sm text-amber-900 dark:text-amber-200">
         <p className="flex items-start gap-2">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {error}
         </p>

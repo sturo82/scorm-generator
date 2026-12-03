@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import { Copy, ImageUp, KeyRound, Loader2, TriangleAlert } from 'lucide-react';
 import { PODCAST_COVER, type PodcastView } from '@scorm/contracts';
@@ -12,6 +13,7 @@ import { errText } from './podcast-labels';
 /** Feed RSS della serie: indirizzo, visibilità, codice segreto e copertina. */
 export function FeedPanel({ podcast, busy }: { podcast: PodcastView; busy: boolean }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const act = usePodcastActions(podcast.id);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const publishedCount = podcast.episodes.filter((e) => e.published).length;
@@ -46,7 +48,7 @@ export function FeedPanel({ podcast, busy }: { podcast: PodcastView; busy: boole
         </div>
 
         {!podcast.publishingEnabled ? (
-          <p className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="flex items-start gap-2 rounded-md bg-amber-50 dark:bg-amber-400/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             La pubblicazione non è ancora attiva su questo ambiente: puoi creare e ascoltare le puntate, ma il feed non è disponibile.
           </p>
@@ -83,8 +85,10 @@ export function FeedPanel({ podcast, busy }: { podcast: PodcastView; busy: boole
                 <Button
                   variant="outline"
                   disabled={busy || act.rotateToken.isPending}
-                  onClick={() => {
-                    if (confirm('Rigenerare il codice? Il vecchio indirizzo smetterà di funzionare.')) void run(act.rotateToken.mutateAsync(), 'Nuovo indirizzo generato');
+                  onClick={async () => {
+                    if (await confirm({ title: 'Rigenerare il codice?', message: 'Il vecchio indirizzo del feed smetterà di funzionare.', confirmLabel: 'Rigenera' })) {
+                      void run(act.rotateToken.mutateAsync(), 'Nuovo indirizzo generato');
+                    }
                   }}
                 >
                   {act.rotateToken.isPending ? <Loader2 className="animate-spin" /> : <KeyRound />} Nuovo codice
@@ -130,7 +134,7 @@ export function FeedPanel({ podcast, busy }: { podcast: PodcastView; busy: boole
         </div>
 
         {podcast.publishingEnabled && publishedCount === 0 && (
-          <p className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="flex items-start gap-2 rounded-md bg-amber-50 dark:bg-amber-400/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             Il feed non contiene ancora nessuna puntata: Spotify e Apple Podcasts lo rifiutano finché non ne pubblichi almeno una (scheda Puntate, pulsante Pubblica).
           </p>

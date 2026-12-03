@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import { PageHeader } from '@/components/app/page-header';
 import { HelpLink } from '@/components/help/help-link';
@@ -25,6 +26,7 @@ const ACCEPT =
 
 export default function KnowledgePage() {
   const toast = useToast();
+  const confirm = useConfirm();
   const upload = useUploadKnowledge();
   const del = useDeleteKnowledge();
   const reprocess = useReprocessKnowledge();
@@ -49,13 +51,13 @@ export default function KnowledgePage() {
     }
   }
 
-  function handleDelete(id: string, name: string) {
+  async function handleDelete(id: string, name: string) {
     // La conferma spiega la conseguenza reale: per le fonti di un corso, la
     // rimozione incide sulle FUTURE rigenerazioni, non sul contenuto già prodotto.
     const msg = isCourseView
-      ? `Eliminare "${name}"? È una fonte del corso: verrà rimossa dalle future rigenerazioni (il contenuto già generato resta). Si rimuovono anche i relativi embeddings.`
-      : `Eliminare "${name}"? Verranno rimossi anche i relativi embeddings.`;
-    if (!confirm(msg)) return;
+      ? 'È una fonte del corso: verrà rimossa dalle future rigenerazioni (il contenuto già generato resta). Viene tolta anche dalla ricerca del corso.'
+      : 'Il documento verrà tolto anche dalla ricerca: non sarà più usato per generare contenuti.';
+    if (!(await confirm({ title: `Eliminare «${name}»?`, message: msg }))) return;
     void del
       .mutateAsync(id)
       .then(() => toast.show('Documento eliminato', 'success'))

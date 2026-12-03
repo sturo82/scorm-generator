@@ -45,7 +45,7 @@ export function InsufficientCreditsDialog() {
     <Dialog open={detail !== null} onClose={() => setDetail(null)} title="Crediti insufficienti">
       <div className="space-y-4">
         <div className="flex items-start gap-3">
-          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700">
+          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-amber-100 dark:bg-amber-400/15 text-amber-700 dark:text-amber-200">
             <Coins className="size-5" />
           </div>
           <div className="space-y-1 text-sm">

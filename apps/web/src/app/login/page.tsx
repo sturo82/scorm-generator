@@ -144,7 +144,7 @@ export default function LoginPage() {
           ) : (
             <p className="text-center text-xs text-muted-foreground">
               {oidc
-                ? 'Il token rilasciato dall’IdP viene validato dall’API via JWKS.'
+                ? 'Accesso protetto tramite Single Sign-On aziendale.'
                 : 'L’autenticazione reale (OIDC/SSO) si collega senza modifiche al dominio.'}
             </p>
           )}

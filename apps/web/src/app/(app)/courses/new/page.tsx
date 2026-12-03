@@ -691,7 +691,7 @@ export default function NewCoursePage() {
                   chiudere la pagina; alla fine trovi il corso pronto da rivedere e modificare.
                 </div>
                 {notEnough && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-900 dark:text-amber-200">
                     <span>
                       Servono fino a <strong>{estimate.data!.total.toLocaleString('it-IT')}</strong> crediti, ne hai{' '}
                       <strong>{(estimate.data!.available ?? 0).toLocaleString('it-IT')}</strong>: ricarica o riduci il corso (meno

@@ -338,7 +338,7 @@ export function NewFromVideos({
               Modifica i video
             </Button>
           </div>
-          <div className="flex items-center gap-3 rounded-lg border border-emerald-300/60 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <div className="flex items-center gap-3 rounded-lg border border-emerald-300/60 dark:border-emerald-400/30 bg-emerald-50 dark:bg-emerald-400/10 p-3 text-sm text-emerald-900 dark:text-emerald-200">
             <CheckCircle2 className="size-5 shrink-0" aria-hidden />
             <span>
               {imported.slides.length} {imported.slides.length === 1 ? 'capitolo' : 'capitoli'} · {fmtTime(totalSec)} in tutto. Copioni:{' '}
@@ -411,7 +411,7 @@ export function NewFromVideos({
         </section>
 
         {notEnough && quote && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-900 dark:text-amber-200">
             <span>
               Servono fino a <strong>{fmt(quote.total)}</strong> crediti, ne hai <strong>{fmt(available ?? 0)}</strong>.
             </span>
@@ -640,7 +640,7 @@ export function NewFromVideos({
       {items.length > 0 && (
         <div className="space-y-2">
           {problems.length > 0 && (
-            <ul className="list-disc space-y-0.5 rounded-lg border border-amber-300/60 bg-amber-50 py-2 pl-6 pr-3 text-xs text-amber-900">
+            <ul className="list-disc space-y-0.5 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 py-2 pl-6 pr-3 text-xs text-amber-900 dark:text-amber-200">
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}

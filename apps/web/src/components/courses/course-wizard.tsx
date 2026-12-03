@@ -919,9 +919,9 @@ function ShareablePanel({
           className={cn(
             'rounded-full px-2.5 py-1 text-xs font-medium',
             live
-              ? 'bg-emerald-100 text-emerald-700'
+              ? 'bg-emerald-100 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-200'
               : shareable
-                ? 'bg-amber-100 text-amber-700'
+                ? 'bg-amber-100 dark:bg-amber-400/15 text-amber-700 dark:text-amber-200'
                 : 'bg-muted text-muted-foreground',
           )}
         >
@@ -929,7 +929,7 @@ function ShareablePanel({
         </span>
       </div>
       {shareable && !approved && (
-        <p className="mt-3 text-xs text-amber-700">
+        <p className="mt-3 text-xs text-amber-700 dark:text-amber-200">
           Il corso è marcato come condivisibile ma non è ancora approvato: non sarà visibile alle
           altre piattaforme finché lo stato non diventa «Approvato».
         </p>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import { Info } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,6 +18,7 @@ import { useKnowledge, useDeleteKnowledge, useReprocessKnowledge, useCourse } fr
  */
 export function CourseSourcesPanel({ courseId }: { courseId: string }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const docs = useKnowledge('COURSE', courseId);
   const course = useCourse(courseId);
   const del = useDeleteKnowledge();
@@ -28,13 +30,14 @@ export function CourseSourcesPanel({ courseId }: { courseId: string }) {
     [course.data?.brief?.courseSourceDocIds],
   );
 
-  function handleDelete(id: string, name: string) {
+  async function handleDelete(id: string, name: string) {
     // Conferma consapevole: rimuovere una fonte incide sulle FUTURE
     // rigenerazioni, non sul contenuto già prodotto.
     if (
-      !confirm(
-        `Eliminare "${name}"? Verrà rimossa dalle future rigenerazioni del corso (il contenuto già generato resta invariato). Si rimuovono anche i relativi embeddings.`,
-      )
+      !(await confirm({
+        title: `Eliminare «${name}»?`,
+        message: 'Verrà rimossa dalle future rigenerazioni del corso (il contenuto già generato resta invariato). Viene tolta anche dalla ricerca del corso.',
+      }))
     ) {
       return;
     }
@@ -75,7 +78,7 @@ export function CourseSourcesPanel({ courseId }: { courseId: string }) {
         <Card className="border-dashed">
           <CardContent className="py-12 text-center text-muted-foreground">
             Questo corso non ha fonti dedicate. Le fonti si creano generando il corso da un
-            argomento, oppure caricando documenti nello step «Brief».
+            argomento, oppure caricando documenti nella parte «Informazioni e obiettivi» della scheda Aspetto.
           </CardContent>
         </Card>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import Link from 'next/link';
 import { Upload, Plus, Trash2, Loader2, Video as VideoIcon, X, Youtube, Clapperboard, Download, Play, Camera, ImageUp, Pencil } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
   useClearVideoThumbnail,
 } from '@/lib/api/hooks';
 import type { VideoAssetView } from '@/lib/api/types';
+import { RowMenu } from '@/components/ui/row-menu';
 import { VideoKindBadge } from '@/components/courses/kind-badge';
 
 type SourceFilter = 'all' | 'avatar' | 'upload' | 'youtube' | 'vimeo' | 'twitch';
@@ -37,6 +39,7 @@ const SOURCE_TABS: Array<{ id: SourceFilter; label: string }> = [
 
 export default function VideosPage() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [source, setSource] = React.useState<SourceFilter>('all');
   const [channel, setChannel] = React.useState<string>('');
   const videos = useVideos({
@@ -66,7 +69,7 @@ export default function VideosPage() {
   }
 
   async function handleDelete(v: VideoAssetView) {
-    if (!confirm(`Eliminare il video "${v.title}"?`)) return;
+    if (!(await confirm({ title: `Eliminare il video «${v.title}»?`, message: 'L’operazione non è reversibile.' }))) return;
     try {
       await del.mutateAsync(v.id);
       toast.show('Video eliminato', 'success');
@@ -221,25 +224,13 @@ export default function VideosPage() {
                       </Link>
                     </Button>
                   )}
-                  {v.downloadUrl && (
-                    <a
-                      href={v.downloadUrl}
-                      aria-label="Scarica video"
-                      title="Scarica video"
-                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-                    >
-                      <Download className="size-4" />
-                    </a>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Elimina video"
-                    className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                    onClick={() => handleDelete(v)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
+                  <RowMenu
+                    label={`Azioni per «${v.title}»`}
+                    items={[
+                      ...(v.downloadUrl ? [{ label: 'Scarica il video', icon: Download, href: v.downloadUrl }] : []),
+                      { label: 'Elimina il video', icon: Trash2, destructive: true, onSelect: () => void handleDelete(v) },
+                    ]}
+                  />
                 </div>
                 <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
                   {v.channel && <span className="rounded bg-accent px-1.5 py-0.5">{v.channel}</span>}

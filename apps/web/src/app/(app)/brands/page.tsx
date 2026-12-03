@@ -1,8 +1,10 @@
 'use client';
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import Link from 'next/link';
 import { Info, Plus, Star, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
+import { RowMenu } from '@/components/ui/row-menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,6 +21,7 @@ export default function BrandsPage() {
   const del = useDeleteBrand();
   const setDefault = useSetDefaultBrand();
   const toast = useToast();
+  const confirm = useConfirm();
   // Creare, modificare e scegliere il predefinito è riservato agli amministratori (come sul server).
   const [isAdmin, setIsAdmin] = React.useState(false);
   React.useEffect(() => {
@@ -28,7 +31,7 @@ export default function BrandsPage() {
 
   async function handleDelete(id: string, name: string, isDefault: boolean) {
     const note = isDefault ? '\nÈ il brand predefinito: i corsi senza un brand useranno il tema di sistema.' : '';
-    if (!confirm(`Eliminare il brand "${name}"?${note}`)) return;
+    if (!(await confirm({ title: `Eliminare il brand «${name}»?`, message: note.trim() || 'L’operazione non è reversibile.' }))) return;
     try {
       await del.mutateAsync(id);
       toast.show('Brand eliminato', 'success');
@@ -112,15 +115,10 @@ export default function BrandsPage() {
                       <Star className="size-4" /> Predefinito
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Elimina brand"
-                    className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                    onClick={() => void handleDelete(b.id, b.name, b.isDefault === true)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
+                  <RowMenu
+                    label={`Azioni per il brand «${b.name}»`}
+                    items={[{ label: 'Elimina il brand', icon: Trash2, destructive: true, onSelect: () => void handleDelete(b.id, b.name, b.isDefault === true) }]}
+                  />
                 </div>
               )}
             </CardContent>

@@ -20,6 +20,7 @@ import {
   type RenderContext,
 } from '@scorm/contracts/render-core';
 import { resolveLessonLayout } from '@scorm/contracts';
+import { ClipboardList } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditorialStatusBadge } from '@/components/status-badge';
 import { BlockRenderer } from '@/components/courses/block-renderer';
@@ -173,7 +174,7 @@ export function CoursePreview({ courseId }: { courseId: string }) {
 
   return (
     <div
-      className="brand-scope rounded-2xl p-5 sm:p-6"
+      className="brand-scope rounded-2xl p-5 pb-24 sm:p-6 sm:pb-24"
       data-motion={motion}
       style={{
         background:
@@ -386,7 +387,7 @@ function CourseIndex({
             return (
               <li key="course-overview">
                 <button type="button" onClick={() => onSelect(i)} aria-current={active ? 'true' : undefined} className={itemClass(active, true)} style={activeStyle(active)}>
-                  📋 {labels.courseOverview}
+                  <ClipboardList className="mr-1.5 inline size-4 align-text-bottom" aria-hidden /> {labels.courseOverview}
                 </button>
               </li>
             );
@@ -428,7 +429,7 @@ function CourseIndex({
           return (
             <li key={`assess-${s.assessment.id}`} className="pl-2">
               <button type="button" onClick={() => onSelect(i)} aria-current={active ? 'true' : undefined} className={itemClass(active, false)} style={activeStyle(active)}>
-                <span className={cn('grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold', active ? 'bg-white/25' : 'bg-amber-500/20 text-amber-700')} aria-hidden>
+                <span className={cn('grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold', active ? 'bg-white/25' : 'bg-amber-500/20 text-amber-700 dark:text-amber-200')} aria-hidden>
                   ?
                 </span>
                 <span className="truncate">{s.assessment.title || (s.assessment.scope === 'final' ? labels.finalAssessment : labels.testGeneric)}</span>
@@ -559,7 +560,7 @@ function QuestionBody({ question: q }: { question: Assessment['questions'][numbe
   // superfici del brand tinte/scure diventava illeggibile) + testo verde scuro
   // → contrasto WCAG AA garantito a prescindere dalla superficie del corso.
   const correct =
-    'rounded-md border border-emerald-600 bg-emerald-50 px-2 py-1 font-medium text-emerald-900';
+    'rounded-md border border-emerald-600 bg-emerald-50 dark:bg-emerald-400/10 px-2 py-1 font-medium text-emerald-900 dark:text-emerald-200';
   const normal = 'rounded-md border px-2 py-1';
   switch (q.type) {
     case 'single_choice':
@@ -624,7 +625,7 @@ function QuestionBody({ question: q }: { question: Assessment['questions'][numbe
               return (
                 <span
                   key={i}
-                  className="mx-0.5 rounded border-b-2 border-emerald-600 bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-900"
+                  className="mx-0.5 rounded border-b-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-400/10 px-1.5 py-0.5 font-medium text-emerald-900 dark:text-emerald-200"
                 >
                   {answerOf.get(n) ?? '—'}
                 </span>

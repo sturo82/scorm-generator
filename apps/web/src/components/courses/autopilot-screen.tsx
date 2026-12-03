@@ -101,7 +101,7 @@ function StepRow({ state, icon, title, detail, pct }: { state: StepState; icon: 
       <span
         className={cn(
           'relative mt-0.5 grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-500',
-          state === 'done' && 'bg-emerald-100 text-emerald-700',
+          state === 'done' && 'bg-emerald-100 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-200',
           state === 'active' && 'bg-primary/10 text-primary',
           state === 'todo' && 'bg-muted text-muted-foreground',
         )}
@@ -139,7 +139,7 @@ function LessonTiles({ items, active }: { items: AutopilotView['progress']['less
             key={`${i}-${l.title}`}
             className={cn(
               'relative flex items-center gap-2 overflow-hidden rounded-lg border px-3 py-2 text-xs transition-all duration-500',
-              l.done ? 'border-emerald-300/60 bg-emerald-50 text-emerald-900' : building ? 'border-primary/40 bg-primary/5' : 'bg-muted/30 text-muted-foreground',
+              l.done ? 'border-emerald-300/60 dark:border-emerald-400/30 bg-emerald-50 dark:bg-emerald-400/10 text-emerald-900 dark:text-emerald-200' : building ? 'border-primary/40 bg-primary/5' : 'bg-muted/30 text-muted-foreground',
             )}
           >
             {l.done ? (
@@ -384,7 +384,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
           )}
 
           {view.issues.length > 0 && (
-            <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-900 dark:text-amber-200">
               <p className="mb-1 flex items-center gap-2 font-medium">
                 <AlertTriangle className="size-4" /> Da completare
               </p>
@@ -416,7 +416,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
             {view.errorCode === 'insufficient_credits' && (
               <a
                 href="/wallet"
-                className="inline-flex h-9 items-center rounded-md border border-amber-400 bg-amber-50 px-4 text-sm font-medium text-amber-900 hover:bg-amber-100"
+                className="inline-flex h-9 items-center rounded-md border border-amber-400 bg-amber-50 dark:bg-amber-400/10 px-4 text-sm font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100"
               >
                 Ricarica i crediti
               </a>

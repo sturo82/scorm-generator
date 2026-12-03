@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import { Building2, Coins, ExternalLink, Loader2, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
@@ -27,6 +28,7 @@ const fmt = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleStri
  */
 export default function WalletPage() {
   const toast = useToast();
+  const confirm = useConfirm();
   const wallet = useWallet();
   const setPayer = useSetWalletPayer();
   const topup = useStartWalletTopup();
@@ -85,9 +87,12 @@ export default function WalletPage() {
       // Stripe in prova: si avvisa prima di aprire la pagina di pagamento (non è una ricarica reale).
       if (
         testMode &&
-        !window.confirm(
-          'Stripe è in modalità di prova: la ricarica non è reale e non verrà addebitato nulla (usa la carta di prova 4242 4242 4242 4242). Continuare?',
-        )
+        !(await confirm({
+          title: 'Pagamenti in modalità di prova',
+          message: 'La ricarica non è reale e non verrà addebitato nulla. Usa la carta di prova 4242 4242 4242 4242.',
+          confirmLabel: 'Continua',
+          destructive: false,
+        }))
       ) {
         return;
       }
@@ -123,7 +128,7 @@ export default function WalletPage() {
         description="Scegli quale wallet paga le generazioni e ricarica il tuo wallet personale."
       />
       {w.stripeTestMode && (
-        <div className="mb-4 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+        <div className="mb-4 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-900 dark:text-amber-200" role="status">
           <strong>Pagamenti in modalità di prova.</strong> Stripe è ancora in sandbox: le ricariche non sono reali e non
           addebitano nulla.
         </div>
@@ -302,7 +307,7 @@ function Movements({ title, wallet, restricted = false }: { title: string; walle
                     <p className="text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleString('it-IT')}</p>
                   </div>
                   <div className="text-right">
-                    <p className={cn('font-semibold', delta(r) >= 0 ? 'text-emerald-700' : 'text-foreground')}>
+                    <p className={cn('font-semibold', delta(r) >= 0 ? 'text-emerald-700 dark:text-emerald-200' : 'text-foreground')}>
                       {delta(r) > 0 ? '+' : ''}
                       {fmt(delta(r))}
                     </p>

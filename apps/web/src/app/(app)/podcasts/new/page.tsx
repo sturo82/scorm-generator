@@ -246,7 +246,7 @@ export default function NewPodcastPage() {
               <ImageUp /> {cover ? 'Cambia immagine' : 'Scegli un\u2019immagine'}
             </Button>
             {cover && (
-              <p className={coverOk ? 'text-xs text-muted-foreground' : 'text-xs text-amber-800'}>
+              <p className={coverOk ? 'text-xs text-muted-foreground' : 'text-xs text-amber-800 dark:text-amber-200'}>
                 {cover.width}×{cover.height} px{coverOk ? ': va bene.' : `: non rispetta le misure per Apple Podcasts (quadrata, da ${PODCAST_COVER.minPx} a ${PODCAST_COVER.maxPx} px). Puoi cambiarla dopo.`}
               </p>
             )}
@@ -304,7 +304,7 @@ export default function NewPodcastPage() {
         <CardContent className="space-y-3 p-5">
           <p className="text-sm text-muted-foreground">Creare il podcast non costa nulla: i crediti si usano quando scrivi un copione o registri un&apos;audio.</p>
           {problems.length > 0 && (
-            <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-900">
+            <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-900 dark:text-amber-200">
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}

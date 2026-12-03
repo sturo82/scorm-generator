@@ -72,7 +72,7 @@ function statusInfo(g: AvatarGroupView): { label: string; tone: 'ok' | 'wait' | 
 
 const TONE: Record<'ok' | 'wait' | 'bad', string> = {
   ok: 'bg-emerald-600/90 text-white',
-  wait: 'bg-amber-500/95 text-amber-950',
+  wait: 'bg-amber-500/95 text-amber-950 dark:text-amber-100',
   bad: 'bg-red-600/90 text-white',
 };
 
@@ -712,7 +712,7 @@ function AvatarDetail({
         </dl>
       </div>
 
-      {g.error && <p className="rounded-lg border border-red-300/60 bg-red-50 p-3 text-xs text-red-900">{g.error}</p>}
+      {g.error && <p className="rounded-lg border border-red-300/60 dark:border-red-400/30 bg-red-50 dark:bg-red-400/10 p-3 text-xs text-red-900 dark:text-red-200">{g.error}</p>}
 
       <AccessPanel g={g} />
 
@@ -722,13 +722,13 @@ function AvatarDetail({
         </p>
       )}
       {twin && g.consentStatus !== 'accepted' && (
-        <p className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-xs text-amber-900 dark:text-amber-200">
           Finché la persona ritratta non ha dato il consenso questo avatar non può generare video. Il link per registrarlo dura 24 ore e si
           può rinnovare.
         </p>
       )}
       {twin && g.consentStatus === 'accepted' && g.status === 'completed' && (
-        <p className="flex items-center gap-2 rounded-lg border border-emerald-300/60 bg-emerald-50 p-3 text-xs text-emerald-900">
+        <p className="flex items-center gap-2 rounded-lg border border-emerald-300/60 dark:border-emerald-400/30 bg-emerald-50 dark:bg-emerald-400/10 p-3 text-xs text-emerald-900 dark:text-emerald-200">
           <Check className="size-4" /> Consenso accettato: l&apos;avatar è utilizzabile nei video.
         </p>
       )}
@@ -854,7 +854,7 @@ function AccessPanel({ g }: { g: AvatarGroupView }) {
       {editing && (
         <div className="mt-3 space-y-3 border-t pt-3">
           {targets.isLoading && <p className="text-xs text-muted-foreground">Carico aziende e utenti…</p>}
-          {targets.isError && <p className="text-xs text-red-700">Non riesco a leggere aziende e utenti.</p>}
+          {targets.isError && <p className="text-xs text-red-700 dark:text-red-200">Non riesco a leggere aziende e utenti.</p>}
           {targets.data?.canPickTenant && (
             <label className="block space-y-1">
               <span className="text-xs text-muted-foreground">Azienda</span>
@@ -897,7 +897,7 @@ function AccessPanel({ g }: { g: AvatarGroupView }) {
                 </div>
               )}
               {!everyone && picked.length === 0 && (
-                <p className="text-xs text-amber-700">Scegli almeno un utente, oppure lascia l&apos;avatar a tutta l&apos;azienda.</p>
+                <p className="text-xs text-amber-700 dark:text-amber-200">Scegli almeno un utente, oppure lascia l&apos;avatar a tutta l&apos;azienda.</p>
               )}
             </div>
           )}

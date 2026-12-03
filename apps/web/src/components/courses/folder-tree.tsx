@@ -4,6 +4,7 @@ import * as React from 'react';
 import { ChevronRight, Folder as FolderIcon, FolderOpen, Layers, Pencil, Trash2 } from 'lucide-react';
 import type { FolderView } from '@scorm/contracts';
 import { cn } from '@/lib/cn';
+import { RowMenu } from '@/components/ui/row-menu';
 
 /** Nodo dell'albero costruito dalla lista piatta di cartelle. */
 export interface FolderNode extends FolderView {
@@ -171,24 +172,14 @@ function FolderRow({
           </span>
           <span className="text-xs tabular-nums text-muted-foreground">{node.courseCount}</span>
         </button>
-        <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100">
-          <button
-            type="button"
-            aria-label={`Rinomina ${node.name}`}
-            onClick={() => onRename(node)}
-            className="grid size-7 place-items-center rounded text-muted-foreground hover:text-foreground"
-          >
-            <Pencil className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label={`Elimina ${node.name}`}
-            onClick={() => onDelete(node)}
-            className="grid size-7 place-items-center rounded text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </div>
+        <RowMenu
+          label={`Azioni per la cartella «${node.name}»`}
+          className="size-7"
+          items={[
+            { label: 'Rinomina', icon: Pencil, onSelect: () => onRename(node) },
+            { label: 'Elimina la cartella', icon: Trash2, destructive: true, onSelect: () => onDelete(node) },
+          ]}
+        />
       </div>
       {hasChildren && open && (
         <ul className="space-y-0.5">

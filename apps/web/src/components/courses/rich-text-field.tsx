@@ -43,9 +43,29 @@ export function RichTextField({
     emit();
   }
 
+  // Il link si chiede in una riga sotto la barra (non con la finestra del browser): la selezione
+  // si ricorda prima di spostare il cursore nel campo e si ripristina all'applicazione.
+  const [linkOpen, setLinkOpen] = React.useState(false);
+  const [linkUrl, setLinkUrl] = React.useState('');
+  const savedRange = React.useRef<Range | null>(null);
   function addLink() {
-    const url = window.prompt('URL del link (https://…)');
-    if (url) cmd('createLink', url);
+    const sel = window.getSelection();
+    savedRange.current = sel && sel.rangeCount > 0 && ref.current?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    setLinkUrl('');
+    setLinkOpen(true);
+  }
+  function applyLink() {
+    const raw = linkUrl.trim();
+    if (!raw) return;
+    const url = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
+    ref.current?.focus();
+    const sel = window.getSelection();
+    if (sel && savedRange.current) {
+      sel.removeAllRanges();
+      sel.addRange(savedRange.current);
+    }
+    cmd('createLink', url);
+    setLinkOpen(false);
   }
 
   const btn =
@@ -74,6 +94,34 @@ export function RichTextField({
           <Link2 className="size-3.5" />
         </button>
       </div>
+      {linkOpen && (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-2 py-1.5">
+          <label htmlFor="rt-link" className="text-xs font-medium">
+            Indirizzo del link
+          </label>
+          <input
+            id="rt-link"
+            autoFocus
+            value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                applyLink();
+              }
+              if (e.key === 'Escape') setLinkOpen(false);
+            }}
+            placeholder="https://esempio.it"
+            className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+          />
+          <button type="button" onClick={applyLink} disabled={!linkUrl.trim()} className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50">
+            Applica
+          </button>
+          <button type="button" onClick={() => setLinkOpen(false)} className="h-8 rounded-md px-3 text-xs text-muted-foreground hover:bg-accent">
+            Annulla
+          </button>
+        </div>
+      )}
       <div
         ref={ref}
         role="textbox"

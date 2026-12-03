@@ -133,7 +133,7 @@ export function NewFromSlides({
       <section className="space-y-2">
         <p className="text-sm font-medium">1. Le tue slide</p>
         {imported ? (
-          <div className="flex items-center gap-3 rounded-lg border border-emerald-300/60 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <div className="flex items-center gap-3 rounded-lg border border-emerald-300/60 dark:border-emerald-400/30 bg-emerald-50 dark:bg-emerald-400/10 p-3 text-sm text-emerald-900 dark:text-emerald-200">
             <CheckCircle2 className="size-5 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{imported.filename}</p>
@@ -250,7 +250,7 @@ export function NewFromSlides({
           </section>
 
           {notEnough && quote && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-sm text-amber-900 dark:text-amber-200">
               <span>
                 Servono fino a <strong>{fmt(quote.total)}</strong> crediti, ne hai <strong>{fmt(available ?? 0)}</strong>: ricarica o accorcia le slide
                 prima di generare.

@@ -159,7 +159,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
     <div className="px-5 py-3 text-center">
       <dd className="text-xl font-semibold tabular-nums">{value}</dd>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      {hint && <p className="text-[11px] text-amber-700">{hint}</p>}
+      {hint && <p className="text-[11px] text-amber-700 dark:text-amber-200">{hint}</p>}
     </div>
   );
 }

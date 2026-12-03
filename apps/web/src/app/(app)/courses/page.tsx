@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ui/use-confirm';
 import * as React from 'react';
 import Link from 'next/link';
 import { FolderPlus, Plus, Search, Trash2, FolderInput, X, ChevronRight, FolderOpen, BookOpen } from 'lucide-react';
@@ -7,9 +8,7 @@ import type { FolderView } from '@scorm/contracts';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
-import { Dialog } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditorialStatusBadge } from '@/components/status-badge';
 import { useToast } from '@/components/ui/toast';
@@ -25,8 +24,10 @@ import {
 } from '@/lib/api/hooks';
 import { GeneratingBadge } from '@/components/courses/generating-badge';
 import { FolderTree } from '@/components/courses/folder-tree';
+import { RowMenu } from '@/components/ui/row-menu';
+import { MoveFolderDialog } from '@/components/courses/move-folder-dialog';
 import { CourseKindBadge } from '@/components/courses/kind-badge';
-import { FolderDialog, flatOptions, folderPath } from '@/components/courses/folder-dialog';
+import { FolderDialog, folderPath } from '@/components/courses/folder-dialog';
 
 type Selection = { kind: 'all' } | { kind: 'root' } | { kind: 'folder'; id: string };
 
@@ -76,6 +77,7 @@ export default function CoursesPage() {
   const deleteFolder = useDeleteFolder();
   const moveCourse = useMoveCourse();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const [folderDialog, setFolderDialog] = React.useState<
     { mode: 'create'; parentId: string | null } | { mode: 'rename'; folder: FolderView } | null
@@ -87,7 +89,7 @@ export default function CoursesPage() {
   const folderName = (id: string) => folders.data?.find((f) => f.id === id)?.name ?? 'Cartella';
 
   async function handleDelete(id: string, title: string) {
-    if (!confirm(`Eliminare il corso "${title}"? L'operazione non è reversibile.`)) return;
+    if (!(await confirm({ title: `Eliminare il corso «${title}»?`, message: 'L’operazione non è reversibile.' }))) return;
     try {
       await del.mutateAsync(id);
       toast.show('Corso eliminato', 'success');
@@ -97,12 +99,7 @@ export default function CoursesPage() {
   }
 
   async function handleDeleteFolder(folder: FolderView) {
-    if (
-      !confirm(
-        `Eliminare la cartella "${folder.name}"? I corsi e le sottocartelle NON vengono eliminati: torneranno fuori dalla cartella.`,
-      )
-    )
-      return;
+    if (!(await confirm({ title: `Eliminare la cartella «${folder.name}»?`, message: 'I corsi e le sottocartelle non vengono eliminati: tornano fuori dalla cartella.', confirmLabel: 'Elimina cartella' }))) return;
     try {
       await deleteFolder.mutateAsync(folder.id);
       if (selected.kind === 'folder' && selected.id === folder.id) setSelected({ kind: 'all' });
@@ -229,6 +226,16 @@ export default function CoursesPage() {
             </div>
           </div>
 
+          {courses.isError && !courses.data && (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+                <p className="text-sm text-muted-foreground">Non riesco a leggere i corsi in questo momento.</p>
+                <Button variant="outline" onClick={() => void courses.refetch()}>
+                  Riprova
+                </Button>
+              </CardContent>
+            </Card>
+          )}
           {courses.isLoading && (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -326,26 +333,14 @@ export default function CoursesPage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-0.5">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Sposta in cartella"
-                      className="size-7 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                      onClick={() => setMoveTarget({ id: c.id, title: c.title, folderId: c.folderId ?? null })}
-                    >
-                      <FolderInput className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Elimina corso"
-                      className="size-7 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                      onClick={() => handleDelete(c.id, c.title)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
+                  <RowMenu
+                    label={`Azioni per «${c.title}»`}
+                    items={[
+                      { label: 'Apri', icon: BookOpen, href: `/courses/${c.id}/` },
+                      { label: 'Sposta in una cartella', icon: FolderInput, onSelect: () => setMoveTarget({ id: c.id, title: c.title, folderId: c.folderId ?? null }) },
+                      { label: 'Elimina il corso', icon: Trash2, destructive: true, onSelect: () => void handleDelete(c.id, c.title) },
+                    ]}
+                  />
                 </div>
               </Card>
             ))}
@@ -375,31 +370,15 @@ export default function CoursesPage() {
         }}
       />
 
-      {/* Dialog sposta corso */}
-      <Dialog open={!!moveTarget} onClose={() => setMoveTarget(null)} title="Sposta corso in cartella">
-        {moveTarget && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Scegli la cartella di destinazione per «{moveTarget.title}».
-            </p>
-            <div className="space-y-1">
-              <Label htmlFor="move-folder">Cartella</Label>
-              <Select
-                id="move-folder"
-                defaultValue={moveTarget.folderId ?? ''}
-                onChange={(e) => void handleMove(e.target.value || null)}
-              >
-                <option value="">— Nessuna cartella (radice) —</option>
-                {flatOptions(folders.data ?? []).map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-        )}
-      </Dialog>
+      <MoveFolderDialog
+        open={!!moveTarget}
+        noun="corso"
+        title={moveTarget?.title ?? ''}
+        currentFolderId={moveTarget?.folderId ?? null}
+        folders={folders.data ?? []}
+        onClose={() => setMoveTarget(null)}
+        onMove={handleMove}
+      />
     </>
   );
 }

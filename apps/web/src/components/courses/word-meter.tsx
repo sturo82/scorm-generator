@@ -41,7 +41,7 @@ export function WordMeter({
         <div className={cn('h-full rounded-full transition-all', tone)} style={{ width: `${pct}%` }} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-[11px]">
-        <span className={cn('font-medium', fit.status === 'long' ? 'text-red-700' : fit.status === 'short' ? 'text-amber-700' : fit.status === 'ok' ? 'text-emerald-700' : 'text-muted-foreground')}>
+        <span className={cn('font-medium', fit.status === 'long' ? 'text-red-700 dark:text-red-200' : fit.status === 'short' ? 'text-amber-700 dark:text-amber-200' : fit.status === 'ok' ? 'text-emerald-700 dark:text-emerald-200' : 'text-muted-foreground')}>
           {label}
         </span>
         <span className="tabular-nums text-muted-foreground">

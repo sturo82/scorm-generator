@@ -354,8 +354,7 @@ function ContentBuilder({
   if (!modules.data || modules.data.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Nessun modulo. Torna allo step «Struttura»: puoi generare i moduli dal brief oppure creare una
-        video-lezione da slide.
+        Nessun modulo. Apri la parte «Struttura» di questa scheda: puoi generare moduli e lezioni oppure aggiungerli a mano.
       </p>
     );
   }
@@ -1119,7 +1118,7 @@ function LessonCard({
           <span className="truncate">{lesson.title}</span>
           {lesson.contentStale && (
             <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200"
               title="Il formato o altri parametri sono cambiati dopo la generazione: rigenera i contenuti per applicarli."
             >
               Da rigenerare
@@ -1232,7 +1231,7 @@ function LessonCard({
         })()}
         {blockCount > 0 && lesson.contentStale && (
           <span
-            className="hidden items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 sm:inline-flex"
+            className="hidden items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200 sm:inline-flex"
             title="Il formato o altri parametri sono cambiati dopo la generazione: rigenera i contenuti per applicarli."
           >
             Da rigenerare
@@ -2045,10 +2044,10 @@ function GenerateAvatarVideoDialog({
         </p>
       ) : (
         <div className="space-y-4">
-          <div className="rounded-md border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900">
+          <div className="rounded-md border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
             Il video si paga per minuto generato e sostituisce il concetto testuale, incluso nel
             pacchetto SCORM.
-            <span className="mt-1 block text-amber-800">
+            <span className="mt-1 block text-amber-800 dark:text-amber-200">
               {avatarSource === 'mine'
                 ? 'I tuoi avatar costano meno al minuto di quelli del catalogo.'
                 : 'Gli avatar del catalogo costano di più al minuto: usa un tuo avatar per risparmiare.'}
