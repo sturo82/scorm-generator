@@ -121,7 +121,7 @@ export function CoverFramer({
               className="pointer-events-none absolute inset-x-0 border-y-2 border-white/90"
               style={{ top: `${topFrac * 100}%`, height: `${windowFrac * 100}%` }}
             >
-              <span className="absolute left-1/2 top-1 -translate-x-1/2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-800">
+              <span className="absolute left-1/2 top-1 -translate-x-1/2 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-neutral-800">
                 Visibile nel corso
               </span>
             </div>

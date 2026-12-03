@@ -190,7 +190,7 @@ export function StockPhotoPicker({
                   <img src={photo.thumbUrl} alt={photo.alt} loading="lazy" className="size-full object-cover" />
                 </div>
                 <div className="p-1.5">
-                  <p className="line-clamp-1 text-[11px] text-muted-foreground">
+                  <p className="line-clamp-1 text-xs text-muted-foreground">
                     Foto di{' '}
                     {photo.authorUrl ? (
                       <a

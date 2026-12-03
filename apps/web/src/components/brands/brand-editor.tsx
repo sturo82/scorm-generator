@@ -275,7 +275,7 @@ export function BrandEditor({ initial, onSubmit, saving, onUploadLogo, uploading
             </p>
             <div className="flex items-center gap-2">
               <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+                className="rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide"
                 style={{ color: 'var(--acc)', background: 'color-mix(in srgb, var(--acc) 14%, transparent)' }}
               >
                 Accento

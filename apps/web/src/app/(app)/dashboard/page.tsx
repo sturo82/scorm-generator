@@ -318,7 +318,7 @@ function Stat(props: {
           <div className="text-2xl font-bold tabular-nums tracking-tight">
             {props.loading || props.value === undefined ? <Skeleton className="h-8 w-12" /> : fmt(props.value)}
           </div>
-          <div className="line-clamp-2 min-h-8 text-[11px] leading-4 text-muted-foreground">{props.hint}</div>
+          <div className="line-clamp-2 min-h-8 text-xs leading-4 text-muted-foreground">{props.hint}</div>
         </CardContent>
       </Card>
     </Link>
@@ -389,12 +389,12 @@ function CourseTile({ course: c, showCredits, showAuthor }: { course: DashboardC
           )}
           <div className="absolute left-2 top-2 flex gap-1.5">
             {c.generating && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground shadow">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground shadow">
                 <Loader2 className="size-3 motion-safe:animate-spin" /> In generazione
               </span>
             )}
             {!c.generating && c.needsAttention && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-medium text-white shadow">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-white shadow">
                 <AlertTriangle className="size-3" /> Da completare
               </span>
             )}
@@ -409,13 +409,13 @@ function CourseTile({ course: c, showCredits, showAuthor }: { course: DashboardC
             <h3 className="font-semibold leading-snug [overflow-wrap:anywhere]" title={c.title}>{c.title}</h3>
             <p className="line-clamp-1 text-xs text-muted-foreground">{c.description || 'Nessuna descrizione'}</p>
             {showAuthor && (
-              <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <UserSquare2 className="size-3" /> {c.createdByName ? `Di ${c.createdByName}` : 'Autore non registrato'}
               </p>
             )}
           </div>
           <div>
-            <div className="mb-1 flex justify-between text-[11px] text-muted-foreground">
+            <div className="mb-1 flex justify-between text-xs text-muted-foreground">
               <span>
                 {c.lessonsReady} di {c.lessons} lezioni pronte
               </span>
@@ -425,7 +425,7 @@ function CourseTile({ course: c, showCredits, showAuthor }: { course: DashboardC
               <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
             </div>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Video className="size-3" /> {c.videos} video
             </span>
@@ -456,7 +456,7 @@ function CourseTab({ active, onClick, label, count }: { active: boolean; onClick
       )}
     >
       {label}
-      <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', active ? 'bg-primary/10 text-primary' : 'bg-background/60')}>{count}</span>
+      <span className={cn('rounded-full px-1.5 text-xs tabular-nums', active ? 'bg-primary/10 text-primary' : 'bg-background/60')}>{count}</span>
     </button>
   );
 }

@@ -302,12 +302,7 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
     icon: Route,
     render: () => <CourseBuilder courseId={courseId} mode="content" part="path" />,
   };
-  const contentSections: SubSection[] = slidesImportId
-    ? [...avatarContentSections({ courseId, importId: slidesImportId, staleClips: slideChanges.data?.clips.slides }), ...(hasStructure ? [lessonsSection, testsSection] : []), structureSection]
-    : hasStructure
-      ? [pathSection, lessonsSection, testsSection, structureSection]
-      : [structureSection];
-  const lookSections: SubSection[] = [
+  const allLookSections: SubSection[] = [
     ...(slidesImportId ? avatarLookSections({ courseId, importId: slidesImportId }) : []),
     {
       id: 'cover',
@@ -487,6 +482,14 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
       ),
     },
   ];
+  // «Informazioni e obiettivi» e «Fonti» riguardano ciò che il corso dice, non come appare: stanno in Contenuti.
+  const lookSections = allLookSections.filter((x) => x.id !== 'info' && x.id !== 'sources');
+  const materialSections = allLookSections.filter((x) => x.id === 'info' || x.id === 'sources');
+  const contentSections: SubSection[] = slidesImportId
+    ? [...avatarContentSections({ courseId, importId: slidesImportId, staleClips: slideChanges.data?.clips.slides }), ...(hasStructure ? [lessonsSection, testsSection] : []), structureSection, ...materialSections]
+    : hasStructure
+      ? [pathSection, lessonsSection, testsSection, structureSection, ...materialSections]
+      : [structureSection, ...materialSections];
   const publishSections: SubSection[] = [
     {
       id: 'export',

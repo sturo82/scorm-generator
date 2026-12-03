@@ -10,21 +10,32 @@ export interface NavItem {
   requiresRole?: AppUserRole;
   /** Mostrata solo se i crediti sono abilitati sull'installazione. */
   requiresWallet?: boolean;
+  /** Gruppo di appartenenza nella sidebar. */
+  group: NavGroup;
 }
+
+export type NavGroup = 'start' | 'create' | 'library' | 'account';
+
+export const NAV_GROUP_LABEL: Record<NavGroup, string | null> = {
+  start: null,
+  create: 'Contenuti',
+  library: 'Materiali',
+  account: 'Account',
+};
 
 /** Voci di navigazione principali dell'area applicativa. */
 export const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/courses', label: 'Corsi', icon: BookOpen },
-  { href: '/knowledge', label: 'Knowledge', icon: Database },
-  { href: '/videos', label: 'Video', icon: Video },
-  { href: '/podcasts', label: 'Podcast', icon: Mic },
-  { href: '/brands', label: 'Brand', icon: Palette },
-  { href: '/usage', label: 'Utilizzo', icon: Gauge },
-  { href: '/wallet', label: 'Wallet', icon: Wallet, requiresWallet: true },
-  { href: '/audit', label: 'Audit', icon: ScrollText },
-  { href: '/help', label: 'Guida', icon: LifeBuoy },
-  { href: '/settings', label: 'Impostazioni', icon: Settings },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'start' },
+  { href: '/courses', label: 'Corsi', icon: BookOpen, group: 'create' },
+  { href: '/knowledge', label: 'Knowledge', icon: Database, group: 'library' },
+  { href: '/videos', label: 'Video', icon: Video, group: 'create' },
+  { href: '/podcasts', label: 'Podcast', icon: Mic, group: 'create' },
+  { href: '/brands', label: 'Brand', icon: Palette, group: 'library' },
+  { href: '/usage', label: 'Utilizzo', icon: Gauge, group: 'account' },
+  { href: '/wallet', label: 'Wallet', icon: Wallet, requiresWallet: true, group: 'account' },
+  { href: '/audit', label: 'Audit', icon: ScrollText, group: 'account' },
+  { href: '/help', label: 'Guida', icon: LifeBuoy, group: 'account' },
+  { href: '/settings', label: 'Impostazioni', icon: Settings, group: 'account' },
 ];
 
 /** Gerarchia ruoli per il gating cosmetico della nav. */

@@ -78,7 +78,7 @@ export function CourseSourcesPanel({ courseId }: { courseId: string }) {
         <Card className="border-dashed">
           <CardContent className="py-12 text-center text-muted-foreground">
             Questo corso non ha fonti dedicate. Le fonti si creano generando il corso da un
-            argomento, oppure caricando documenti nella parte «Informazioni e obiettivi» della scheda Aspetto.
+            argomento, oppure caricando documenti nella parte «Informazioni e obiettivi» di questa stessa scheda Contenuti.
           </CardContent>
         </Card>
       )}

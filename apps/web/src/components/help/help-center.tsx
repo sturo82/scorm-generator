@@ -238,12 +238,12 @@ function GuideCard({ guide, open, onToggle, onOpen }: { guide: HelpGuide; open: 
           </span>
           <span className="hidden shrink-0 items-center gap-1.5 sm:flex">
             {guide.time && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 <Clock className="size-3" aria-hidden /> {guide.time}
               </span>
             )}
             {guide.cost === 'credits' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-medium text-sky-900 dark:bg-sky-400/15 dark:text-sky-200">
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-400/15 dark:text-sky-200">
                 <Coins className="size-3" aria-hidden /> Usa crediti
               </span>
             )}

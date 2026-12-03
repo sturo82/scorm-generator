@@ -402,7 +402,7 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
                     style={{ left: crop.left, top: crop.top, width: crop.width, height: crop.height, filter: avatarLookFilter(look) }}
                   />
                   {warm && <div aria-hidden className="pointer-events-none absolute inset-0" style={warm} />}
-                  <span className="pointer-events-none absolute inset-x-0 bottom-1 mx-auto w-fit rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="pointer-events-none absolute inset-x-0 bottom-1 mx-auto w-fit rounded-full bg-black/60 px-2 py-0.5 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100">
                     <Move className="mr-1 inline size-3" /> trascina
                   </span>
                 </div>
@@ -463,9 +463,9 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
                     // eslint-disable-next-line @next/next/no-img-element -- miniatura
                     <img src={t} alt="" className="size-full object-cover" />
                   ) : (
-                    <span className="grid size-full place-items-center text-[10px] text-muted-foreground">Slide {c.index}</span>
+                    <span className="grid size-full place-items-center text-xs text-muted-foreground">Slide {c.index}</span>
                   )}
-                  <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[10px] text-white">{c.index}</span>
+                  <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-xs text-white">{c.index}</span>
                   {custom && <span className="absolute right-0.5 top-0.5 size-2 rounded-full bg-primary" title="Inquadratura personalizzata" />}
                 </button>
               );
@@ -603,7 +603,7 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
               <input type="checkbox" className="size-4 accent-[hsl(var(--primary))]" checked={effLook.shadow} onChange={(e) => setLook({ shadow: e.target.checked })} />
             </label>
             <Range label="Zoom sul volto" value={Math.round(effFrame.zoom * 100)} min={100} max={250} step={5} def={100} unit="%" onChange={(v) => setFrame({ zoom: v / 100 })} />
-            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Hand className="size-3.5" /> Trascina l&apos;avatar nell&apos;anteprima per centrare il volto.
               {(effFrame.x !== 50 || effFrame.y !== 22) && (
                 <button type="button" className="ml-auto underline" onClick={() => setFrame({ x: 50, y: 22 })}>
@@ -651,7 +651,7 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
               track="linear-gradient(90deg,#60a5fa,#e5e7eb,#fb923c)"
               onChange={(v) => setLook({ warmth: v })}
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Corregge luce e colori del video dell&apos;avatar. Non recupera un video sfocato o rumoroso.
             </p>
           </Section>
@@ -815,7 +815,7 @@ function Range(props: {
         className="h-1.5 w-full cursor-pointer appearance-none rounded-full accent-[hsl(var(--primary))]"
         style={{ background: props.track ?? 'hsl(var(--muted))' }}
       />
-      {props.hint && <p className="text-[11px] text-muted-foreground">{props.hint}</p>}
+      {props.hint && <p className="text-xs text-muted-foreground">{props.hint}</p>}
     </div>
   );
 }

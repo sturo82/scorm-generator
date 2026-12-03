@@ -1,12 +1,12 @@
 'use client';
-
 import * as React from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /**
- * Dialog modale leggero e accessibile: overlay, chiusura con Esc e click fuori,
- * focus-trap minimale. Senza dipendenze esterne.
+ * Dialog modale su Radix: focus trap, blocco dello scroll, chiusura con Esc e click fuori,
+ * ripristino del focus all'elemento che l'ha aperto. Il corpo scorre se il contenuto è alto.
  */
 const DIALOG_SIZE: Record<string, string> = {
   md: 'max-w-md',
@@ -28,27 +28,25 @@ export function Dialog({
   /** Larghezza massima del dialog. 'md' default; 'xl' per gli editor con anteprima. */
   size?: 'md' | 'lg' | 'xl';
 }) {
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-black/50 animate-fade-in" onClick={onClose} aria-hidden />
-      <div className={`relative z-10 w-full ${DIALOG_SIZE[size]} rounded-xl border bg-card p-6 shadow-float animate-slide-up`}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <Button variant="ghost" size="icon" aria-label="Chiudi" onClick={onClose}>
-            <X className="size-4" />
-          </Button>
-        </div>
-        {children}
-      </div>
-    </div>
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 animate-fade-in" />
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SIZE[size]} rounded-xl border bg-card p-6 shadow-float focus:outline-none`}
+        >
+          <div className="mb-4 flex shrink-0 items-center justify-between gap-2">
+            <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Close asChild>
+              <Button variant="ghost" size="icon" aria-label="Chiudi">
+                <X className="size-4" />
+              </Button>
+            </DialogPrimitive.Close>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

@@ -45,6 +45,7 @@ export function CourseDetailClient() {
   return (
     <>
       <PageHeader
+        breadcrumb={[{ label: 'Corsi', href: '/courses' }, { label: course.data.title }]}
         title={course.data.title}
         description={slidesImportId ? 'Rivedi il video, correggi i copioni e pubblica.' : 'Guarda il corso, modifica le lezioni e pubblica.'}
         actions={

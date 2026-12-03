@@ -557,7 +557,7 @@ function StepScripts({
           ].map(([label, list]) =>
             (list as typeof readyCourse).length === 0 ? null : (
               <div key={label as string}>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label as string}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label as string}</p>
                 <ul>
                   {(list as typeof readyCourse).map((d) => (
                     <li key={d.id}>
@@ -925,7 +925,7 @@ function CardEditor({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- anteprima firmata */}
                     <img src={t.imageUrl} alt={`Slide ${t.index}`} className="aspect-video w-full object-cover" />
-                    <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[10px] text-white">{t.index}</span>
+                    <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-xs text-white">{t.index}</span>
                   </button>
                 ))}
               </div>
@@ -986,7 +986,7 @@ function CardEditor({
                       muted
                       className="aspect-video w-full rounded-md bg-black"
                     />
-                    <p className="text-[11px] text-muted-foreground">Anteprima del fotogramma scelto.</p>
+                    <p className="text-xs text-muted-foreground">Anteprima del fotogramma scelto.</p>
                   </div>
                 </div>
               </div>
@@ -1145,8 +1145,8 @@ const avatars = useVideoAvatars(courseId, !started, { source });
                       // eslint-disable-next-line @next/next/no-img-element -- anteprima remota
                       <img src={a.previewUrl} alt="" className="aspect-square w-full object-cover" />
                     )}
-                    <span className="block truncate px-1 pt-0.5 text-[11px]">{a.name}</span>
-                    <span className="block truncate px-1 pb-0.5 text-[10px] text-muted-foreground">
+                    <span className="block truncate px-1 pt-0.5 text-xs">{a.name}</span>
+                    <span className="block truncate px-1 pb-0.5 text-xs text-muted-foreground">
                       {heygenAvatarTypeLabel({ source: a.source, groupType: a.groupType })}
                     </span>
                     {avatarId === a.id && <Check className="absolute right-1 top-1 size-4 rounded-full bg-primary p-0.5 text-primary-foreground" />}
@@ -1167,7 +1167,7 @@ const avatars = useVideoAvatars(courseId, !started, { source });
               <p className="flex h-9 items-center rounded-md border bg-muted/40 px-2">
                 {selected ? heygenAvatarTypeLabel({ source: selected.source, groupType: selected.groupType }) : 'Scegli un avatar'}
               </p>
-              <span className="block text-[11px] text-muted-foreground">Riconosciuto dall&apos;avatar scelto: determina la tariffa al minuto.</span>
+              <span className="block text-xs text-muted-foreground">Riconosciuto dall&apos;avatar scelto: determina la tariffa al minuto.</span>
             </div>
             <label className="space-y-1 text-sm">
               <span className="font-medium">Qualità (engine)</span>
@@ -1183,7 +1183,7 @@ const avatars = useVideoAvatars(courseId, !started, { source });
                   </option>
                 ))}
               </select>
-              <span className="block text-[11px] text-muted-foreground">Solo le qualità disponibili per questo avatar; di partenza la più economica.</span>
+              <span className="block text-xs text-muted-foreground">Solo le qualità disponibili per questo avatar; di partenza la più economica.</span>
             </label>
             <label className="space-y-1 text-sm">
               <span className="font-medium">Voce</span>
@@ -1195,7 +1195,7 @@ const avatars = useVideoAvatars(courseId, !started, { source });
                   </option>
                 ))}
               </select>
-              <span className="block text-[11px] text-muted-foreground">Se l&apos;avatar non ha una voce, scegline una italiana.</span>
+              <span className="block text-xs text-muted-foreground">Se l&apos;avatar non ha una voce, scegline una italiana.</span>
             </label>
           </div>
 
@@ -1710,7 +1710,7 @@ function StepLesson({
             <ul className="space-y-1 text-sm">
               {view.parts.map((p) => (
                 <li key={p.id} className="flex items-center gap-2">
-                  <span className={cn('grid size-4 place-items-center rounded-full text-[10px]', p.done ? 'bg-primary text-primary-foreground' : 'border')}>
+                  <span className={cn('grid size-4 place-items-center rounded-full text-xs', p.done ? 'bg-primary text-primary-foreground' : 'border')}>
                     {p.done ? '✓' : ''}
                   </span>
                   {p.title}
@@ -1985,7 +1985,7 @@ function LayoutEditor({
                           // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
                           <img src={img} alt={`Slide ${i}`} className="w-full rounded" />
                         ) : (
-                          <div className="grid aspect-video w-full place-items-center rounded bg-muted p-2 text-center text-[11px]">
+                          <div className="grid aspect-video w-full place-items-center rounded bg-muted p-2 text-center text-xs">
                             {extraTitles[i] ?? `Slide ${i}`}
                           </div>
                         )}
@@ -2159,13 +2159,13 @@ function DirectionEditor({
                       // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
                       <img src={img} alt={`Slide ${i}`} className="w-full" />
                     ) : (
-                      <div className="grid aspect-video w-full place-items-center p-2 text-center text-[11px]">
+                      <div className="grid aspect-video w-full place-items-center p-2 text-center text-xs">
                         {extraTitles[i] ?? `Slide ${i}`}
                       </div>
                     )}
                     {circle && <AvatarDot pos={corner} custom={Boolean(slidePositions[key])} small={shot === 'mini'} />}
                     {!circle && (
-                      <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
+                      <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
                         {SHOTS.find((x) => x.id === shot)?.label}
                       </span>
                     )}

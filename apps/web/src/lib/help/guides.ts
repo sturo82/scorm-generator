@@ -570,8 +570,8 @@ export const HELP_GUIDES: HelpGuide[] = [
         head: ['Scheda', 'Cosa trovi'],
         rows: [
           ['**Panoramica**', 'A che punto è il lavoro. Per un corso, moduli e lezioni con lo stato (**Da scrivere**, **Da rigenerare**, **Pronta**, **Approvata**) e **Modifica** su ognuna. Per un video con avatar, copioni, clip e montaggio.'],
-          ['**Contenuti**', 'Le lezioni, i test e la struttura del corso. Per un video con avatar, anche linea del tempo, copioni e clip.'],
-          ['**Aspetto**', 'Informazioni e obiettivi, fonti, copertina, brand, docente, stile e voce. Per un video con avatar, anche la regia.'],
+          ['**Contenuti**', 'Le lezioni, i test, la struttura, le informazioni e obiettivi e le fonti del corso. Per un video con avatar, anche linea del tempo, copioni e clip.'],
+          ['**Aspetto**', 'Copertina, brand, docente, stile e voce. Per un video con avatar, anche la regia.'],
           ['**Anteprima**', 'Il risultato come lo vedrà chi lo segue.'],
           ['**Pubblica**', 'Esportazione SCORM per i corsi, MP4 per i video della libreria, feed per i podcast, e i crediti usati.'],
         ],
@@ -669,10 +669,10 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'steps',
         title: '2. Applicarla a un corso di testo',
         items: [
-          { text: 'Apri il corso → scheda **Aspetto** → **Informazioni e obiettivi**.' },
+          { text: 'Apri il corso → scheda **Contenuti** → **Informazioni e obiettivi**.' },
           { text: 'In **Documenti knowledge per la generazione** spunta i documenti da usare, o caricane di nuovi nel riquadro: si selezionano da soli.', detail: 'Se non ne selezioni nessuno, la generazione usa tutta la knowledge pertinente del tuo account, non solo le fonti del corso: la pagina te lo segnala.' },
           { text: 'Salva, poi vai in **Contenuti** e premi **Rigenera** sulle lezioni che vuoi rifare (o **Genera tutti i contenuti**).', detail: 'Le lezioni già scritte non cambiano da sole: la nuova knowledge vale per le prossime generazioni.' },
-          { text: 'Nella scheda **Aspetto** → **Fonti del corso** puoi scaricare, eliminare o riprocessare le fonti.', detail: 'Eliminare una fonte la toglie dalle future rigenerazioni; il contenuto già generato resta com’è.' },
+          { text: 'Nella scheda **Contenuti** → **Fonti del corso** puoi scaricare, eliminare o riprocessare le fonti.', detail: 'Eliminare una fonte la toglie dalle future rigenerazioni; il contenuto già generato resta com’è.' },
         ],
       },
       {

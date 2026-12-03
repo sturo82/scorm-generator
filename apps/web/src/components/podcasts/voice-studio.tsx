@@ -514,7 +514,7 @@ function DesignForm({
         ) : (
           <p className="text-xs leading-relaxed">{description}</p>
         )}
-        <p className="text-[11px] text-muted-foreground">{description.length}/500 caratteri · in inglese perché il modello la capisce meglio; la voce parlerà {PODCAST_LANGUAGES.find((l) => l.code === language)?.label.toLowerCase()}.</p>
+        <p className="text-xs text-muted-foreground">{description.length}/500 caratteri · in inglese perché il modello la capisce meglio; la voce parlerà {PODCAST_LANGUAGES.find((l) => l.code === language)?.label.toLowerCase()}.</p>
       </div>
     </div>
   );

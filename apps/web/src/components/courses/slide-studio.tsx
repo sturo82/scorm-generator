@@ -206,20 +206,20 @@ export function StudioScripts({
                     // eslint-disable-next-line @next/next/no-img-element -- anteprima remota
                     <img src={thumb} alt={`Slide ${d.index}`} className="size-full object-cover" />
                   ) : (
-                    <div className="grid size-full place-items-center p-2 text-center text-[11px] text-muted-foreground">{d.extra?.title ?? `Slide ${d.index}`}</div>
+                    <div className="grid size-full place-items-center p-2 text-center text-xs text-muted-foreground">{d.extra?.title ?? `Slide ${d.index}`}</div>
                   )}
                   {clip?.clipUrl && playing !== d.index && !needs && (
                     <button
                       type="button"
                       onClick={() => setPlaying(d.index)}
-                      className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[11px] text-white hover:bg-black/85"
+                      className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-xs text-white hover:bg-black/85"
                       aria-label={`Guarda la clip della slide ${d.index}`}
                     >
                       <Play className="size-3" /> clip
                     </button>
                   )}
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-medium">{isVideo ? 'Video' : 'Slide'} {d.index}</span>
                   <span className={cn('rounded-full px-2 py-0.5 font-medium', status.tone)}>{status.label}</span>
                 </div>
@@ -294,7 +294,7 @@ function TimingNote({
 }) {
   const bad = !needs && t && (t.mode === 'freeze' || t.mode === 'cut');
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
       {t && !needs && (
         <span
           className={cn(
@@ -313,7 +313,7 @@ function TimingNote({
         </span>
       )}
       {(outOfRange || bad) && (
-        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={onFit} disabled={fitting}>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={onFit} disabled={fitting}>
           {fitting ? <Loader2 className="size-3 animate-spin" /> : <Wand2 className="size-3" />} {bad ? 'Ritara sulla durata' : 'Adatta alla durata'}
         </Button>
       )}

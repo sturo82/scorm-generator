@@ -73,7 +73,7 @@ export function UpdatingOverlay() {
           <div className="h-full w-1/3 animate-indeterminate rounded-full bg-gradient-to-r from-primary/40 via-primary to-primary/40" />
         </div>
 
-        <p className="mt-4 text-[11px] uppercase tracking-widest text-muted-foreground/70">
+        <p className="mt-4 text-xs uppercase tracking-widest text-muted-foreground/70">
           by Knowkube
         </p>
       </div>

@@ -169,20 +169,6 @@
     font-family: var(--font-sans);
     font-feature-settings: 'cv11', 'ss01';
     letter-spacing: -0.009em;
-    /* Sfondo premium: due veli di gradiente radiale (angoli opposti) tinti dal
-       brand, più stabili e "profondi" di un singolo velo. Fissi allo scroll. */
-    background-image:
-      radial-gradient(
-        1100px 560px at 100% -8%,
-        hsl(var(--app-gradient-a) / 0.75),
-        transparent 58%
-      ),
-      radial-gradient(
-        900px 520px at -6% 102%,
-        hsl(var(--brand-glow) / 0.10),
-        transparent 60%
-      );
-    background-attachment: fixed;
   }
   h1, h2, h3 {
     letter-spacing: -0.02em;

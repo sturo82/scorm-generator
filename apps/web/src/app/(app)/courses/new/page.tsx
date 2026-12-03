@@ -521,7 +521,7 @@ export default function NewCoursePage() {
                       >
                         <span className="flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold">{o.label}</span>
-                          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{o.duration}</span>
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{o.duration}</span>
                         </span>
                         <span className="text-xs text-muted-foreground">{o.summary}</span>
                         <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs">
@@ -529,7 +529,7 @@ export default function NewCoursePage() {
                             <li key={t}>{t}</li>
                           ))}
                         </ul>
-                        <span className="mt-1 text-[11px] text-muted-foreground">{o.video}</span>
+                        <span className="mt-1 text-xs text-muted-foreground">{o.video}</span>
                       </button>
                     ))}
                   </div>

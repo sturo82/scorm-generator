@@ -636,7 +636,7 @@ function AssessmentManager({
                   </div>
                   <div className="flex items-center gap-2">
                     {orphan && (
-                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-950 dark:bg-amber-400/20 dark:text-amber-200">
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-950 dark:bg-amber-400/20 dark:text-amber-200">
                         da sistemare
                       </span>
                     )}
@@ -1118,7 +1118,7 @@ function LessonCard({
           <span className="truncate">{lesson.title}</span>
           {lesson.contentStale && (
             <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200"
               title="Il formato o altri parametri sono cambiati dopo la generazione: rigenera i contenuti per applicarli."
             >
               Da rigenerare
@@ -1222,7 +1222,7 @@ function LessonCard({
                 : 'Lezione incentrata su un video (video-first)';
           return (
             <span
-              className="hidden items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary sm:inline-flex"
+              className="hidden items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary sm:inline-flex"
               title={title}
             >
               <UserRound className="size-3" /> {label}
@@ -1231,7 +1231,7 @@ function LessonCard({
         })()}
         {blockCount > 0 && lesson.contentStale && (
           <span
-            className="hidden items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200 sm:inline-flex"
+            className="hidden items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200 sm:inline-flex"
             title="Il formato o altri parametri sono cambiati dopo la generazione: rigenera i contenuti per applicarli."
           >
             Da rigenerare
@@ -2121,12 +2121,12 @@ function GenerateAvatarVideoDialog({
                             </div>
                           )}
                           {a.id === avatarId && (
-                            <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                            <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                               ✓
                             </span>
                           )}
                         </div>
-                        <span className="truncate px-1.5 py-1 text-[11px] font-medium">{a.name}</span>
+                        <span className="truncate px-1.5 py-1 text-xs font-medium">{a.name}</span>
                       </button>
                     ))}
                   </div>
@@ -2390,7 +2390,7 @@ function VideoLibraryDialog({
                     <Video className="size-8 text-primary/40" />
                   </div>
                 )}
-                <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">
+                <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">
                   {sourceLabel[v.source] ?? v.source}
                 </span>
               </div>

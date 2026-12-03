@@ -482,7 +482,7 @@ export function NewFromVideos({
                       className="size-full object-contain"
                       id={`vid-${it.id}`}
                     />
-                    <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 text-[11px] font-semibold text-white">{i + 1}</span>
+                    <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 text-xs font-semibold text-white">{i + 1}</span>
                   </div>
                   <p className="truncate text-xs text-muted-foreground" title={it.file.name}>
                     <Film className="mr-1 inline size-3" />
@@ -565,7 +565,7 @@ export function NewFromVideos({
                         className="w-full rounded-md border bg-background p-2 text-sm"
                         aria-label={`Indicazione per il video ${i + 1}`}
                       />
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         L&apos;AI segue la tua indicazione, guarda il video e scrive circa {b.target} parole.
                       </p>
                     </div>
@@ -720,7 +720,7 @@ function ChapterRange({
             <div
               key={s.id}
               className={cn(
-                'absolute inset-y-0 flex items-center justify-center overflow-hidden text-[10px] font-semibold',
+                'absolute inset-y-0 flex items-center justify-center overflow-hidden text-xs font-semibold',
                 s.id === item.id ? 'bg-primary text-primary-foreground' : 'bg-primary/25 text-foreground',
               )}
               style={{ left: `${(t.start / d) * 100}%`, width: `${Math.max(1.5, ((t.end - t.start) / d) * 100)}%` }}
@@ -737,7 +737,7 @@ function ChapterRange({
               <span className="text-muted-foreground">{k === 'start' ? 'Inizio' : 'Fine'}</span>
               <button
                 type="button"
-                className="text-[11px] text-primary underline-offset-2 hover:underline disabled:opacity-50"
+                className="text-xs text-primary underline-offset-2 hover:underline disabled:opacity-50"
                 disabled={disabled}
                 onClick={() => {
                   const t = round1(player()?.currentTime ?? 0);
@@ -830,7 +830,7 @@ function AudioChoice({
         ))}
       </div>
       {hasAudio === null && (
-        <button type="button" className="text-[11px] text-muted-foreground underline" disabled={disabled} onClick={() => onHasAudio(false)}>
+        <button type="button" className="text-xs text-muted-foreground underline" disabled={disabled} onClick={() => onHasAudio(false)}>
           Non so se ha l&apos;audio: è un video senza audio
         </button>
       )}

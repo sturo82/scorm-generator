@@ -125,8 +125,8 @@ export function SlideAvatarPicker({
                   // eslint-disable-next-line @next/next/no-img-element -- anteprima remota
                   <img src={a.previewUrl} alt="" className="aspect-square w-full object-cover" />
                 )}
-                <span className="block truncate px-1 pt-0.5 text-[11px]">{a.name}</span>
-                <span className="block truncate px-1 pb-0.5 text-[10px] text-muted-foreground">
+                <span className="block truncate px-1 pt-0.5 text-xs">{a.name}</span>
+                <span className="block truncate px-1 pb-0.5 text-xs text-muted-foreground">
                   {heygenAvatarTypeLabel({ source: a.source, groupType: a.groupType })}
                 </span>
                 {avatarId === a.id && <Check className="absolute right-1 top-1 size-4 rounded-full bg-primary p-0.5 text-primary-foreground" />}
@@ -177,7 +177,7 @@ export function SlideAvatarPicker({
               </option>
             ))}
           </select>
-          <span className="block text-[11px] text-muted-foreground">Solo le qualità disponibili per questo tipo di avatar; di partenza la più economica.</span>
+          <span className="block text-xs text-muted-foreground">Solo le qualità disponibili per questo tipo di avatar; di partenza la più economica.</span>
         </label>
         <label className="space-y-1 text-sm">
           <span className="font-medium">Voce</span>
@@ -190,7 +190,7 @@ export function SlideAvatarPicker({
               </option>
             ))}
           </select>
-          <span className="block text-[11px] text-muted-foreground">Se l&apos;avatar non ha una voce, scegline una nella lingua del corso.</span>
+          <span className="block text-xs text-muted-foreground">Se l&apos;avatar non ha una voce, scegline una nella lingua del corso.</span>
         </label>
       </div>
     </div>

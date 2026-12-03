@@ -154,7 +154,7 @@ export function ImageHotspotEditor({
                   e.stopPropagation();
                   setSelected(h.id);
                 }}
-                className={`absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-[11px] font-bold text-white shadow ${
+                className={`absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-bold text-white shadow ${
                   selected === h.id ? 'ring-2 ring-primary' : ''
                 }`}
                 style={{ left: `${h.x * 100}%`, top: `${h.y * 100}%`, background: 'var(--brand-primary, #4f46e5)' }}

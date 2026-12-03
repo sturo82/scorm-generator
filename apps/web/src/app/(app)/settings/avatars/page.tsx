@@ -391,7 +391,7 @@ export default function AvatarsSettingsPage() {
                             </div>
                           )}
                           {(!st.usable || g.kind === 'digital_twin') && (
-                            <span className={cn('absolute inset-x-0 bottom-0 truncate px-1.5 py-0.5 text-center text-[10px] font-medium', TONE[st.tone])}>
+                            <span className={cn('absolute inset-x-0 bottom-0 truncate px-1.5 py-0.5 text-center text-xs font-medium', TONE[st.tone])}>
                               {st.label}
                             </span>
                           )}
@@ -405,7 +405,7 @@ export default function AvatarsSettingsPage() {
                           <p className="truncate text-xs font-medium" title={g.name}>
                             {g.name}
                           </p>
-                          <p className="truncate text-[10px] text-muted-foreground">{KIND_LABEL[g.kind]}</p>
+                          <p className="truncate text-xs text-muted-foreground">{KIND_LABEL[g.kind]}</p>
                         </div>
                       </button>
                     </li>

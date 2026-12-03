@@ -38,8 +38,22 @@ export function ResourceTabs<T extends ResourceTabId>({
   onChange: (id: T) => void;
   label: string;
 }) {
+  const listRef = React.useRef<HTMLDivElement>(null);
+  // Frecce, Home e End spostano la selezione (pattern WAI-ARIA tabs, attivazione automatica).
+  function onKeyDown(e: React.KeyboardEvent) {
+    const i = tabs.findIndex((t) => t.id === value);
+    let next = -1;
+    if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    onChange(tabs[next]!.id);
+    listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  }
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1">
+    <div ref={listRef} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1">
       {tabs.map((t) => {
         const def = RESOURCE_TABS[t.id];
         return (
@@ -47,7 +61,9 @@ export function ResourceTabs<T extends ResourceTabId>({
             key={t.id}
             type="button"
             role="tab"
+            id={`tab-${t.id}`}
             aria-selected={value === t.id}
+            tabIndex={value === t.id ? 0 : -1}
             onClick={() => onChange(t.id)}
             className={cn(
               'flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -55,7 +71,7 @@ export function ResourceTabs<T extends ResourceTabId>({
             )}
           >
             <def.icon className="size-4" aria-hidden /> {t.label ?? def.label}
-            {t.badge ? <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white">{t.badge}</span> : null}
+            {t.badge ? <span className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold tabular-nums text-white">{t.badge}</span> : null}
           </button>
         );
       })}
@@ -86,9 +102,8 @@ export function ResourceSummary({
   actions?: React.ReactNode;
 }) {
   return (
-    <Card className="relative overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-emerald-300 to-sky-300" />
-      <CardContent className="flex flex-col gap-4 p-4 pt-5 sm:flex-row sm:items-center">
+    <Card>
+      <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
         <div className="shrink-0">{lead}</div>
         <div className="min-w-0 flex-1 space-y-2">
           {(badge || status) && (
@@ -203,7 +218,7 @@ export function SubSections({
               <sec.icon className="size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1">{sec.label}</span>
               {sec.badge !== undefined && sec.badge !== null && sec.badge !== '' && (
-                <span className="shrink-0 rounded-full bg-amber-500/90 px-1.5 text-[10px] font-semibold text-white">{sec.badge}</span>
+                <span className="shrink-0 rounded-full bg-amber-500/90 px-1.5 text-xs font-semibold text-white">{sec.badge}</span>
               )}
             </button>
           );

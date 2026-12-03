@@ -325,10 +325,10 @@ export default function CoursesPage() {
                 </Link>
                 <div className="mt-auto flex items-center justify-between px-3 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{c.language}</span>
+                    <span className="text-xs uppercase tracking-wide text-muted-foreground">{c.language}</span>
                     {/* Quando si cerca, mostra dove si trova il corso. */}
                     {q && c.folderId && (
-                      <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      <span className="rounded bg-accent px-1.5 py-0.5 text-xs text-muted-foreground">
                         {folderName(c.folderId)}
                       </span>
                     )}

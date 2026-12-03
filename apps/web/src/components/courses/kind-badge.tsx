@@ -26,7 +26,7 @@ export function CourseKindBadge({ kind = 'study', className, solid = false }: { 
     <span
       title={k.hint}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+        'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
         solid ? 'bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 shadow-md ring-1 ring-black/15 dark:bg-slate-900 dark:text-slate-50 dark:ring-white/20' : k.tone,
         className,
       )}
@@ -45,7 +45,7 @@ export function VideoKindBadge({ source, avatar, className }: { source: string; 
     <span
       title={avatar ? 'Video creato con un avatar da slide o da video' : source === 'upload' ? 'Video caricato da te' : 'Video collegato da una piattaforma esterna'}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+        'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
         avatar ? 'bg-violet-600 text-white' : 'bg-black/70 text-white',
         className,
       )}

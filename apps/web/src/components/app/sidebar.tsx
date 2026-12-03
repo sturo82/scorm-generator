@@ -2,16 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import * as React from 'react';
+import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { NAV_ITEMS, ROLE_RANK } from './nav-items';
+import { NAV_GROUP_LABEL, NAV_ITEMS, ROLE_RANK, type NavGroup } from './nav-items';
 import { AppBrand } from './app-brand';
 import { getSession } from '@/lib/auth';
 import { useWallet, useWalletPreparing } from '@/lib/api/hooks';
 import type { AppUserRole } from '@/lib/api/types';
 
 /** Contenuto della navigazione, condiviso tra sidebar desktop e drawer mobile. */
-export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const pathname = usePathname();
   // Gating cosmetico: nasconde le voci che richiedono un ruolo superiore a
   // quello dell'utente corrente. L'enforcement reale è server-side.
@@ -23,93 +24,122 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const items = NAV_ITEMS.filter(
     (it) => (!it.requiresRole || myRank >= ROLE_RANK[it.requiresRole]) && (!it.requiresWallet || walletOn || walletPreparing),
   );
+  const groups = (Object.keys(NAV_GROUP_LABEL) as NavGroup[])
+    .map((g) => ({ id: g, label: NAV_GROUP_LABEL[g], items: items.filter((it) => it.group === g) }))
+    .filter((g) => g.items.length > 0);
   return (
-    <nav className="flex flex-col gap-0.5 px-3 py-4" aria-label="Navigazione principale">
+    <nav className={cn('flex flex-col gap-0.5 py-4', collapsed ? 'px-2' : 'px-3')} aria-label="Navigazione principale">
       {/* Un solo punto di partenza per creare: corso, video con avatar o podcast. */}
       <Link
         href="/create"
         onClick={onNavigate}
+        aria-label={collapsed ? 'Crea' : undefined}
+        title={collapsed ? 'Crea' : undefined}
         className="mb-3 flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <Plus className="size-4" aria-hidden /> Crea
+        <Plus className="size-4" aria-hidden /> {!collapsed && 'Crea'}
       </Link>
-      {items.map((item, i) => {
-        const active = pathname === item.href || pathname.startsWith(item.href + '/');
-        return (
-          <div key={item.href}>
-            {/* Separatore sottile brand tra i gruppi di voci (ogni 3 voci). */}
-            {i > 0 && i % 3 === 0 && (
-              <div
-                aria-hidden
-                className="mx-3 my-2 h-px bg-gradient-to-r from-primary/20 via-primary/10 to-transparent"
-              />
-            )}
-            <Link
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
-                active
-                  ? 'bg-sidebar-accent text-accent-foreground shadow-card'
-                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-              )}
-            >
-              {/* Indicatore attivo: barretta colorata a sinistra. */}
-              <span
-                aria-hidden
+      {groups.map((group, gi) => (
+        <div key={group.id} role="group" aria-label={group.label ?? 'Principale'} className={cn(gi > 0 && 'mt-3')}>
+          {group.label &&
+            (collapsed ? (
+              <div aria-hidden className="mx-2 mb-1 h-px bg-border" />
+            ) : (
+              <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">{group.label}</p>
+            ))}
+          {group.items.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onNavigate}
+                aria-current={active ? 'page' : undefined}
+                aria-label={collapsed ? item.label : undefined}
+                title={collapsed ? item.label : undefined}
                 className={cn(
-                  'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary transition-opacity',
-                  active ? 'opacity-100' : 'opacity-0',
-                )}
-              />
-              <span
-                className={cn(
-                  'grid size-7 place-items-center rounded-md transition-colors',
-                  active
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground group-hover:bg-accent group-hover:text-foreground',
+                  'group relative flex items-center rounded-lg py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+                  active ? 'bg-sidebar-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                 )}
               >
-                <item.icon className="size-4" />
-              </span>
-              {item.label}
-              {item.requiresWallet && walletPreparing && !walletOn && (
-                <span className="ml-auto rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary motion-safe:animate-pulse">
-                  in preparazione
+                {/* Indicatore attivo: barretta colorata a sinistra. */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary transition-opacity',
+                    active ? 'opacity-100' : 'opacity-0',
+                  )}
+                />
+                <span
+                  className={cn(
+                    'grid size-7 place-items-center rounded-md transition-colors',
+                    active ? 'bg-primary/10 text-primary' : 'text-muted-foreground group-hover:text-foreground',
+                  )}
+                >
+                  <item.icon className="size-4" />
                 </span>
-              )}
-            </Link>
-          </div>
-        );
-      })}
+                {!collapsed && item.label}
+                {!collapsed && item.requiresWallet && walletPreparing && !walletOn && (
+                  <span className="ml-auto rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary motion-safe:animate-pulse">
+                    in preparazione
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
 
-/** Sidebar fissa su desktop (nascosta su mobile): premium, con header brandizzato. */
+const COLLAPSE_KEY = 'kcoach.sidebar.collapsed';
+
+/** Sidebar fissa su desktop (nascosta su mobile), comprimibile a sole icone. */
 export function DesktopSidebar() {
+  const [collapsed, setCollapsed] = React.useState(false);
+  React.useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
+    } catch {
+      /* storage non disponibile */
+    }
+  }, []);
+  function toggle() {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
+      } catch {
+        /* ignora */
+      }
+      return !c;
+    });
+  }
   return (
-    <aside className="hidden w-64 shrink-0 lg:flex lg:flex-col sidebar-premium">
-      {/* Logo area: stesso sfondo dell'header (gradiente brand scuro) →
-          lega visivamente sidebar e barra superiore come un unico blocco. */}
-      <div className="sidebar-logo-area flex h-[63px] items-center px-8">
-        <AppBrand size={48} className="text-[hsl(var(--header-foreground))]" />
+    <aside className={cn('hidden shrink-0 transition-[width] duration-200 lg:flex lg:flex-col sidebar-premium', collapsed ? 'w-16' : 'w-64')}>
+      <div className={cn('sidebar-logo-area flex h-[63px] items-center', collapsed ? 'justify-center px-0' : 'px-8')}>
+        {collapsed ? (
+          <span aria-label="K Coach" className="grid size-9 place-items-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">K</span>
+        ) : (
+          <AppBrand size={48} className="text-[hsl(var(--header-foreground))]" />
+        )}
       </div>
-      {/* Separatore brandizzato sotto il logo. */}
-      <div
-        aria-hidden
-        className="h-px bg-gradient-to-r from-primary/30 via-primary/15 to-transparent"
-      />
       <div className="flex-1 overflow-y-auto">
-        <SidebarNav />
+        <SidebarNav collapsed={collapsed} />
       </div>
-      {/* Piede sidebar con bordino brandizzato */}
-      <div aria-hidden className="h-px bg-gradient-to-r from-primary/20 via-primary/10 to-transparent" />
-      <div className="px-5 py-3">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-          Knowkube
-        </p>
+      <div className={cn('flex items-center border-t py-2', collapsed ? 'justify-center px-2' : 'justify-between px-5')}>
+        {!collapsed && <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground/70">Knowkube</p>}
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={collapsed ? 'Espandi il menu' : 'Comprimi il menu'}
+          aria-pressed={collapsed}
+          title={collapsed ? 'Espandi il menu' : 'Comprimi il menu'}
+          className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {collapsed ? <ChevronsRight className="size-4" aria-hidden /> : <ChevronsLeft className="size-4" aria-hidden />}
+        </button>
       </div>
     </aside>
   );

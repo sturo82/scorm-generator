@@ -41,7 +41,7 @@ export function BrandDetailClient() {
 
   return (
     <>
-      <PageHeader title={`Modifica: ${brand.data.name}`} description="Aggiorna l'identità visiva del brand." />
+      <PageHeader breadcrumb={[{ label: "Brand", href: "/brands" }, { label: brand.data.name }]} title={`Modifica: ${brand.data.name}`} description="Aggiorna l'identità visiva del brand." />
       <BrandEditor
         initial={brand.data}
         onSubmit={handleSubmit}

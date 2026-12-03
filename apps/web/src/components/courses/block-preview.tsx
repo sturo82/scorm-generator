@@ -23,7 +23,7 @@ function MediaCredit({ attribution }: { attribution?: MediaLike['attribution'] }
   const providerLabel =
     attribution.provider.charAt(0).toUpperCase() + attribution.provider.slice(1);
   return (
-    <span className="text-[11px] text-muted-foreground">
+    <span className="text-xs text-muted-foreground">
       Foto di{' '}
       {attribution.authorUrl ? (
         <a href={attribution.authorUrl} target="_blank" rel="noreferrer noopener" className="underline">

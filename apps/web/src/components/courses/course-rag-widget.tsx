@@ -646,18 +646,18 @@ export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump
                         <li>Usa Chrome desktop 128+ (serve ~22 GB liberi e una GPU idonea).</li>
                         <li>
                           Apri{' '}
-                          <code className="rounded bg-muted px-1 py-0.5 text-[10px]">chrome://flags/#prompt-api-for-gemini-nano</code>{' '}
+                          <code className="rounded bg-muted px-1 py-0.5 text-xs">chrome://flags/#prompt-api-for-gemini-nano</code>{' '}
                           → <span className="font-semibold">Enabled</span>.
                         </li>
                         <li>
                           Apri{' '}
-                          <code className="rounded bg-muted px-1 py-0.5 text-[10px]">chrome://flags/#optimization-guide-on-device-model</code>{' '}
+                          <code className="rounded bg-muted px-1 py-0.5 text-xs">chrome://flags/#optimization-guide-on-device-model</code>{' '}
                           → <span className="font-semibold">Enabled BypassPerfRequirement</span>.
                         </li>
                         <li>Riavvia Chrome.</li>
                         <li>
                           In{' '}
-                          <code className="rounded bg-muted px-1 py-0.5 text-[10px]">chrome://components</code>{' '}
+                          <code className="rounded bg-muted px-1 py-0.5 text-xs">chrome://components</code>{' '}
                           cerca «Optimization Guide On Device Model» → «Check for update» (scarica il modello).
                         </li>
                         <li>Quando mostra una versione, ricarica questa pagina.</li>
@@ -721,7 +721,7 @@ export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump
                   ) : (
                     <>
                       <p className="text-sm leading-relaxed">{answer}</p>
-                      <p className="mt-2 text-[11px] italic text-muted-foreground">
+                      <p className="mt-2 text-xs italic text-muted-foreground">
                         Generata dall’AI del browser dai passaggi qui sotto. Verifica sulle fonti.
                       </p>
                     </>
@@ -738,7 +738,7 @@ export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump
               <section aria-label="Fonti dal corso" className="space-y-2">
                 <div className="flex items-center gap-1.5 text-muted-foreground">
                   <BookOpen className="size-3.5" />
-                  <span className="text-[11px] font-bold uppercase tracking-wide">
+                  <span className="text-xs font-bold uppercase tracking-wide">
                     {answer ? 'Fonti · estratti dal corso' : 'Estratti dal corso'}
                   </span>
                 </div>
@@ -765,7 +765,7 @@ export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump
             {searchMode && (
               <span
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
+                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide',
                   searchMode === 'neural'
                     ? 'bg-primary/10 text-primary'
                     : 'bg-muted text-muted-foreground',
@@ -777,7 +777,7 @@ export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump
                 {searchMode === 'neural' ? 'Neurale' : 'Lessicale'}
               </span>
             )}
-            <span className="flex-1 text-[11px] text-muted-foreground">
+            <span className="flex-1 text-xs text-muted-foreground">
               {hasLM ? 'AI locale · fonti dal corso' : 'Estratti dai materiali'}
             </span>
           </div>

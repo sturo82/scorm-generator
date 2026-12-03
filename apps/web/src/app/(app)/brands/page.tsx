@@ -96,7 +96,7 @@ export default function BrandsPage() {
                 </div>
                 <span className="font-semibold">{b.name}</span>
                 {b.isDefault && (
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-foreground">
                     <Star className="size-3 fill-amber-400 text-amber-400" /> Predefinito
                   </span>
                 )}

@@ -29,7 +29,7 @@ export function AppBrand({ iconOnly = false, className, size = 32, showEcosystem
     <span className={cn('flex flex-col gap-0.5', className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/kcoach-wordmark-white.png" alt={APP_NAME} style={{ height: Math.round(size * 0.6) }} className="w-auto object-contain" />
-      {showEcosystem && <span className="pl-0.5 text-[10px] font-medium uppercase tracking-widest opacity-70">by Knowkube</span>}
+      {showEcosystem && <span className="pl-0.5 text-xs font-medium uppercase tracking-widest opacity-70">by Knowkube</span>}
     </span>
   );
 }

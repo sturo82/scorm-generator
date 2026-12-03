@@ -170,7 +170,7 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
               title={`Capitolo ${c.index} · ${fmt(c.video!.durationSec)} · ${label}`}
               style={{ flexGrow: Math.max(1, c.video!.durationSec), flexBasis: 0, minWidth: 56 }}
               className={cn(
-                'flex h-14 flex-col items-start justify-between overflow-hidden rounded-md border px-2 py-1 text-left text-[11px] transition',
+                'flex h-14 flex-col items-start justify-between overflow-hidden rounded-md border px-2 py-1 text-left text-xs transition',
                 tone,
                 sel === c.index && 'ring-2 ring-primary ring-offset-1',
                 dragging === c.index - 1 && 'opacity-50',
@@ -183,7 +183,7 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
           );
         })}
       </div>
-      <p className="flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
+      <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
         <Legend tone="bg-emerald-300" text="clip aggiornata" />
         <Legend tone="bg-amber-300" text="clip da rifare" />
         <Legend tone="bg-red-300" text="errore" />
@@ -236,7 +236,7 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
                   <span className="text-muted-foreground">{k === 'start' ? 'Inizio' : 'Fine'}</span>
                   <button
                     type="button"
-                    className="text-[11px] text-primary hover:underline"
+                    className="text-xs text-primary hover:underline"
                     onClick={() => setBound(k, videoEl.current?.currentTime ?? 0)}
                   >
                     {k === 'start' ? 'Inizia qui' : 'Finisci qui'}

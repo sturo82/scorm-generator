@@ -226,7 +226,7 @@ export function CoursePreview({ courseId }: { courseId: string }) {
                   </span>
                 ) : (
                   <span
-                    className="grid size-full place-items-center rounded-full text-[10px] font-bold"
+                    className="grid size-full place-items-center rounded-full text-xs font-bold"
                     style={{ background: 'var(--brand-primary, #4f46e5)', color: 'var(--brand-on-primary, #fff)' }}
                   >
                     {course.data.instructor.name.charAt(0).toUpperCase()}
@@ -408,7 +408,7 @@ function CourseIndex({
               <li key={`lesson-${s.lesson.id}`} className="pl-2">
                 <button type="button" onClick={() => onSelect(i)} aria-current={active ? 'true' : undefined} className={itemClass(active, false)} style={activeStyle(active)}>
                   <span
-                    className={cn('grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold', active && 'bg-white/25')}
+                    className={cn('grid size-5 shrink-0 place-items-center rounded-full text-xs font-bold', active && 'bg-white/25')}
                     style={
                       active
                         ? undefined
@@ -429,7 +429,7 @@ function CourseIndex({
           return (
             <li key={`assess-${s.assessment.id}`} className="pl-2">
               <button type="button" onClick={() => onSelect(i)} aria-current={active ? 'true' : undefined} className={itemClass(active, false)} style={activeStyle(active)}>
-                <span className={cn('grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold', active ? 'bg-white/25' : 'bg-amber-500/20 text-amber-700 dark:text-amber-200')} aria-hidden>
+                <span className={cn('grid size-5 shrink-0 place-items-center rounded-full text-xs font-bold', active ? 'bg-white/25' : 'bg-amber-500/20 text-amber-700 dark:text-amber-200')} aria-hidden>
                   ?
                 </span>
                 <span className="truncate">{s.assessment.title || (s.assessment.scope === 'final' ? labels.finalAssessment : labels.testGeneric)}</span>
@@ -516,7 +516,7 @@ function AssessmentPreview({
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Anteprima domande ({questions.length})
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {labels.masteryThreshold(Math.round((detail.data.masteryScore ?? 0.8) * 100))}
             </p>
           </div>
@@ -535,7 +535,7 @@ function AssessmentPreview({
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-[11px] text-muted-foreground">
+          <p className="mt-4 text-xs text-muted-foreground">
             Le risposte corrette sono evidenziate solo in questa anteprima autore; nel pacchetto
             SCORM il test è interattivo e valutato dal runtime.
           </p>
@@ -672,7 +672,7 @@ function CourseOverviewPreview({
             style={{ aspectRatio: '16 / 6', objectPosition: `50% ${course.coverPosition ?? 50}%` }}
           />
           {course.coverAttribution && (
-            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white/90">
+            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/55 px-1.5 py-0.5 text-xs text-white/90">
               Foto di {course.coverAttribution.authorName} su{' '}
               {course.coverAttribution.provider.charAt(0).toUpperCase() +
                 course.coverAttribution.provider.slice(1)}

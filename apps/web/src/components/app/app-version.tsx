@@ -41,7 +41,7 @@ export function AppVersion() {
       <StatusDot label="Web" status={web} />
       <StatusDot label="API" status={api} />
       <span
-        className="select-none text-[11px] text-muted-foreground/60"
+        className="select-none text-xs text-muted-foreground/60"
         title={buildTime ? `Build: ${buildTime}` : undefined}
       >
         v{version}
@@ -68,7 +68,7 @@ function StatusDot({ label, status }: { label: string; status: PartStatus }) {
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-500/70" />
           <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
         </span>
-        <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">{label}</span>
+        <span className="text-xs font-medium text-amber-700 dark:text-amber-300">{label}</span>
       </span>
     );
   }
@@ -78,7 +78,7 @@ function StatusDot({ label, status }: { label: string; status: PartStatus }) {
   return (
     <span className="inline-flex items-center gap-1" title={title} aria-label={title}>
       <span className={`inline-flex size-2 rounded-full ${dotColor}`} />
-      <span className="text-[11px] text-muted-foreground/50">{label}</span>
+      <span className="text-xs text-muted-foreground/50">{label}</span>
     </span>
   );
 }

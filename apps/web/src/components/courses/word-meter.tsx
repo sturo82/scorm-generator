@@ -40,7 +40,7 @@ export function WordMeter({
         <span aria-hidden className="absolute inset-y-0 w-px bg-foreground/30" style={{ left: `${minPct}%` }} />
         <div className={cn('h-full rounded-full transition-all', tone)} style={{ width: `${pct}%` }} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs">
         <span className={cn('font-medium', fit.status === 'long' ? 'text-red-700 dark:text-red-200' : fit.status === 'short' ? 'text-amber-700 dark:text-amber-200' : fit.status === 'ok' ? 'text-emerald-700 dark:text-emerald-200' : 'text-muted-foreground')}>
           {label}
         </span>
