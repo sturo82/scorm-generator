@@ -1,3 +1,4 @@
+import type { SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
 import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, Assessment, Block, Brief, BriefDraft, CreditQuoteItem, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteView, FeedCategory, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import { confirmOverBudget, notifyInsufficientCredits, parseOverBudget } from '../billing-events';
@@ -913,6 +914,76 @@ export class HttpApiClient implements ApiClient {
   /** Nuovo assetto dei capitoli a copioni generati: ordine, eliminazioni, divisioni, duplicati. */
   arrangeImportChapters(courseId: string, importId: string, chapters: ChapterArrangement[]) {
     return this.request<SlideImportView>(`/courses/${courseId}/slides/imports/${importId}/chapters`, { method: 'PUT', body: JSON.stringify({ chapters }) });
+  }
+  // --- Social ----------------------------------------------------------------
+  listSocialSeries() {
+    return this.request<SocialSeriesView[]>('/social/series');
+  }
+  getSocialSeries(id: string) {
+    return this.request<SocialSeriesView>(`/social/series/${id}`);
+  }
+  createSocialSeries(input: CreateSocialSeries) {
+    return this.request<SocialSeriesView>('/social/series', { method: 'POST', body: JSON.stringify(input) });
+  }
+  updateSocialSeries(id: string, input: UpdateSocialSeries) {
+    return this.request<SocialSeriesView>(`/social/series/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+  }
+  async deleteSocialSeries(id: string) {
+    await this.request<unknown>(`/social/series/${id}`, { method: 'DELETE' });
+  }
+  listSocialPosts(seriesId: string) {
+    return this.request<SocialPostView[]>(`/social/series/${seriesId}/posts`);
+  }
+  createSocialPost(seriesId: string, input: CreateSocialPost) {
+    return this.request<SocialPostView>(`/social/series/${seriesId}/posts`, { method: 'POST', body: JSON.stringify(input) });
+  }
+  socialIdeas(seriesId: string, focus?: string) {
+    return this.request<SocialIdea[]>(`/social/series/${seriesId}/ideas`, { method: 'POST', body: JSON.stringify({ focus }) });
+  }
+  getSocialPost(id: string) {
+    return this.request<SocialPostView>(`/social/posts/${id}`);
+  }
+  updateSocialPost(id: string, input: UpdateSocialPost) {
+    return this.request<SocialPostView>(`/social/posts/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+  }
+  async deleteSocialPost(id: string) {
+    await this.request<unknown>(`/social/posts/${id}`, { method: 'DELETE' });
+  }
+  writeSocialMaster(id: string) {
+    return this.request<SocialPostView>(`/social/posts/${id}/master`, { method: 'POST', body: '{}' });
+  }
+  writeSocialCopies(id: string, channels?: SocialChannel[]) {
+    return this.request<SocialPostView>(`/social/posts/${id}/copies`, { method: 'POST', body: JSON.stringify({ channels }) });
+  }
+  approveSocialPost(id: string) {
+    return this.request<SocialPostView>(`/social/posts/${id}/approve`, { method: 'POST', body: '{}' });
+  }
+  reopenSocialPost(id: string) {
+    return this.request<SocialPostView>(`/social/posts/${id}/reopen`, { method: 'POST', body: '{}' });
+  }
+  markSocialPublished(id: string, channel: SocialChannel, url: string | null) {
+    return this.request<SocialPostView>(`/social/posts/${id}/published`, { method: 'POST', body: JSON.stringify({ channel, url }) });
+  }
+  produceSocialPost(id: string, formats?: SocialFormat[]) {
+    return this.request<SocialPostView>(`/social/posts/${id}/produce`, { method: 'POST', body: JSON.stringify({ formats }) });
+  }
+  socialKit(id: string) {
+    return this.request<{ url: string; files: number }>(`/social/posts/${id}/kit`, { method: 'POST', body: '{}' });
+  }
+  sendSocialPost(id: string, channels?: SocialChannel[]) {
+    return this.request<SocialPostView>(`/social/posts/${id}/send`, { method: 'POST', body: JSON.stringify({ channels }) });
+  }
+  getSocialWebhook() {
+    return this.request<SocialWebhookView>('/social/webhook');
+  }
+  updateSocialWebhook(input: UpdateSocialWebhook) {
+    return this.request<SocialWebhookView & { secret?: string }>('/social/webhook', { method: 'PUT', body: JSON.stringify(input) });
+  }
+  regenerateSocialWebhookSecret() {
+    return this.request<SocialWebhookView & { secret: string }>('/social/webhook/secret', { method: 'POST', body: '{}' });
+  }
+  testSocialWebhook() {
+    return this.request<SocialWebhookView>('/social/webhook/test', { method: 'POST', body: '{}' });
   }
   // --- Podcast ---------------------------------------------------------------
   listPodcasts() {

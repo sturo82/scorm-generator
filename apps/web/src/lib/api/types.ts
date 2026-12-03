@@ -1,3 +1,4 @@
+import type { SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
 import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteItem, CreditQuoteView, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import type {
@@ -845,6 +846,30 @@ export interface ApiClient {
   arrangeImportChapters(courseId: string, importId: string, chapters: ChapterArrangement[]): Promise<SlideImportView>;
   /** Tratto di un capitolo, anche a copioni generati (`null` = video intero). */
   trimImportVideo(courseId: string, importId: string, index: number, trim: { start: number; end: number } | null): Promise<SlideImportView>;
+  // --- Social ----------------------------------------------------------------
+  listSocialSeries(): Promise<SocialSeriesView[]>;
+  getSocialSeries(id: string): Promise<SocialSeriesView>;
+  createSocialSeries(input: CreateSocialSeries): Promise<SocialSeriesView>;
+  updateSocialSeries(id: string, input: UpdateSocialSeries): Promise<SocialSeriesView>;
+  deleteSocialSeries(id: string): Promise<void>;
+  listSocialPosts(seriesId: string): Promise<SocialPostView[]>;
+  createSocialPost(seriesId: string, input: CreateSocialPost): Promise<SocialPostView>;
+  socialIdeas(seriesId: string, focus?: string): Promise<SocialIdea[]>;
+  getSocialPost(id: string): Promise<SocialPostView>;
+  updateSocialPost(id: string, input: UpdateSocialPost): Promise<SocialPostView>;
+  deleteSocialPost(id: string): Promise<void>;
+  writeSocialMaster(id: string): Promise<SocialPostView>;
+  writeSocialCopies(id: string, channels?: SocialChannel[]): Promise<SocialPostView>;
+  approveSocialPost(id: string): Promise<SocialPostView>;
+  reopenSocialPost(id: string): Promise<SocialPostView>;
+  markSocialPublished(id: string, channel: SocialChannel, url: string | null): Promise<SocialPostView>;
+  produceSocialPost(id: string, formats?: SocialFormat[]): Promise<SocialPostView>;
+  socialKit(id: string): Promise<{ url: string; files: number }>;
+  sendSocialPost(id: string, channels?: SocialChannel[]): Promise<SocialPostView>;
+  getSocialWebhook(): Promise<SocialWebhookView>;
+  updateSocialWebhook(input: UpdateSocialWebhook): Promise<SocialWebhookView & { secret?: string }>;
+  regenerateSocialWebhookSecret(): Promise<SocialWebhookView & { secret: string }>;
+  testSocialWebhook(): Promise<SocialWebhookView>;
   // --- Podcast ---------------------------------------------------------------
   listPodcasts(): Promise<PodcastListItem[]>;
   getPodcast(id: string): Promise<PodcastView>;

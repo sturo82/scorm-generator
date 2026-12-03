@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SocialChannel, SocialFormat, CreateSocialPost, CreateSocialSeries, UpdateSocialPost, UpdateSocialSeries, UpdateSocialWebhook, SocialPostView } from '@scorm/contracts';
 import type { FolderKind, CreatePodcast, CreatePodcastEpisode, SuggestPodcastIdeas, PodcastFeedVisibility, PodcastScript, PodcastView, UpdatePodcast, UpdatePodcastEpisodes, StartSlidesAutopilot, Block, Brief, CourseEstimateInput, CourseEstimateOptions, CreditQuoteItem, PricingQuoteInput, FeedCategory } from '@scorm/contracts';
 import { getApiClient } from './client';
 import type { ChapterArrangement, PronunciationEntry, SlideAvatarType, StartSlideClipsInput, BrandView, EditorialStatus, KnowledgeScope, ScormProfile, CreateExternalVideo, UpdateVideoAsset, TranscriptCue, AppUserRole, AttachStockImageInput, AttachStockCoverInput } from './types';
@@ -1605,4 +1606,80 @@ export function useMovePodcast() {
       qc.invalidateQueries({ queryKey: qk.folders });
     },
   });
+}
+
+// --- Social ------------------------------------------------------------------
+export function useSocialSeriesList() {
+  return useQuery({ queryKey: ['social', 'series'], queryFn: () => api.listSocialSeries() });
+}
+export function useSocialSeries(id: string | null) {
+  return useQuery({ queryKey: ['social', 'series', id], queryFn: () => api.getSocialSeries(id!), enabled: Boolean(id) });
+}
+export function useCreateSocialSeries() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (input: CreateSocialSeries) => api.createSocialSeries(input), onSuccess: () => qc.invalidateQueries({ queryKey: ['social', 'series'] }) });
+}
+export function useUpdateSocialSeries(id: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (input: UpdateSocialSeries) => api.updateSocialSeries(id, input), onSuccess: () => qc.invalidateQueries({ queryKey: ['social'] }) });
+}
+export function useDeleteSocialSeries() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api.deleteSocialSeries(id), onSuccess: () => qc.invalidateQueries({ queryKey: ['social'] }) });
+}
+export function useSocialPosts(seriesId: string | null) {
+  return useQuery({
+    queryKey: ['social', 'posts', seriesId],
+    queryFn: () => api.listSocialPosts(seriesId!),
+    enabled: Boolean(seriesId),
+    refetchInterval: (query) => (query.state.data?.some((p) => p.work !== 'idle') ? 3000 : false),
+  });
+}
+export function useSocialIdeas(seriesId: string) {
+  return useMutation({ mutationFn: (focus?: string) => api.socialIdeas(seriesId, focus) });
+}
+export function useCreateSocialPost(seriesId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (input: CreateSocialPost) => api.createSocialPost(seriesId, input), onSuccess: () => qc.invalidateQueries({ queryKey: ['social'] }) });
+}
+/** Un'uscita. Si rilegge da sola finché c'è un lavoro in corso (voce, video, copertine). */
+export function useSocialPost(id: string | null) {
+  return useQuery({
+    queryKey: ['social', 'post', id],
+    queryFn: () => api.getSocialPost(id!),
+    enabled: Boolean(id),
+    refetchInterval: (query) => (query.state.data && query.state.data.work !== 'idle' ? 3000 : false),
+  });
+}
+export function useSocialPostActions(id: string) {
+  const qc = useQueryClient();
+  const done = (view?: SocialPostView | void): void => {
+    if (view) qc.setQueryData(['social', 'post', id], view);
+    qc.invalidateQueries({ queryKey: ['social', 'posts'] });
+    qc.invalidateQueries({ queryKey: ['social', 'series'] });
+  };
+  return {
+    update: useMutation({ mutationFn: (input: UpdateSocialPost) => api.updateSocialPost(id, input), onSuccess: done }),
+    master: useMutation({ mutationFn: () => api.writeSocialMaster(id), onSuccess: done }),
+    copies: useMutation({ mutationFn: (channels?: SocialChannel[]) => api.writeSocialCopies(id, channels), onSuccess: done }),
+    approve: useMutation({ mutationFn: () => api.approveSocialPost(id), onSuccess: done }),
+    reopen: useMutation({ mutationFn: () => api.reopenSocialPost(id), onSuccess: done }),
+    published: useMutation({ mutationFn: (v: { channel: SocialChannel; url: string | null }) => api.markSocialPublished(id, v.channel, v.url), onSuccess: done }),
+    produce: useMutation({ mutationFn: (formats?: SocialFormat[]) => api.produceSocialPost(id, formats), onSuccess: done }),
+    kit: useMutation({ mutationFn: () => api.socialKit(id) }),
+    send: useMutation({ mutationFn: (channels?: SocialChannel[]) => api.sendSocialPost(id, channels), onSuccess: done }),
+    remove: useMutation({ mutationFn: () => api.deleteSocialPost(id), onSuccess: () => done() }),
+  };
+}
+export function useSocialWebhook() {
+  return useQuery({ queryKey: ['social', 'webhook'], queryFn: () => api.getSocialWebhook() });
+}
+export function useSocialWebhookActions() {
+  const qc = useQueryClient();
+  const done = (): void => void qc.invalidateQueries({ queryKey: ['social', 'webhook'] });
+  return {
+    save: useMutation({ mutationFn: (input: UpdateSocialWebhook) => api.updateSocialWebhook(input), onSuccess: done }),
+    secret: useMutation({ mutationFn: () => api.regenerateSocialWebhookSecret(), onSuccess: done }),
+    test: useMutation({ mutationFn: () => api.testSocialWebhook(), onSuccess: done }),
+  };
 }

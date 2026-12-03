@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Sparkles, Users } from 'lucide-react';
+import { Plug, Sparkles, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { getSession } from '@/lib/auth';
@@ -20,6 +20,7 @@ interface Tab {
 const TABS: Tab[] = [
   { href: '/settings/avatars', label: 'Avatar', icon: Sparkles },
   { href: '/settings/users', label: 'Utenti', icon: Users, requiresRole: 'ADMIN' },
+  { href: '/settings/integrations', label: 'Integrazioni', icon: Plug, requiresRole: 'ADMIN' },
 ];
 
 /**

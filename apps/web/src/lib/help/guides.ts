@@ -513,6 +513,51 @@ export const HELP_GUIDES: HelpGuide[] = [
     keywords: ['puntata', 'feed', 'spotify', 'voce', 'conduttori', 'episodio'],
   },
   {
+    id: 'social',
+    category: 'create',
+    title: 'Creare contenuti per i social',
+    summary: 'Un copione, un video per ogni formato e i testi di ogni piattaforma. Approvi tu prima di pubblicare.',
+    icon: 'podcast',
+    time: '15 min',
+    cost: 'credits',
+    blocks: [
+      {
+        kind: 'steps',
+        title: 'Dal filone al video',
+        items: [
+          { text: 'Apri **Social** e premi **Nuovo filone**: scegli il nome, a chi parli, il tono, la lingua e i **Canali**.', detail: 'Puoi partire da un corso o da documenti di **Knowledge**: i contenuti si basano su quelli.' },
+          { text: 'Nel filone usa **Proponi idee** oppure crea direttamente una **Nuova uscita**.' },
+          { text: 'In **Copione** premi **Scrivi il copione**: gancio, scene (voce e illustrazione) e invito finale. Correggi quello che serve e premi **Salva**.' },
+          { text: 'In **Testi per canale** scrivi i testi: ogni piattaforma ha le sue regole (lunghezza, hashtag, primo commento). Con **Rigenera solo per questo canale** rifai un canale solo.' },
+          { text: 'In **Anteprima** premi **Genera i video**: se il copione cambia, i video risultano «da rifare».' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: 'Approvare e pubblicare',
+        items: [
+          { text: 'Rileggi tutto e premi **Approva**. Se modifichi copione o testi dopo, l’uscita torna in bozza.' },
+          { text: 'In **Pubblica** scarica il **kit (ZIP)** con una cartella per canale, oppure copia i testi con i pulsanti dedicati.' },
+          { text: 'Con un’integrazione configurata premi **Invia**: parte solo con il tuo clic. Poi segna ogni canale come **Pubblicato**, se vuoi anche con il link.' },
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Integrazione (Make, Zapier, n8n)',
+        text: 'Gli amministratori la impostano in **Impostazioni → Integrazioni**: indirizzo https e segreto di firma. I link ai file negli invii valgono 6 ore.',
+      },
+      {
+        kind: 'callout',
+        tone: 'cost',
+        title: 'Costi',
+        text: 'Idee, copione e testi costano come un testo breve. I video usano crediti per voce, immagini e minuti di video, per ogni formato.',
+      },
+    ],
+    action: { label: 'Apri i Social', href: '/social/' },
+    keywords: ['reel', 'tiktok', 'instagram', 'linkedin', 'shorts', 'facebook', 'post', 'webhook', 'make', 'zapier'],
+  },
+  {
     id: 'avatar-voci',
     category: 'create',
     title: 'Avatar e voci',

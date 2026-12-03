@@ -1,5 +1,6 @@
 import type { DashboardSummary, AutopilotView, Assessment, Block, Brief, BriefDraft, CourseCreditsView, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteView, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import { computeQuote } from '@scorm/contracts';
+import { createMockSocial } from './mock-social';
 import type {
   AdminUserView,
   ApiClient,
@@ -1382,6 +1383,31 @@ export class MockApiClient implements ApiClient {
   async updateImportVideos(): Promise<never> { return this.slidesUnavailable(); }
   async trimImportVideo(): Promise<never> { return this.slidesUnavailable(); }
   async arrangeImportChapters(): Promise<never> { return this.slidesUnavailable(); }
+  // --- Social (dati d'esempio in memoria) ---
+  private readonly social = createMockSocial();
+  listSocialSeries: ApiClient['listSocialSeries'] = (...a: never[]) => (this.social.listSocialSeries as (...x: unknown[]) => never)(...a);
+  getSocialSeries: ApiClient['getSocialSeries'] = (...a: never[]) => (this.social.getSocialSeries as (...x: unknown[]) => never)(...a);
+  createSocialSeries: ApiClient['createSocialSeries'] = (...a: never[]) => (this.social.createSocialSeries as (...x: unknown[]) => never)(...a);
+  updateSocialSeries: ApiClient['updateSocialSeries'] = (...a: never[]) => (this.social.updateSocialSeries as (...x: unknown[]) => never)(...a);
+  deleteSocialSeries: ApiClient['deleteSocialSeries'] = (...a: never[]) => (this.social.deleteSocialSeries as (...x: unknown[]) => never)(...a);
+  listSocialPosts: ApiClient['listSocialPosts'] = (...a: never[]) => (this.social.listSocialPosts as (...x: unknown[]) => never)(...a);
+  createSocialPost: ApiClient['createSocialPost'] = (...a: never[]) => (this.social.createSocialPost as (...x: unknown[]) => never)(...a);
+  socialIdeas: ApiClient['socialIdeas'] = (...a: never[]) => (this.social.socialIdeas as (...x: unknown[]) => never)(...a);
+  getSocialPost: ApiClient['getSocialPost'] = (...a: never[]) => (this.social.getSocialPost as (...x: unknown[]) => never)(...a);
+  updateSocialPost: ApiClient['updateSocialPost'] = (...a: never[]) => (this.social.updateSocialPost as (...x: unknown[]) => never)(...a);
+  deleteSocialPost: ApiClient['deleteSocialPost'] = (...a: never[]) => (this.social.deleteSocialPost as (...x: unknown[]) => never)(...a);
+  writeSocialMaster: ApiClient['writeSocialMaster'] = (...a: never[]) => (this.social.writeSocialMaster as (...x: unknown[]) => never)(...a);
+  writeSocialCopies: ApiClient['writeSocialCopies'] = (...a: never[]) => (this.social.writeSocialCopies as (...x: unknown[]) => never)(...a);
+  approveSocialPost: ApiClient['approveSocialPost'] = (...a: never[]) => (this.social.approveSocialPost as (...x: unknown[]) => never)(...a);
+  reopenSocialPost: ApiClient['reopenSocialPost'] = (...a: never[]) => (this.social.reopenSocialPost as (...x: unknown[]) => never)(...a);
+  markSocialPublished: ApiClient['markSocialPublished'] = (...a: never[]) => (this.social.markSocialPublished as (...x: unknown[]) => never)(...a);
+  produceSocialPost: ApiClient['produceSocialPost'] = (...a: never[]) => (this.social.produceSocialPost as (...x: unknown[]) => never)(...a);
+  socialKit: ApiClient['socialKit'] = (...a: never[]) => (this.social.socialKit as (...x: unknown[]) => never)(...a);
+  sendSocialPost: ApiClient['sendSocialPost'] = (...a: never[]) => (this.social.sendSocialPost as (...x: unknown[]) => never)(...a);
+  getSocialWebhook: ApiClient['getSocialWebhook'] = (...a: never[]) => (this.social.getSocialWebhook as (...x: unknown[]) => never)(...a);
+  updateSocialWebhook: ApiClient['updateSocialWebhook'] = (...a: never[]) => (this.social.updateSocialWebhook as (...x: unknown[]) => never)(...a);
+  regenerateSocialWebhookSecret: ApiClient['regenerateSocialWebhookSecret'] = (...a: never[]) => (this.social.regenerateSocialWebhookSecret as (...x: unknown[]) => never)(...a);
+  testSocialWebhook: ApiClient['testSocialWebhook'] = (...a: never[]) => (this.social.testSocialWebhook as (...x: unknown[]) => never)(...a);
   async listPodcasts(): Promise<never> { return this.slidesUnavailable(); }
   async movePodcast(): Promise<never> { return this.slidesUnavailable(); }
   async getPodcast(): Promise<never> { return this.slidesUnavailable(); }

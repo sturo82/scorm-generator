@@ -1,4 +1,4 @@
-import { BookOpen, Clapperboard, Database, LayoutDashboard, LifeBuoy, Palette, Gauge, Mic, ScrollText, Settings, Wallet } from 'lucide-react';
+import { BookOpen, Clapperboard, Database, LayoutDashboard, LifeBuoy, Palette, Gauge, Mic, ScrollText, Share2, Settings, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppUserRole } from '@/lib/api/types';
 
@@ -32,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/knowledge', label: 'Knowledge', icon: Database, group: 'library' },
   { href: '/media', label: 'Media', icon: Clapperboard, group: 'library', also: ['/videos'] },
   { href: '/podcasts', label: 'Podcast', icon: Mic, group: 'create' },
+  { href: '/social', label: 'Social', icon: Share2, group: 'create' },
   { href: '/brands', label: 'Brand', icon: Palette, group: 'library' },
   { href: '/usage', label: 'Utilizzo', icon: Gauge, group: 'account' },
   { href: '/wallet', label: 'Wallet', icon: Wallet, requiresWallet: true, group: 'account' },

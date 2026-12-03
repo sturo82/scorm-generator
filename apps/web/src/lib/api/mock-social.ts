@@ -1,0 +1,152 @@
+import { SOCIAL_CHANNELS, formatsForChannels, type SocialChannel, type SocialCopy, type SocialFormat, type SocialPostView, type SocialSeriesView, type SocialVideoState, type SocialWebhookView } from '@scorm/contracts';
+
+/** Dati d'esempio in memoria per la modalità mock dei social (nessun server). */
+const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
+const now = () => new Date().toISOString();
+let seq = 1;
+const uid = (p: string) => `${p}_${seq++}`;
+
+const SAMPLE_MASTER = {
+  hook: 'Il tuo corso lo finisce davvero qualcuno?',
+  scenes: [
+    { id: 's1', text: 'Il tuo corso lo finisce davvero qualcuno? Quasi mai, e il motivo è semplice.', visual: 'Una scrivania con un laptop e un corso fermo al 12%' },
+    { id: 's2', text: 'Le persone non abbandonano per pigrizia: abbandonano perché non vedono a cosa serve.', visual: 'Un dipendente perplesso davanti a una lunga lista di moduli' },
+    { id: 's3', text: 'Parti da un problema reale del lavoro di ogni giorno, non dall’indice del manuale.', visual: 'Un collega che mostra una situazione concreta in ufficio' },
+    { id: 's4', text: 'Poi dai una sola cosa da fare subito. Il resto arriva dopo. Scrivici e ti mostriamo come.', visual: 'Un team che sorride davanti a una lavagna con una checklist' },
+  ],
+  cta: 'Scrivici e ti mostriamo come.',
+};
+
+function sampleCopy(c: SocialChannel): SocialCopy {
+  const r = SOCIAL_CHANNELS[c];
+  const text =
+    c === 'x'
+      ? 'Nessuno finisce il tuo corso perché non vede a cosa serve. Parti da un problema reale, dai una cosa da fare subito.'
+      : 'Il tuo corso lo finisce davvero qualcuno?\n\nQuasi mai. Non per pigrizia: perché non si vede a cosa serve.\n\nParti da un problema reale del lavoro di ogni giorno. Dai una sola cosa da fare subito.';
+  const tags = ['formazione', 'elearning', 'hr', 'lavoro', 'apprendimento'].slice(0, Math.max(r.hashtags.min, Math.min(r.hashtags.max, 2)));
+  return { title: r.titleMax ? 'Perché nessuno finisce il tuo corso' : '', text, hashtags: tags, firstComment: r.firstComment ? 'Approfondimento: https://example.com/corso' : '' };
+}
+
+export function createMockSocial() {
+  const series: SocialSeriesView[] = [
+    { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, postCount: 1, approvedCount: 0, createdAt: now(), updatedAt: now() },
+  ];
+  const posts: SocialPostView[] = [];
+  let webhook: SocialWebhookView = { url: null, active: true, secretHint: null, lastStatus: null, lastAt: null };
+
+  const fmts = (s: SocialSeriesView): Partial<Record<SocialFormat, SocialVideoState>> =>
+    Object.fromEntries(formatsForChannels(s.channels).map((f) => [f, { status: 'none', url: null, durationSec: null, error: null, stale: false }]));
+  const blank = (s: SocialSeriesView, title: string, angle: string): SocialPostView => ({
+    id: uid('post'), seriesId: s.id, title, angle, status: 'draft', work: 'idle', workError: null, master: null, copies: {}, audio: null, srtUrl: null,
+    videos: fmts(s) as SocialPostView['videos'], covers: {}, deliveries: {}, approvedAt: null, createdAt: now(), updatedAt: now(),
+  });
+  const refresh = (p: SocialPostView): SocialPostView => {
+    const s = series.find((x) => x.id === p.seriesId)!;
+    for (const c of s.channels) {
+      const v = p.videos[SOCIAL_CHANNELS[c].format];
+      const d = p.deliveries[c];
+      if (d && (d.status === 'sent' || d.status === 'published' || d.status === 'failed')) continue;
+      p.deliveries[c] = { status: p.status === 'approved' && v?.status === 'ready' && !v.stale && p.copies[c]?.text ? 'ready' : 'not_ready', at: null, url: null, error: null };
+    }
+    s.postCount = posts.filter((x) => x.seriesId === s.id).length;
+    s.approvedCount = posts.filter((x) => x.seriesId === s.id && x.status === 'approved').length;
+    p.updatedAt = now();
+    return structuredClone(p);
+  };
+  const get = (id: string) => {
+    const p = posts.find((x) => x.id === id);
+    if (!p) throw new Error('Uscita non trovata');
+    return p;
+  };
+  const seed = blank(series[0]!, 'Perché nessuno finisce il tuo corso', 'Errore comune: partire dall’indice.');
+  posts.push(seed);
+  const reopenIfApproved = (p: SocialPostView) => {
+    if (p.status === 'approved') Object.assign(p, { status: 'draft', approvedAt: null });
+    for (const v of Object.values(p.videos)) if (v.status === 'ready') v.stale = true;
+  };
+
+  return {
+    async listSocialSeries() { await wait(150); series.forEach((s) => { s.postCount = posts.filter((x) => x.seriesId === s.id).length; }); return structuredClone(series); },
+    async getSocialSeries(id: string) { const s = series.find((x) => x.id === id); if (!s) throw new Error('Filone non trovato'); return structuredClone(s); },
+    async createSocialSeries(input: Omit<SocialSeriesView, 'id' | 'postCount' | 'approvedCount' | 'createdAt' | 'updatedAt' | 'sourceCourseTitle'> & { sourceCourseId?: string | null; brandId?: string | null }) {
+      const s: SocialSeriesView = { ...input, sourceCourseId: input.sourceCourseId ?? null, sourceCourseTitle: null, brandId: input.brandId ?? null, id: uid('ser'), postCount: 0, approvedCount: 0, createdAt: now(), updatedAt: now() };
+      series.unshift(s);
+      return structuredClone(s);
+    },
+    async updateSocialSeries(id: string, input: Partial<SocialSeriesView>) { const s = series.find((x) => x.id === id)!; Object.assign(s, input, { updatedAt: now() }); return structuredClone(s); },
+    async deleteSocialSeries(id: string) { const i = series.findIndex((x) => x.id === id); if (i >= 0) series.splice(i, 1); },
+    async listSocialPosts(seriesId: string) { await wait(150); return posts.filter((p) => p.seriesId === seriesId).map(refresh); },
+    async createSocialPost(seriesId: string, input: { title: string; angle: string }) {
+      const p = blank(series.find((x) => x.id === seriesId)!, input.title, input.angle);
+      posts.unshift(p);
+      return refresh(p);
+    },
+    async socialIdeas() { await wait(900); return [{ title: 'Il mito del «corso breve»', angle: 'Corto non vuol dire efficace: conta cosa si fa dopo.' }, { title: 'Tre domande prima di fare un corso', angle: 'Chi lo fa, per cosa, cosa cambia il lunedì dopo.' }, { title: 'Quiz o esercizio?', angle: 'Perché un caso concreto batte dieci domande a risposta multipla.' }]; },
+    async getSocialPost(id: string) { await wait(100); return refresh(get(id)); },
+    async updateSocialPost(id: string, input: Partial<SocialPostView>) {
+      const p = get(id);
+      if (input.master || input.copies) reopenIfApproved(p);
+      if (input.title !== undefined) p.title = input.title;
+      if (input.angle !== undefined) p.angle = input.angle;
+      if (input.master) p.master = input.master;
+      if (input.copies) p.copies = { ...p.copies, ...input.copies };
+      return refresh(p);
+    },
+    async deleteSocialPost(id: string) { const i = posts.findIndex((x) => x.id === id); if (i >= 0) posts.splice(i, 1); },
+    async writeSocialMaster(id: string) { await wait(1200); const p = get(id); reopenIfApproved(p); p.master = structuredClone(SAMPLE_MASTER); return refresh(p); },
+    async writeSocialCopies(id: string, channels?: SocialChannel[]) {
+      await wait(1200);
+      const p = get(id);
+      const s = series.find((x) => x.id === p.seriesId)!;
+      reopenIfApproved(p);
+      for (const c of channels?.length ? channels : s.channels) p.copies[c] = sampleCopy(c);
+      return refresh(p);
+    },
+    async approveSocialPost(id: string) {
+      const p = get(id);
+      const s = series.find((x) => x.id === p.seriesId)!;
+      if (!p.master) throw new Error('Scrivi prima il copione (master) dell’uscita.');
+      const missing = s.channels.filter((c) => !p.copies[c]?.text);
+      if (missing.length) throw new Error(`Mancano i testi per: ${missing.map((c) => SOCIAL_CHANNELS[c].label).join(', ')}.`);
+      Object.assign(p, { status: 'approved', approvedAt: now() });
+      return refresh(p);
+    },
+    async reopenSocialPost(id: string) { const p = get(id); Object.assign(p, { status: 'draft', approvedAt: null }); return refresh(p); },
+    async markSocialPublished(id: string, channel: SocialChannel, url: string | null) {
+      const p = get(id);
+      p.deliveries[channel] = { status: 'published', at: now(), url, error: null };
+      return refresh(p);
+    },
+    async produceSocialPost(id: string, formats?: SocialFormat[]) {
+      const p = get(id);
+      if (!p.master) throw new Error('Scrivi prima il copione (master) dell’uscita.');
+      const todo = (formats?.length ? formats : (Object.keys(p.videos) as SocialFormat[])).filter((f) => f in p.videos);
+      p.work = 'rendering';
+      for (const f of todo) p.videos[f] = { status: 'rendering', url: null, durationSec: null, error: null, stale: false };
+      setTimeout(() => {
+        for (const f of todo) p.videos[f] = { status: 'ready', url: '', durationSec: 38, error: null, stale: false };
+        for (const c of series.find((x) => x.id === p.seriesId)!.channels) p.covers[c] = { url: null };
+        p.srtUrl = '#';
+        p.work = 'idle';
+      }, 2500);
+      return refresh(p);
+    },
+    async socialKit() { await wait(600); return { url: '#', files: 12 }; },
+    async sendSocialPost(id: string, channels?: SocialChannel[]) {
+      await wait(600);
+      const p = get(id);
+      if (!webhook.url) throw new Error('Configura prima l’integrazione in Impostazioni → Integrazioni.');
+      if (p.status !== 'approved') throw new Error('Non è pronta per l’invio:\n- L’uscita non è approvata.');
+      for (const c of channels?.length ? channels : series.find((x) => x.id === p.seriesId)!.channels) p.deliveries[c] = { status: 'sent', at: now(), url: null, error: null };
+      return refresh(p);
+    },
+    async getSocialWebhook() { await wait(100); return structuredClone(webhook); },
+    async updateSocialWebhook(input: { url: string | null; active: boolean }) {
+      const first = !webhook.secretHint;
+      webhook = { ...webhook, url: input.url, active: input.active, secretHint: webhook.secretHint ?? 'a1b2' };
+      return { ...structuredClone(webhook), ...(first ? { secret: 'whsec_demo0000000000000000000000000000000000a1b2' } : {}) };
+    },
+    async regenerateSocialWebhookSecret() { webhook = { ...webhook, secretHint: 'c3d4' }; return { ...structuredClone(webhook), secret: 'whsec_demo0000000000000000000000000000000000c3d4' }; },
+    async testSocialWebhook() { await wait(500); webhook = { ...webhook, lastStatus: 'HTTP 200', lastAt: now() }; return structuredClone(webhook); },
+  };
+}
