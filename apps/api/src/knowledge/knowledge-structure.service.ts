@@ -310,7 +310,7 @@ export class KnowledgeStructureService implements OnModuleInit {
       maxTokens: 6000,
     });
     await this.record(tenantId, courseId, result);
-    if (result.finishReason === 'max_tokens') throw new Error(`Note troncate per ${label}`);
+    if (result.finishReason === 'max_tokens') throw new Error(`Il passaggio «${label}» è risultato troppo lungo per l’AI. Dividi le fonti in parti più piccole e riprova.`);
     const notes = JSON.parse(result.text) as Notes;
     const lines: string[] = [`## Note da: ${label}`];
     for (const t of notes.topics ?? []) {
@@ -362,7 +362,7 @@ export class KnowledgeStructureService implements OnModuleInit {
       maxTokens: 12000,
     });
     await this.record(tenantId, courseId, result);
-    if (result.finishReason === 'max_tokens') throw new Error('Documento troncato (limite token)');
+    if (result.finishReason === 'max_tokens') throw new Error('Il documento da scrivere è risultato troppo lungo per l’AI. Seleziona meno fonti e riprova.');
     const md = result.text.trim();
     if (md.length < 200) throw new Error('Documento generato troppo breve');
     const header = `> Documento generato dall'AI a partire da: ${sourceNames}. Da verificare prima dell'uso.\n\n`;

@@ -11,6 +11,7 @@ import {
   type LLMProvider,
   type LLMResult,
   ProviderUnavailableError,
+  classifyProviderError,
 } from '@scorm/domain';
 
 export interface BedrockLLMProviderOptions {
@@ -21,6 +22,8 @@ export interface BedrockLLMProviderOptions {
   accessKeyId?: string;
   secretAccessKey?: string;
   sessionToken?: string;
+  /** Attese (ms) tra i tentativi dopo throttling o mancata risposta; vuoto = nessun nuovo tentativo. */
+  retryWaitsMs?: number[];
 }
 
 const STRUCTURED_TOOL_NAME = 'emit_structured_output';
@@ -43,11 +46,17 @@ export class BedrockLLMProvider implements LLMProvider {
   private noTemperature = false;
   /** Il modello ha rifiutato la scelta obbligatoria dello strumento. */
   private autoToolChoice = false;
+  private readonly retryWaitsMs: number[];
 
   constructor(opts: BedrockLLMProviderOptions) {
     this.modelId = opts.modelId;
+    this.retryWaitsMs = opts.retryWaitsMs ?? [3_000, 8_000, 20_000];
     this.client = new BedrockRuntimeClient({
       region: opts.region ?? 'us-east-1',
+      // Attese e nuovi tentativi dell'SDK sul throttling; nessuna richiesta resta sospesa per sempre.
+      maxAttempts: 4,
+      retryMode: 'adaptive',
+      requestHandler: { requestTimeout: 240_000, connectionTimeout: 10_000 },
       credentials:
         opts.accessKeyId && opts.secretAccessKey
           ? {
@@ -81,7 +90,7 @@ export class BedrockLLMProvider implements LLMProvider {
     try {
       for (let attempt = 0; ; attempt++) {
         try {
-          response = await this.client.send(new ConverseCommand(buildInput()));
+          response = await this.sendWithBackoff(buildInput());
           break;
         } catch (err) {
           const msg = err instanceof Error ? err.message : '';
@@ -94,6 +103,10 @@ export class BedrockLLMProvider implements LLMProvider {
       throw new ProviderUnavailableError('bedrock', err);
     }
 
+    // Risposta bloccata dai filtri di sicurezza: non è un guasto, serve un testo diverso.
+    if (response.stopReason === 'content_filtered' || response.stopReason === 'guardrail_intervened') {
+      throw new ProviderUnavailableError('bedrock', new Error(`stopReason ${response.stopReason}`), 'content_filtered');
+    }
     const text = input.schema
       ? this.extractToolInput(response.output?.message?.content)
       : this.extractText(response.output?.message?.content);
@@ -107,6 +120,25 @@ export class BedrockLLMProvider implements LLMProvider {
         outputTokens: response.usage?.outputTokens ?? 0,
       },
     };
+  }
+
+  /**
+   * Invia la richiesta e, se il servizio è molto richiesto (throttling) o non risponde, riprova con attese
+   * crescenti (oltre ai tentativi dell'SDK). Gli errori che non passano da soli (richiesta non valida,
+   * accesso negato, contesto troppo lungo) escono subito.
+   */
+  private async sendWithBackoff(command: ConverseCommandInput) {
+    const waits = this.retryWaitsMs;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.client.send(new ConverseCommand(command));
+      } catch (err) {
+        const kind = classifyProviderError(err);
+        const transient = kind === 'rate_limited' || kind === 'timeout' || kind === 'unavailable';
+        if (!transient || attempt >= waits.length) throw err;
+        await new Promise((r) => setTimeout(r, waits[attempt]! + Math.floor(Math.random() * 1_000)));
+      }
+    }
   }
 
   private toConverseMessages(input: GenerateInput): Message[] {

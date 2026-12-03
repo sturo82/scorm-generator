@@ -23,6 +23,7 @@ import {
 } from '@scorm/contracts';
 import type { AuthContext } from '../auth/auth-context.js';
 import { BillingService } from '../billing/billing.service.js';
+import { generateJson } from '../common/llm-json.js';
 import { formatContext } from '../generation/prompts.js';
 import { RetrievalService } from '../knowledge/retrieval.service.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
@@ -476,10 +477,13 @@ export class SocialService {
   }
 
   private async callLlm(tenantId: string, source: string, system: string, user: string, schema: object, maxTokens: number, temperature: number): Promise<string> {
-    const result = await this.llm.generate({ system, messages: [{ role: 'user', content: user }], schema: schema as Record<string, unknown>, temperature, maxTokens });
-    for (const unit of ['INPUT_TOKENS', 'OUTPUT_TOKENS'] as const) {
-      void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_LLM', model: result.model, unit, quantity: unit === 'INPUT_TOKENS' ? result.usage.inputTokens : result.usage.outputTokens, source });
-    }
+    const record = (r: { model: string; usage: { inputTokens: number; outputTokens: number } }): void => {
+      for (const unit of ['INPUT_TOKENS', 'OUTPUT_TOKENS'] as const) {
+        void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_LLM', model: r.model, unit, quantity: unit === 'INPUT_TOKENS' ? r.usage.inputTokens : r.usage.outputTokens, source });
+      }
+    };
+    const result = await generateJson(this.llm, { system, messages: [{ role: 'user', content: user }], schema: schema as Record<string, unknown>, temperature, maxTokens }, record);
+    record(result);
     return result.text;
   }
 

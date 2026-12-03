@@ -951,7 +951,8 @@ export class SlideScriptsService {
     const deckText = manifest.slides
       .map((s) => `### Slide ${s.index}\n${s.text.trim() || '(nessun testo: slide solo grafica)'}`)
       .join('\n\n');
-    const knowledgeBlock = knowledge ? `\n\n=== KNOWLEDGE ===\n${knowledge}` : '';
+    // Il materiale di riferimento ha un tetto: oltre non entrerebbe nel prompt e la richiesta verrebbe rifiutata.
+    const knowledgeBlock = knowledge ? `\n\n=== KNOWLEDGE ===\n${knowledge.slice(0, 60_000)}` : '';
 
     const slides = new Map<number, LlmSlide>();
     let uncovered: LlmUncovered[] = [];
@@ -964,7 +965,7 @@ export class SlideScriptsService {
         temperature: 0.4,
         maxTokens,
       });
-      if (result.finishReason === 'max_tokens') throw new Error('Generazione dei copioni troncata (limite token)');
+      if (result.finishReason === 'max_tokens') throw new Error('I copioni sono risultati troppo lunghi per essere generati in un colpo. Riprova; se si ripete, dividi la presentazione in parti più piccole.');
       model = result.model;
       for (const unit of ['INPUT_TOKENS', 'OUTPUT_TOKENS'] as const) {
         await this.meter.record({

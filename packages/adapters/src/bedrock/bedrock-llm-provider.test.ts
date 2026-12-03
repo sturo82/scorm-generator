@@ -14,7 +14,7 @@ function withFakeClient(provider: BedrockLLMProvider, send: () => unknown): void
 }
 
 describe('BedrockLLMProvider', () => {
-  const provider = new BedrockLLMProvider({ modelId: 'test-model', region: 'us-east-1' });
+  const provider = new BedrockLLMProvider({ modelId: 'test-model', region: 'us-east-1', retryWaitsMs: [] });
 
   it('restituisce il testo e l usage per una generazione libera', async () => {
     withFakeClient(provider, async () => ({

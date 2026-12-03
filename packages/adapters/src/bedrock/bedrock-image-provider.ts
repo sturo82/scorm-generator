@@ -5,6 +5,7 @@ import {
   type ImageGenerateResult,
   type ImageProvider,
   ProviderUnavailableError,
+  classifyProviderError,
 } from '@scorm/domain';
 
 export interface BedrockImageProviderOptions {
@@ -47,6 +48,9 @@ export class BedrockImageProvider implements ImageProvider {
     this.outputFormat = opts.outputFormat ?? 'png';
     this.client = new BedrockRuntimeClient({
       region: opts.region ?? 'us-west-2',
+      maxAttempts: 4,
+      retryMode: 'adaptive',
+      requestHandler: { requestTimeout: 120_000, connectionTimeout: 10_000 },
       credentials:
         opts.accessKeyId && opts.secretAccessKey
           ? {
@@ -60,34 +64,44 @@ export class BedrockImageProvider implements ImageProvider {
 
   async generate(input: ImageGenerateInput): Promise<ImageGenerateResult> {
     const body: Record<string, unknown> = {
-      prompt: input.prompt,
+      // Il modello accetta prompt di lunghezza limitata: oltre si taglia invece di rifiutare.
+      prompt: input.prompt.slice(0, 3_500),
       output_format: this.outputFormat,
     };
-    if (input.negativePrompt) body.negative_prompt = input.negativePrompt;
+    if (input.negativePrompt) body.negative_prompt = input.negativePrompt.slice(0, 1_500);
     if (typeof input.seed === 'number') body.seed = input.seed;
     if (input.width && input.height) {
       body.aspect_ratio = aspectRatio(input.width, input.height);
     }
 
     let response;
-    try {
-      response = await this.client.send(
-        new InvokeModelCommand({
-          modelId: this.modelId,
-          contentType: 'application/json',
-          accept: 'application/json',
-          body: JSON.stringify(body),
-        }),
-      );
-    } catch (err) {
-      throw new ProviderUnavailableError('bedrock-stability', err);
+    // Throttling e rete: si riprova con attese crescenti; richiesta non valida o accesso negato: subito.
+    const waits = [3_000, 8_000];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        response = await this.client.send(
+          new InvokeModelCommand({
+            modelId: this.modelId,
+            contentType: 'application/json',
+            accept: 'application/json',
+            body: JSON.stringify(body),
+          }),
+        );
+        break;
+      } catch (err) {
+        const kind = classifyProviderError(err);
+        if ((kind !== 'rate_limited' && kind !== 'timeout' && kind !== 'unavailable') || attempt >= waits.length) {
+          throw new ProviderUnavailableError('bedrock-stability', err);
+        }
+        await new Promise((r) => setTimeout(r, waits[attempt]! + Math.floor(Math.random() * 800)));
+      }
     }
 
     const parsed = JSON.parse(Buffer.from(response.body).toString('utf-8')) as StableImageResponse;
     const reason = parsed.finish_reasons?.[0];
     if (reason) {
-      // null = successo; qualsiasi stringa indica un filtro o un errore.
-      throw new ProviderUnavailableError('bedrock-stability', new Error(reason));
+      // null = successo; qualsiasi stringa indica un filtro o un errore (di solito il filtro dei contenuti).
+      throw new ProviderUnavailableError('bedrock-stability', new Error(reason), /filter|safety|nsfw|blocked/i.test(reason) ? 'content_filtered' : undefined);
     }
     const b64 = parsed.images?.[0];
     if (!b64) throw new ProviderUnavailableError('bedrock-stability', new Error('Nessuna immagine prodotta'));

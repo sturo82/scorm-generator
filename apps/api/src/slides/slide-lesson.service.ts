@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { generateJson } from '../common/llm-json.js';
 import { randomUUID } from 'node:crypto';
 import {
   Assessment,
@@ -270,10 +271,12 @@ export class SlideLessonService {
   private async proposeSectionsUnbilled(tenantId: string, courseId: string, importId: string): Promise<SectionInput[]> {
     const manifest = await this.slides.loadManifest(tenantId, courseId, importId);
     const language = await this.courseLanguage(tenantId, courseId, importId);
+    // Un deck molto lungo non entra in un solo prompt: oltre un tetto si descrive meno testo per slide (gli indici restano tutti).
+    const perSlide = manifest.slides.length > 150 ? 60 : 160;
     const deck = manifest.slides
-      .map((s) => `Slide ${s.index}: ${s.text.replace(/\s+/g, ' ').trim().slice(0, 160) || '(solo grafica)'}`)
+      .map((s) => `Slide ${s.index}: ${s.text.replace(/\s+/g, ' ').trim().slice(0, perSlide) || '(solo grafica)'}`)
       .join('\n');
-    const result = await this.llm.generate({
+    const result = await generateJson(this.llm, {
       system: systemPrompt(),
       messages: [
         {
@@ -1416,7 +1419,7 @@ if (!input) return undefined;
           maxTokens: scope === 'final' ? 12000 : 8000,
         });
         await this.recordLlm(tenantId, doc.courseId, doc.importId, result, 'slide_quiz');
-        if (result.finishReason === 'max_tokens') throw new Error('Quiz troncato');
+        if (result.finishReason === 'max_tokens') throw new Error('Il quiz è risultato troppo lungo per essere generato. Riprova; se si ripete, riduci il numero di domande.');
         const tidy = tidyAssessment(Assessment.parse(JSON.parse(result.text)));
         if (tidy.problems.length > 0) throw new Error(`Quiz non valido: ${tidy.problems.join('; ')}`);
         return tidy.assessment;

@@ -1,3 +1,4 @@
+import { generateJson } from '../common/llm-json.js';
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
@@ -179,24 +180,26 @@ export class PodcastGenerationService implements OnModuleInit {
   }
 
   private async callLlm(tenantId: string, source: string, system: string, user: string, schema: object, maxTokens: number, temperature = 0.6): Promise<string> {
-    const result = await this.llm.generate({
-      system,
-      messages: [{ role: 'user', content: user }],
-      schema: schema as Record<string, unknown>,
-      temperature,
-      maxTokens,
-    });
-    for (const unit of ['INPUT_TOKENS', 'OUTPUT_TOKENS'] as const) {
-      await this.meter.record({
-        tenantId,
-        courseId: null,
-        provider: 'BEDROCK_LLM',
-        model: result.model,
-        unit,
-        quantity: unit === 'INPUT_TOKENS' ? result.usage.inputTokens : result.usage.outputTokens,
-        source,
-      });
-    }
+    const record = async (r: { model: string; usage: { inputTokens: number; outputTokens: number } }): Promise<void> => {
+      for (const unit of ['INPUT_TOKENS', 'OUTPUT_TOKENS'] as const) {
+        await this.meter.record({
+          tenantId,
+          courseId: null,
+          provider: 'BEDROCK_LLM',
+          model: r.model,
+          unit,
+          quantity: unit === 'INPUT_TOKENS' ? r.usage.inputTokens : r.usage.outputTokens,
+          source,
+        });
+      }
+    };
+    // Una risposta troncata o non valida si ritenta una volta con più spazio (vedi generateJson).
+    const result = await generateJson(
+      this.llm,
+      { system, messages: [{ role: 'user', content: user }], schema: schema as Record<string, unknown>, temperature, maxTokens },
+      record,
+    );
+    await record(result);
     return result.text;
   }
 

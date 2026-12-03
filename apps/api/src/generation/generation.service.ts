@@ -25,13 +25,14 @@ import {
   type BrandVoice as BrandVoiceType,
 } from '@scorm/contracts';
 import { z, ZodError } from 'zod';
-import type { JobQueue, LLMProvider, LLMResult, RequestContext } from '@scorm/domain';
+import { ProviderUnavailableError, type JobQueue, type LLMProvider, type LLMResult, type RequestContext } from '@scorm/domain';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { JOB_QUEUE, LLM_PROVIDER } from '../providers/provider.constants.js';
 import { ModulesService } from '../courses/modules.service.js';
 import { MediaService } from './media.service.js';
 import { capLessonImages } from './image-cap.js';
 import { enforceOutlinePlan } from './outline-plan.js';
+import { generateJson } from '../common/llm-json.js';
 import { fitContext } from './fit-context.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { BillingService, type BillItem, type Reservation } from '../billing/billing.service.js';
@@ -586,13 +587,18 @@ export class GenerationService {
     const system = systemPrompt(voice);
     const fitted = fitContext((context) => outlinePrompt(brief, context), retrieved.chunks, { system, schema: outlineJsonSchema }, limits.inputTokens);
     if (fitted.droppedChunks > 0) this.logger.log(`Outline corso ${courseId}: ${fitted.droppedChunks} estratti di knowledge tolti per il limite di ingresso`);
-    const result = await this.llm.generate({
-      system,
-      messages: [{ role: 'user', content: fitted.content }],
-      schema: outlineJsonSchema as Record<string, unknown>,
-      temperature: 0.4,
-      maxTokens: limits.outputTokens,
-    });
+    // Struttura troncata o non valida: un secondo tentativo con più spazio (il primo si registra comunque come consumo).
+    const result = await generateJson(
+      this.llm,
+      {
+        system,
+        messages: [{ role: 'user', content: fitted.content }],
+        schema: outlineJsonSchema as Record<string, unknown>,
+        temperature: 0.4,
+        maxTokens: limits.outputTokens,
+      },
+      (discarded) => this.recordUsage({ tenantId: ctx.tenant.tenantId, courseId, jobId, usage: discarded.usage, model: discarded.model, source: 'outline' }),
+    );
     this.warnIfOverInput('outline', result, limits.inputTokens);
     // La struttura si riporta al piano del brief (lezioni, moduli, formati): è il preventivo del corso.
     const planned = enforceOutlinePlan(CourseOutline.parse(JSON.parse(result.text)), brief);
@@ -728,7 +734,7 @@ export class GenerationService {
       });
       this.warnIfOverInput(`lesson ${lessonFormat}`, result, limits.inputTokens);
       if (result.finishReason === 'max_tokens') {
-        throw new Error('Generazione contenuti troncata (limite token)');
+        throw new Error('La lezione è risultata troppo lunga per essere generata in un colpo. Riprova; se si ripete, riduci i documenti collegati o dividi la lezione.');
       }
       const parsed = JSON.parse(result.text) as unknown;
       const rawBlocks = coerceBlocksArray(parsed);
@@ -768,6 +774,7 @@ export class GenerationService {
       } catch (err) {
         lastErr = err;
         if (!isRecoverableGenerationError(err) || i === MAX_ATTEMPTS - 1) break;
+        await new Promise((r) => setTimeout(r, retryDelayMs(err)));
         this.logger.warn(
           `Lezione ${lessonId}: tentativo ${i + 1}/${MAX_ATTEMPTS} fallito (${err instanceof Error ? err.message : 'errore'}), ritento…`,
         );
@@ -1145,7 +1152,7 @@ export class GenerationService {
       });
       this.warnIfOverInput(`test ${scope}`, result, limits.inputTokens);
       if (result.finishReason === 'max_tokens') {
-        throw new Error('Generazione test troncata (limite token)');
+        throw new Error('Il test è risultato troppo lungo per essere generato in un colpo. Riprova; se si ripete, riduci il numero di domande.');
       }
       // Segnaposto uniformi e domande rispondibili: altrimenti si rigenera.
       const tidy = tidyAssessment(Assessment.parse(JSON.parse(result.text)));
@@ -1166,6 +1173,7 @@ export class GenerationService {
       } catch (err) {
         lastErr = err;
         if (!isRecoverableGenerationError(err) || i === MAX_ATTEMPTS - 1) break;
+        await new Promise((r) => setTimeout(r, retryDelayMs(err)));
         this.logger.warn(
           `Assessment ${scope}: tentativo ${i + 1}/${MAX_ATTEMPTS} fallito (${err instanceof Error ? err.message : 'errore'}), ritento…`,
         );
@@ -1267,11 +1275,18 @@ export class GenerationService {
  * provider (es. "Provider non disponibile", not found), per cui ritentare
  * subito è inutile.
  */
+/** Attesa prima di un nuovo tentativo: breve per un output malformato, più lunga se il servizio AI è affollato. */
+export function retryDelayMs(err: unknown): number {
+  return err instanceof ProviderUnavailableError && err.retryable ? 8_000 : 0;
+}
+
 export function isRecoverableGenerationError(err: unknown): boolean {
   // Errore di parsing JSON dell'output del modello.
   if (err instanceof SyntaxError) return true;
   // Errore di validazione dello schema (zod) dei block.
   if (err instanceof ZodError) return true;
+  // Servizio AI molto richiesto o lento: passa da solo, si riprova dopo un'attesa (vedi retryDelayMs).
+  if (err instanceof ProviderUnavailableError && err.retryable) return true;
   const msg = err instanceof Error ? err.message : String(err);
   // Messaggi noti prodotti da attempt() per output malformato/vuoto.
   if (/non ha prodotto block validi/i.test(msg)) return true;

@@ -92,23 +92,27 @@ export async function generateVideoSpec(
     return { spec: normalize(parsed1.data), usage: first.usage, model: first.model };
   }
 
+  // Risposta troncata dal limite: rimandarla com'è darebbe lo stesso risultato, si rifà da capo con più spazio.
+  const truncated = first.finishReason === 'max_tokens';
   // Tentativo 2 (self-repair): rimanda l'output errato + il motivo.
   const repair = await llm.generate({
     system: 'Sei un motion designer: produci SOLO JSON conforme allo schema VideoSpec richiesto.',
-    messages: [
-      { role: 'user', content: prompt },
-      { role: 'assistant', content: first.text },
-      {
-        role: 'user',
-        content:
-          'Il JSON precedente NON è valido secondo lo schema VideoSpec. ' +
-          `Errori: ${parsed1.error}. ` +
-          'Correggi e restituisci SOLO il JSON valido, senza testo attorno.',
-      },
-    ],
+    messages: truncated
+      ? [{ role: 'user', content: prompt }]
+      : [
+          { role: 'user', content: prompt },
+          { role: 'assistant', content: first.text },
+          {
+            role: 'user',
+            content:
+              'Il JSON precedente NON è valido secondo lo schema VideoSpec. ' +
+              `Errori: ${parsed1.error}. ` +
+              'Correggi e restituisci SOLO il JSON valido, senza testo attorno.',
+          },
+        ],
     schema,
     temperature: 0.2,
-    maxTokens,
+    maxTokens: truncated ? Math.min(Math.ceil(maxTokens * 1.6), 32_000) : maxTokens,
   });
   const parsed2 = tryParse(repair.text);
   if (parsed2.success) {
@@ -123,7 +127,7 @@ export async function generateVideoSpec(
     };
   }
 
-  throw new Error(`VideoSpec non valido dopo riparazione: ${parsed2.error}`);
+  throw new Error('Non sono riuscito a preparare il video da questo testo (la risposta dell\u2019AI era incompleta). Riprova; se si ripete, accorcia il testo della scena.');
 }
 
 type ParseOutcome =

@@ -72,7 +72,7 @@ describe('generateVideoSpec', () => {
     const invalid = JSON.stringify({ nope: true });
     const { llm } = fakeLlm([invalid, invalid]);
     await expect(generateVideoSpec(llm, { scenePrompt: 'x', language: 'it' })).rejects.toThrow(
-      /VideoSpec non valido dopo riparazione/,
+      /Non sono riuscito a preparare il video/,
     );
   });
 
