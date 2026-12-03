@@ -1651,6 +1651,10 @@ export function useSocialPost(id: string | null) {
     refetchInterval: (query) => (query.state.data && query.state.data.work !== 'idle' ? 3000 : false),
   });
 }
+/** Preventivo dei video di un'uscita (voci del conto): si rilegge quando cambiano copione o video. */
+export function useSocialEstimate(id: string, version: string, formats?: SocialFormat[]) {
+  return useQuery({ queryKey: ['social', 'estimate', id, version, formats?.join(',') ?? ''], queryFn: () => api.socialEstimate(id, formats), enabled: Boolean(id), staleTime: 0 });
+}
 export function useSocialPostActions(id: string) {
   const qc = useQueryClient();
   const done = (view?: SocialPostView | void): void => {

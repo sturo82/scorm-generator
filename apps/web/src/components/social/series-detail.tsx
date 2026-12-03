@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { CreditCost } from '@/components/ui/credit-cost';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useConfirm } from '@/components/ui/use-confirm';
@@ -125,7 +126,7 @@ export function SeriesDetail() {
           <div className="flex gap-2">
             <Input aria-label="Spunto (facoltativo)" value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="Spunto (facoltativo), es. onboarding" />
             <Button variant="outline" onClick={suggest} disabled={ideasMut.isPending}>
-              {ideasMut.isPending ? <Loader2 className="animate-spin" /> : <Lightbulb />} Proponi idee
+              {ideasMut.isPending ? <Loader2 className="animate-spin" /> : <Lightbulb />} Proponi idee<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
             </Button>
           </div>
           {ideas.length > 0 && (

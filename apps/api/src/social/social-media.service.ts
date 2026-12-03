@@ -19,7 +19,7 @@ import {
   type WordMark,
 } from '@scorm/contracts';
 import type { AppConfig } from '../config/configuration.js';
-import { BillingService, type Reservation } from '../billing/billing.service.js';
+import { BillingService, type BillItem, type Reservation } from '../billing/billing.service.js';
 import { ttsLocale } from '../generation/media.service.js';
 import { languageName } from '../generation/prompts.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
@@ -108,6 +108,21 @@ export class SocialMediaService implements OnModuleInit {
     const post = await this.social.requirePost(tenantId, postId);
     this.social.assertIdle(post);
     const series = await this.social.requireSeries(tenantId, post.seriesId);
+    const { formats, needAudio, items } = this.plan(post, series, only);
+    const ref = `kscorm:social:${postId}:${randomUUID()}`;
+    const reservation = await this.billing.reserve(tenantId, ref, items);
+    const videos = { ...((post.videos ?? {}) as Record<string, StoredVideo>) };
+    for (const f of formats) videos[f] = { ...videos[f], status: 'rendering', error: undefined };
+    const row = await this.prisma.socialPost.update({
+      where: { id: postId },
+      data: { work: 'voicing', workError: null, leaseUntil: new Date(Date.now() + LEASE_MS), billing: (reservation ?? undefined) as object | undefined, videos: videos as object },
+    });
+    void this.run(row, formats, needAudio, reservation);
+    return this.social.postView(row, series);
+  }
+
+  /** Cosa serve per (ri)fare i video e quanto si prenota: lo stesso calcolo per il preventivo e per la spesa. */
+  private plan(post: PostRow, series: Awaited<ReturnType<SocialService['requireSeries']>>, only?: SocialFormat[]): { formats: SocialFormat[]; needAudio: boolean; items: BillItem[] } {
     const master = post.master ? SocialMaster.safeParse(post.master) : null;
     if (!master?.success) throw new BadRequestException('Scrivi prima il copione (master) dell’uscita.');
     const hash = masterHash(post.master);
@@ -122,24 +137,28 @@ export class SocialMediaService implements OnModuleInit {
     const needAudio = !post.audioKey || post.audioOf !== hash;
     const illust = (post.illustrations ?? {}) as Record<string, string>;
     const missingImages = master.data.scenes.filter((s) => !illust[sha(s.visual || s.text)]).length;
-    // Durata massima prevista: ~0,45 s per parola + coda. Si addebita poi quella reale.
+    // Durata massima prevista: ~0,45 s per parola + coda. Si addebita poi quella reale (a minuti iniziati).
     const words = text.split(/\s+/).filter(Boolean).length;
     const maxMinutes = (formats.length * (words * 0.45 + 4)) / 60;
-    const ref = `kscorm:social:${postId}:${randomUUID()}`;
-    const items = [
+    const items: BillItem[] = [
       ...(needAudio ? [{ feature: 'audio_narration', units: Math.max(0.1, text.length / 1000) }] : []),
       ...(missingImages ? [{ feature: 'image_generation', units: missingImages }] : []),
       { feature: 'video_cartoon', units: Math.max(0.1, maxMinutes) },
     ];
-    const reservation = await this.billing.reserve(tenantId, ref, items);
-    const videos = { ...((post.videos ?? {}) as Record<string, StoredVideo>) };
-    for (const f of formats) videos[f] = { ...videos[f], status: 'rendering', error: undefined };
-    const row = await this.prisma.socialPost.update({
-      where: { id: postId },
-      data: { work: 'voicing', workError: null, leaseUntil: new Date(Date.now() + LEASE_MS), billing: (reservation ?? undefined) as object | undefined, videos: videos as object },
-    });
-    void this.run(row, formats, needAudio, reservation);
-    return this.social.postView(row, series);
+    return { formats, needAudio, items };
+  }
+
+  /** Preventivo dei video: le stesse voci che `produce` prenota (voce, immagini mancanti, minuti di video). */
+  async estimate(tenantId: string, postId: string, only?: SocialFormat[]): Promise<{ items: BillItem[] }> {
+    const post = await this.social.requirePost(tenantId, postId);
+    const series = await this.social.requireSeries(tenantId, post.seriesId);
+    try {
+      return { items: this.plan(post, series, only).items };
+    } catch (err) {
+      // Niente da prevedere (copione mancante o video già aggiornati): nessuna spesa.
+      if (err instanceof BadRequestException) return { items: [] };
+      throw err;
+    }
   }
 
   private async run(initial: PostRow, formats: SocialFormat[], needAudio: boolean, reservation: Reservation | null): Promise<void> {

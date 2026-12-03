@@ -967,6 +967,10 @@ export class HttpApiClient implements ApiClient {
   produceSocialPost(id: string, formats?: SocialFormat[]) {
     return this.request<SocialPostView>(`/social/posts/${id}/produce`, { method: 'POST', body: JSON.stringify({ formats }) });
   }
+  socialEstimate(id: string, formats?: SocialFormat[]) {
+    const q = formats?.length ? `?formats=${encodeURIComponent(formats.join(','))}` : '';
+    return this.request<{ items: CreditQuoteItem[] }>(`/social/posts/${id}/estimate${q}`);
+  }
   socialKit(id: string) {
     return this.request<{ url: string; files: number }>(`/social/posts/${id}/kit`, { method: 'POST', body: '{}' });
   }

@@ -4,6 +4,7 @@ import { Loader2, RefreshCw, Save, Sparkles } from 'lucide-react';
 import { SOCIAL_CHANNELS, copyWarnings, type SocialChannel, type SocialCopy, type SocialPostView } from '@scorm/contracts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { CreditCost } from '@/components/ui/credit-cost';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/use-confirm';
@@ -88,11 +89,11 @@ export function PostCopies({ post, channels, busy }: { post: SocialPostView; cha
                 <p className="font-medium">Il testo per {rule.label} non c&apos;è ancora</p>
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button onClick={() => rewrite([current])} disabled={busy || act.copies.isPending}>
-                    {act.copies.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Scrivi per {rule.label}
+                    {act.copies.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Scrivi per {rule.label}<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
                   </Button>
                   {!any && (
                     <Button variant="outline" onClick={() => rewrite(undefined)} disabled={busy || act.copies.isPending}>
-                      Scrivi per tutti i canali
+                      Scrivi per tutti i canali<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
                     </Button>
                   )}
                 </div>
@@ -141,7 +142,7 @@ export function PostCopies({ post, channels, busy }: { post: SocialPostView; cha
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button variant="outline" onClick={() => rewrite([current])} disabled={busy || act.copies.isPending}>
-                    {act.copies.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Rigenera solo per {rule.label}
+                    {act.copies.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Rigenera solo per {rule.label}<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
                   </Button>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">{dirty ? 'Modifiche non salvate.' : 'Salvato.'}</span>
@@ -155,7 +156,7 @@ export function PostCopies({ post, channels, busy }: { post: SocialPostView; cha
           )}
           {any && channels.some((c) => !post.copies[c]) && (
             <Button variant="ghost" size="sm" onClick={() => rewrite(channels.filter((c) => !post.copies[c]))} disabled={busy || act.copies.isPending}>
-              Scrivi i canali mancanti
+              Scrivi i canali mancanti<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
             </Button>
           )}
         </>

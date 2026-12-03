@@ -8,7 +8,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/components/ui/toast';
 import { errText } from '@/components/podcasts/podcast-labels';
-import { useSocialPostActions } from '@/lib/api/hooks';
+import { CreditCost } from '@/components/ui/credit-cost';
+import { useSocialEstimate, useSocialPostActions } from '@/lib/api/hooks';
 import { WORK_LABEL } from './social-labels';
 
 const RATIO: Record<SocialFormat, { css: string; width: string }> = {
@@ -24,6 +25,8 @@ export function PostPreview({ post, channels, busy }: { post: SocialPostView; ch
   const act = useSocialPostActions(post.id);
   const [zones, setZones] = React.useState(true);
   const formats = Object.keys(post.videos) as SocialFormat[];
+  const version = `${post.updatedAt}|${formats.map((f) => post.videos[f]?.status).join(',')}`;
+  const est = useSocialEstimate(post.id, version);
   const anyStale = formats.some((f) => post.videos[f]?.stale);
   const allNone = formats.every((f) => post.videos[f]?.status === 'none');
 
@@ -56,6 +59,7 @@ export function PostPreview({ post, channels, busy }: { post: SocialPostView; ch
               </div>
               <Button onClick={() => produce()} disabled={busy || act.produce.isPending || (!allNone && !anyStale && !formats.some((f) => post.videos[f]?.status === 'failed'))}>
                 {act.produce.isPending ? <Loader2 className="animate-spin" /> : <Film />} {allNone ? 'Genera i video' : anyStale ? 'Rifai i video' : formats.some((f) => post.videos[f]?.status === 'failed') ? 'Riprova i mancanti' : 'Video aggiornati'}
+                <CreditCost items={post.work === 'idle' ? (est.data?.items ?? []) : []} prefix=" · fino a " />
               </Button>
             </CardContent>
           </Card>
@@ -92,6 +96,7 @@ export function PostPreview({ post, channels, busy }: { post: SocialPostView; ch
                     {(v.status === 'ready' || v.status === 'failed') && (
                       <Button size="xs" variant="outline" onClick={() => produce([f])} disabled={busy || act.produce.isPending}>
                         <RefreshCw /> Rifai questo formato
+                        <FormatCost id={post.id} version={version} format={f} />
                       </Button>
                     )}
                   </figcaption>
@@ -126,4 +131,10 @@ function Zones({ format }: { format: SocialFormat }) {
     );
   }
   return <div className="pointer-events-none absolute inset-[5%] rounded border border-dashed border-red-400/80" aria-hidden />;
+}
+
+/** Preventivo per rifare un solo formato (la voce e le immagini già fatte non si pagano due volte). */
+function FormatCost({ id, version, format }: { id: string; version: string; format: SocialFormat }) {
+  const est = useSocialEstimate(id, version, [format]);
+  return <CreditCost items={est.data?.items ?? []} prefix=" · fino a " />;
 }

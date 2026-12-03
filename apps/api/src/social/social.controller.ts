@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import {
   CreateSocialPost,
@@ -155,6 +155,13 @@ export class SocialController {
   @Roles('EDITOR')
   published(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Body(new ZodValidationPipe(Published)) body: z.infer<typeof Published>) {
     return this.social.markPublished(ctx, id, body.channel, body.url);
+  }
+
+  /** Preventivo dei video: cosa si prenota se si preme «Genera i video». */
+  @Get('posts/:id/estimate')
+  estimate(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Query('formats') formats?: string) {
+    const only = formats ? z.array(SocialFormat).catch([]).parse(formats.split(',')) : undefined;
+    return this.media.estimate(ctx.tenant.tenantId, id, only);
   }
 
   @Post('posts/:id/produce')

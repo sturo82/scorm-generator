@@ -131,6 +131,7 @@ export function createMockSocial() {
       }, 2500);
       return refresh(p);
     },
+    async socialEstimate() { return { items: [{ feature: 'audio_narration', units: 0.6 }, { feature: 'image_generation', units: 4 }, { feature: 'video_cartoon', units: 1.4 }] }; },
     async socialKit() { await wait(600); return { url: '#', files: 12 }; },
     async sendSocialPost(id: string, channels?: SocialChannel[]) {
       await wait(600);

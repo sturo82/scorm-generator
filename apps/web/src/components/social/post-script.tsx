@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Loader2, Plus, Save, Sparkles, Trash2 } from 'lucid
 import type { SocialMaster, SocialPostView } from '@scorm/contracts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { CreditCost } from '@/components/ui/credit-cost';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { useSocialPostActions } from '@/lib/api/hooks';
@@ -94,7 +95,7 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
             <p className="font-medium">Il copione non c&apos;è ancora</p>
             <p className="max-w-md text-sm text-muted-foreground">L&apos;AI scrive un video di 30-55 secondi: un gancio, 4-7 scene con la voce e l&apos;illustrazione, e un invito finale. Poi lo correggi tu. Costa quanto un testo breve.</p>
             <Button onClick={write} disabled={busy || act.master.isPending}>
-              {act.master.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Scrivi il copione
+              {act.master.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Scrivi il copione<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
             </Button>
           </CardContent>
         </Card>
@@ -165,7 +166,7 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
           <div className="flex gap-2">
             {draft && (
               <Button variant="outline" onClick={write} disabled={busy || act.master.isPending}>
-                {act.master.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Riscrivi con l&apos;AI
+                {act.master.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Riscrivi con l&apos;AI<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
               </Button>
             )}
             <Button onClick={save} disabled={!dirty || busy || act.update.isPending || (draft ? draft.scenes.some((s) => !s.text.trim()) || !draft.hook.trim() : false)}>
