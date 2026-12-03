@@ -451,7 +451,11 @@ function ContentBuilder({
         />
       )}
 
-      {show('lessons') && (
+      {part === 'lessons' && (
+        <LessonsWorkspace courseId={courseId} modules={modules.data} batchActive={batchActive} focusLessonId={focusLessonId} />
+      )}
+
+      {part === 'all' && (
       <div className="space-y-3">
         {modules.data.map((m, i) => (
           <ModuleCard
@@ -470,6 +474,102 @@ function ContentBuilder({
 
       {show('tests') && <AssessmentManager courseId={courseId} modules={modules.data} highlight={highlightTests} />}
 
+    </div>
+  );
+}
+
+/**
+ * Lezioni a vista divisa: a sinistra moduli e lezioni (su schermi stretti un menu a tendina),
+ * a destra la lezione scelta, già aperta. Niente fisarmonica da scorrere.
+ */
+function LessonsWorkspace({
+  courseId,
+  modules,
+  batchActive,
+  focusLessonId,
+}: {
+  courseId: string;
+  modules: ModuleView[];
+  batchActive: boolean;
+  focusLessonId?: string;
+}) {
+  const all = modules.flatMap((m, mi) => m.lessons.map((l, li) => ({ m, mi, l, li })));
+  const [selectedId, setSelectedId] = React.useState<string | null>(focusLessonId ?? all[0]?.l.id ?? null);
+  React.useEffect(() => {
+    if (focusLessonId) setSelectedId(focusLessonId);
+  }, [focusLessonId]);
+  const current = all.find((x) => x.l.id === selectedId) ?? all[0];
+  if (!current) {
+    return <p className="text-sm text-muted-foreground">Nessuna lezione ancora: aggiungile dalla parte «Struttura».</p>;
+  }
+  const dot = (l: LessonView) =>
+    l.blocks.length === 0 ? 'bg-muted-foreground/40' : l.contentStale ? 'bg-amber-500' : l.status === 'APPROVED' ? 'bg-primary' : 'bg-emerald-500';
+  return (
+    <div className="grid gap-4 xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <label className="block xl:hidden">
+        <span className="sr-only">Lezione da modificare</span>
+        <select
+          value={current.l.id}
+          onChange={(e) => setSelectedId(e.target.value)}
+          className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+        >
+          {modules.map((m, mi) => (
+            <optgroup key={m.id} label={`${mi + 1}. ${m.title}`}>
+              {m.lessons.map((l, li) => (
+                <option key={l.id} value={l.id}>
+                  {mi + 1}.{li + 1} {l.title}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <nav aria-label="Moduli e lezioni" className="hidden self-start rounded-xl border bg-card p-2 xl:block">
+        {modules.map((m, mi) => (
+          <div key={m.id} className={cn(mi > 0 && 'mt-2')}>
+            <p className="truncate px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" title={m.title}>
+              {mi + 1}. {m.title}
+            </p>
+            {m.lessons.map((l, li) => {
+              const active = l.id === current.l.id;
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => setSelectedId(l.id)}
+                  aria-current={active ? 'true' : undefined}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    active ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                  )}
+                >
+                  <span className={cn('size-2 shrink-0 rounded-full', dot(l))} aria-hidden />
+                  <span className="min-w-0 truncate">
+                    {mi + 1}.{li + 1} {l.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+        <p className="mt-3 border-t px-2 pt-2 text-xs text-muted-foreground">
+          <span className="mr-1 inline-block size-2 rounded-full bg-emerald-500" aria-hidden /> pronta ·{' '}
+          <span className="mx-1 inline-block size-2 rounded-full bg-amber-500" aria-hidden /> da rigenerare ·{' '}
+          <span className="mx-1 inline-block size-2 rounded-full bg-muted-foreground/40" aria-hidden /> vuota
+        </p>
+      </nav>
+      <div className="min-w-0">
+        <LessonCard
+          key={current.l.id}
+          courseId={courseId}
+          moduleId={current.m.id}
+          lesson={current.l}
+          lessonIndex={current.li}
+          batchActive={batchActive}
+          open
+          onToggle={() => undefined}
+        />
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, ChevronUp, ChevronDown, ImagePlus } from 'lucide-react';
 import type { Block as BlockType } from '@scorm/contracts';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
@@ -154,6 +154,48 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
+/* ------------------------------ immagini ---------------------------------- */
+interface MediaLike { kind?: string; storageKey?: string; alt?: string; placeholderPrompt?: string; source?: string; attribution?: unknown }
+
+/**
+ * Immagine di un blocco o di una sua parte: anteprima, descrizione (alt) e cosa deve mostrare
+ * (usato da «Genera immagini»). Il file arriva da «Genera immagini» o «Immagini stock» della
+ * lezione; qui si cura il testo o si toglie l'immagine.
+ */
+function MediaField({ value, onChange, label = 'Immagine' }: { value?: MediaLike; onChange: (v?: MediaLike) => void; label?: string }) {
+  if (!value) {
+    return (
+      <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onChange({ kind: 'image', alt: '', placeholderPrompt: '', source: 'upload' })}>
+        <ImagePlus className="size-4" /> Aggiungi {label.toLowerCase()}
+      </Button>
+    );
+  }
+  return (
+    <div className="flex gap-3 rounded-md border bg-background p-2">
+      <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded bg-muted text-center text-xs leading-tight text-muted-foreground">
+        {value.storageKey ? (
+          // eslint-disable-next-line @next/next/no-img-element -- URL firmato
+          <img src={value.storageKey} alt="" className="size-full object-cover" />
+        ) : (
+          <span className="px-1">Da generare</span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <Input className="h-8 text-sm" aria-label={`${label}: descrizione`} value={value.alt ?? ''} placeholder="Descrizione per chi non vede l'immagine" onChange={(e) => onChange({ ...value, alt: e.target.value })} />
+        {!value.storageKey && (
+          <Input className="h-8 text-sm" aria-label={`${label}: cosa deve mostrare`} value={value.placeholderPrompt ?? ''} placeholder="Cosa deve mostrare (per «Genera immagini»)" onChange={(e) => onChange({ ...value, placeholderPrompt: e.target.value })} />
+        )}
+        <p className="text-xs text-muted-foreground">
+          {value.storageKey ? 'Per sostituirla usa «Immagini stock» o l’icona immagine sulla riga del blocco.' : 'Si crea con «Genera immagini» o «Immagini stock» della lezione.'}
+        </p>
+      </div>
+      <Button type="button" size="icon" variant="ghost" aria-label={`Togli ${label.toLowerCase()}`} onClick={() => onChange(undefined)}>
+        <Trash2 className="size-4 text-destructive" />
+      </Button>
+    </div>
+  );
+}
+
 /* ----------------------------- rich_text ---------------------------------- */
 function RichTextForm({ payload, update }: { payload: Payload; update: (p: Payload) => void }) {
   const content = (payload.content as { html?: string }) ?? {};
@@ -166,9 +208,18 @@ function RichTextForm({ payload, update }: { payload: Payload; update: (p: Paylo
         minHeight={160}
         onChange={(html) => update({ ...payload, content: rt(html) })}
       />
-      <p className="text-xs text-muted-foreground">
-        Le immagini di questo blocco si impostano con «Immagini stock» o la generazione AI.
-      </p>
+      <div className="space-y-2 pt-2">
+        <p className="text-sm font-medium">Immagini del testo</p>
+        {((payload.media as MediaLike[]) ?? []).map((m, i, all) => (
+          <MediaField
+            key={i}
+            label={`Immagine ${i + 1}`}
+            value={m}
+            onChange={(v) => update({ ...payload, media: v ? all.map((x, j) => (j === i ? v : x)) : all.filter((_, j) => j !== i) })}
+          />
+        ))}
+        <MediaField label="Immagine" value={undefined} onChange={(v) => v && update({ ...payload, media: [...((payload.media as MediaLike[]) ?? []), v] })} />
+      </div>
     </div>
   );
 }
@@ -248,7 +299,7 @@ function AccordionTabsForm({ payload, update }: { payload: Payload; update: (p: 
 }
 
 /* ------------------------------- timeline --------------------------------- */
-interface Ev { id: string; date: string; title: string; content: { html: string } }
+interface Ev { id: string; date: string; title: string; content: { html: string }; media?: MediaLike }
 function TimelineForm({ payload, update }: { payload: Payload; update: (p: Payload) => void }) {
   const events = (payload.events as Ev[]) ?? [];
   const set = (next: Ev[]) => update({ ...payload, events: next });
@@ -270,6 +321,7 @@ function TimelineForm({ payload, update }: { payload: Payload; update: (p: Paylo
               <Input value={ev.title} placeholder="Titolo della tappa" onChange={(e) => set(events.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
             </div>
             <RichTextField value={ev.content?.html ?? ''} ariaLabel={`Contenuto tappa ${i + 1}`} onChange={(html) => set(events.map((x, j) => (j === i ? { ...x, content: rt(html) } : x)))} />
+            <MediaField value={ev.media} onChange={(v) => set(events.map((x, j) => (j === i ? { ...x, media: v } : x)))} />
           </div>
         </ItemCard>
       ))}
@@ -279,7 +331,7 @@ function TimelineForm({ payload, update }: { payload: Payload; update: (p: Paylo
 }
 
 /* --------------------------- carousel_steps ------------------------------- */
-interface Step { id: string; title: string; content: { html: string } }
+interface Step { id: string; title: string; content: { html: string }; media?: MediaLike }
 function CarouselForm({ payload, update }: { payload: Payload; update: (p: Payload) => void }) {
   const steps = (payload.steps as Step[]) ?? [];
   const set = (next: Step[]) => update({ ...payload, steps: next });
@@ -298,6 +350,7 @@ function CarouselForm({ payload, update }: { payload: Payload; update: (p: Paylo
           <div className="space-y-2">
             <Input value={s.title} placeholder="Titolo del passo" onChange={(e) => set(steps.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
             <RichTextField value={s.content?.html ?? ''} ariaLabel={`Contenuto passo ${i + 1}`} onChange={(html) => set(steps.map((x, j) => (j === i ? { ...x, content: rt(html) } : x)))} />
+            <MediaField value={s.media} onChange={(v) => set(steps.map((x, j) => (j === i ? { ...x, media: v } : x)))} />
           </div>
         </ItemCard>
       ))}
