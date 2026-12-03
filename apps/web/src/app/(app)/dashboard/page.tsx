@@ -402,7 +402,7 @@ function CourseTile({ course: c, showCredits, showAuthor }: { course: DashboardC
           <div className="absolute right-2 top-2">
             <EditorialStatusBadge status={c.status} />
           </div>
-          <CourseKindBadge kind={c.kind} className="absolute bottom-2 left-2 shadow ring-1 ring-black/5" />
+          <CourseKindBadge kind={c.kind} solid className="absolute bottom-2 left-2" />
         </div>
         <CardContent className="space-y-3 p-4">
           <div>

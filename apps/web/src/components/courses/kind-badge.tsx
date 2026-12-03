@@ -20,11 +20,18 @@ export const COURSE_KINDS: Record<CourseKind, KindInfo> = {
   mixed: { label: 'Formati misti', hint: 'Lezioni di formati diversi', icon: Layers, tone: 'bg-slate-100 text-slate-800 dark:bg-slate-400/15 dark:text-slate-200' },
 };
 
-export function CourseKindBadge({ kind = 'study', className }: { kind?: CourseKind; className?: string }) {
+export function CourseKindBadge({ kind = 'study', className, solid = false }: { kind?: CourseKind; className?: string; /** Su un'immagine: sfondo pieno e ombra, sempre leggibile. */ solid?: boolean }) {
   const k = COURSE_KINDS[kind];
   return (
-    <span title={k.hint} className={cn('inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium', k.tone, className)}>
-      <k.icon className="size-3 shrink-0" aria-hidden />
+    <span
+      title={k.hint}
+      className={cn(
+        'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+        solid ? 'bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 shadow-md ring-1 ring-black/15 dark:bg-slate-900 dark:text-slate-50 dark:ring-white/20' : k.tone,
+        className,
+      )}
+    >
+      <k.icon className={cn('size-3 shrink-0', solid && 'text-primary')} aria-hidden />
       <span className="truncate">{k.label}</span>
     </span>
   );

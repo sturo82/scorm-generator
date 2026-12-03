@@ -450,7 +450,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
                 }}
                 disabled={actions.dismiss.isPending}
               >
-                {view.status === 'completed' ? 'Vai all\u2019anteprima' : 'Continua a mano'}
+                {view.status === 'completed' ? 'Vai all\u2019anteprima' : 'Apri il corso'}
               </Button>
             )}
           </div>

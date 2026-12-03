@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CreditsTag } from '@/components/app/credits-tag';
 import { CourseEstimate } from '@/components/app/course-estimate';
-import { Plus, Sparkles, Wand2, Trash2, Pencil, Image as ImageIcon, Volume2, Video, Captions, Search, Check, ChevronRight, Eye, UserRound, Film, Clapperboard } from 'lucide-react';
+import { Loader2, Plus, Sparkles, Wand2, Trash2, Pencil, Image as ImageIcon, Volume2, Video, Captions, Search, Check, ChevronRight, Eye, UserRound, Film, Clapperboard } from 'lucide-react';
 import type { Block } from '@scorm/contracts';
 import {
   DEFAULT_HEYGEN_ENGINE,
@@ -238,6 +238,7 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
   const genAll = useGenerateAllContent(courseId);
   const approveAll = useSetStatusAll(courseId);
   const activeJobs = useActiveJobs(courseId);
+  const pendingTestsAll = usePendingAssessments(courseId, modules.data ?? []);
   const qc = useQueryClient();
   const toast = useToast();
   // Accordion moduli: uno aperto per volta (null = tutti chiusi).
@@ -348,38 +349,56 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
   return (
     <div className="space-y-6">
       {pendingCount > 0 && !batchActive && <CourseEstimate courseId={courseId} title="Per completare il corso" />}
-      <Card className="border-primary/20 bg-accent/30">
-        <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
-              <Sparkles className="size-5" />
-            </div>
-            <div>
-              <p className="font-medium">Scrittura delle lezioni</p>
-              <p className="text-sm text-muted-foreground">
-                Scrivo tutte le lezioni in un&apos;unica operazione sul server: prosegue anche se
-                ricarichi o cambi pagina. Puoi anche scriverle o riscriverle una alla volta qui sotto.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button
-              variant="outline"
-              onClick={handleApproveAll}
-              disabled={approveAll.isPending || batchActive || allApproved}
-              title={allApproved ? 'Tutti i moduli e le lezioni sono già approvati' : 'Approva in blocco moduli, lezioni e test'}
-            >
-              <Check className="size-4" />
-              {approveAll.isPending ? 'Approvazione…' : allApproved ? 'Tutto approvato' : 'Approva tutto'}
-            </Button>
-            <Button onClick={handleGenerateAll} disabled={batchActive || pendingCount === 0}>
-              <Wand2 className="size-4" />
-              {batchActive ? 'Generazione in corso…' : `Genera tutti i contenuti (${pendingCount})`}
-              {!batchActive && <CreditsTag value={estimate.data?.total} billed={estimate.data?.billed} prefix=" · max " />}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <section aria-label="Cosa fare, in ordine" className="overflow-hidden rounded-xl border bg-card shadow-sm">
+        <header className="border-b bg-muted/30 px-5 py-3">
+          <h3 className="text-sm font-semibold">Cosa fare, in ordine</h3>
+          <p className="text-xs text-muted-foreground">Ogni passo si fa sul server: puoi chiudere la pagina e riprendere dopo.</p>
+        </header>
+        <ol className="divide-y">
+          <StepRow
+            n={1}
+            done={pendingCount === 0}
+            busy={batchActive}
+            title="Scrivi le lezioni"
+            detail={batchActive ? `Scrittura in corso: ${withContent}/${total} lezioni pronte` : `${withContent}/${total} lezioni scritte`}
+            action={
+              pendingCount > 0 ? (
+                <Button onClick={handleGenerateAll} disabled={batchActive}>
+                  <Wand2 className="size-4" />
+                  {batchActive ? 'Scrittura in corso…' : `Scrivi ${pendingCount === 1 ? 'la lezione mancante' : `le ${pendingCount} lezioni mancanti`}`}
+                  {!batchActive && <CreditsTag value={estimate.data?.total} billed={estimate.data?.billed} prefix=" · max " />}
+                </Button>
+              ) : undefined
+            }
+          />
+          <StepRow
+            n={2}
+            done={pendingTestsAll.pendingCount === 0}
+            title="Genera i test"
+            detail={pendingTestsAll.pendingCount === 0 ? 'Test del corso pronti' : `${pendingTestsAll.pendingCount} ${pendingTestsAll.pendingCount === 1 ? 'test da generare' : 'test da generare'}`}
+            action={
+              pendingTestsAll.pendingCount > 0 ? (
+                <Button variant="outline" onClick={() => document.getElementById('course-tests')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                  Vai ai test
+                </Button>
+              ) : undefined
+            }
+          />
+          <StepRow
+            n={3}
+            done={allApproved}
+            title="Approva"
+            detail={allApproved ? 'Moduli, lezioni e test approvati' : 'Segna come approvato ciò che hai controllato'}
+            action={
+              !allApproved ? (
+                <Button variant="outline" onClick={handleApproveAll} disabled={approveAll.isPending || batchActive} title="Approva in blocco moduli, lezioni e test">
+                  <Check className="size-4" /> {approveAll.isPending ? 'Approvazione…' : 'Approva tutto'}
+                </Button>
+              ) : undefined
+            }
+          />
+        </ol>
+      </section>
 
       {batchActive && (
         <AiWorking
@@ -571,8 +590,8 @@ function AssessmentManager({
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          I test intermedi bloccano l&apos;avanzamento finché non sono superati; il test finale
-          determina l&apos;esito del corso. Un test intermedio deve essere collegato al suo modulo.
+          <strong className="font-medium text-foreground">Intermedio:</strong> uno per modulo, da superare per proseguire.{' '}
+          <strong className="font-medium text-foreground">Finale:</strong> decide l&apos;esito del corso.
         </p>
 
         {batchRunning && (
@@ -619,7 +638,7 @@ function AssessmentManager({
             })}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">Nessun test. Generane uno qui sotto.</p>
+          <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">Nessun test ancora. Scegli sotto quale generare.</p>
         )}
 
         <div className="space-y-2 border-t pt-3">
@@ -1203,7 +1222,7 @@ function LessonCard({
         )}
         {blockCount > 0 && !lesson.contentStale && (
           <span className="hidden items-center gap-1 text-xs text-emerald-600 sm:flex" aria-hidden>
-            <span className="inline-block size-1.5 rounded-full bg-emerald-500" /> pronta
+            <span className="inline-block size-1.5 rounded-full bg-emerald-500" /> Contenuti pronti
           </span>
         )}
         <StatusControls
@@ -1376,16 +1395,17 @@ function LessonCard({
                     </Button>
                   )}
                   <Button
-                    size="icon"
+                    size="sm"
                     variant="ghost"
                     aria-label={showPreview ? 'Nascondi anteprima' : 'Mostra anteprima'}
                     title={showPreview ? 'Nascondi anteprima' : 'Mostra anteprima'}
                     onClick={() => setPreviewBlockId((cur) => (cur === b.id ? null : b.id))}
                   >
                     <Eye className={cn('size-4', showPreview && 'text-primary')} />
+                    <span className="hidden sm:inline">{showPreview ? 'Nascondi' : 'Anteprima'}</span>
                   </Button>
-                  <Button size="icon" variant="ghost" aria-label="Modifica block" title="Modifica" onClick={() => setEditing(b)}>
-                    <Pencil className="size-4" />
+                  <Button size="sm" variant="outline" aria-label="Modifica il blocco" onClick={() => setEditing(b)}>
+                    <Pencil className="size-4" /> <span className="hidden sm:inline">Modifica</span>
                   </Button>
                 </div>
                 {/* Anteprima piena su richiesta */}
@@ -1406,7 +1426,10 @@ function LessonCard({
         <p className="mb-3 text-sm text-muted-foreground">Nessun contenuto ancora.</p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-3">
+        <p className="w-full text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {lesson.blocks.length ? 'Rifai il testo della lezione' : 'Scrivi la lezione'}
+        </p>
         <Input
           value={tone}
           onChange={(e) => setTone(e.target.value)}
@@ -1421,6 +1444,7 @@ function LessonCard({
         </Button>
         {lesson.blocks.length > 0 && !generating && (
           <>
+            <p className="mt-2 w-full border-t pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Arricchisci con immagini, voce e video</p>
             <Button size="sm" variant="outline" onClick={handleGenerateImages} disabled={genImages.isPending}>
               <ImageIcon className="size-4" />
               {genImages.isPending ? <AiWorkingInline label="Immagini…" /> : 'Genera immagini'}
@@ -2394,4 +2418,26 @@ function StatusControls({
 function sumOrNull(vals: Array<number | null> | undefined): number | null | undefined {
   if (!vals || vals.length === 0) return undefined;
   return vals.some((v) => v === null) ? null : vals.reduce<number>((n, v) => n + (v ?? 0), 0);
+}
+
+/** Una riga del percorso «Cosa fare, in ordine»: numero o spunta, cosa è, a che punto è e l'azione. */
+function StepRow({ n, done, busy, title, detail, action }: { n: number; done: boolean; busy?: boolean; title: string; detail: string; action?: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+      <span
+        aria-hidden
+        className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${done ? 'bg-emerald-600 text-white' : busy ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}`}
+      >
+        {done ? <Check className="size-4" /> : busy ? <Loader2 className="size-4 animate-spin" /> : n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">
+          {title}
+          <span className="sr-only">{done ? ' (completato)' : ''}</span>
+        </p>
+        <p className="text-xs text-muted-foreground">{detail}</p>
+      </div>
+      {action}
+    </li>
+  );
 }

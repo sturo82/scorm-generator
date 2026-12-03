@@ -109,3 +109,47 @@ export function ResourceSummary({
 export function ResourceIcon({ children }: { children: React.ReactNode }) {
   return <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">{children}</div>;
 }
+
+/** Scheda di impostazione: titolo, spiegazione in una riga e contenuto. Uguale per ogni opzione di un corso. */
+export function SettingsCard({
+  title,
+  description,
+  status,
+  saving,
+  children,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  /** Valore attuale in breve (es. nome del brand scelto). */
+  status?: React.ReactNode;
+  saving?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <header className="flex flex-wrap items-start justify-between gap-2 border-b bg-muted/30 px-5 py-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {status && <span className="shrink-0 rounded-full bg-background px-2.5 py-0.5 text-xs font-medium text-foreground ring-1 ring-border">{status}</span>}
+      </header>
+      <fieldset disabled={saving} className="min-w-0 p-5">
+        {children}
+      </fieldset>
+    </section>
+  );
+}
+
+/** Titolo di un gruppo di impostazioni, con la frase che dice a cosa servono. */
+export function SettingsGroup({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div className="border-b pb-2">
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+      <div className="space-y-4">{children}</div>
+    </section>
+  );
+}

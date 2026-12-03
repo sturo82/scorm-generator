@@ -18,7 +18,7 @@ import { CourseKindBadge } from '@/components/courses/kind-badge';
 import { LessonOverview } from '@/components/courses/lesson-overview';
 import { AvatarContentPanel, AvatarLookPanel, AvatarOverview } from '@/components/courses/avatar-panels';
 import { ChangesBar } from '@/components/courses/slide-studio';
-import { ResourceSummary, ResourceTabs, type ResourceTabId } from '@/components/resource/resource-ui';
+import { ResourceSummary, ResourceTabs, SettingsCard, SettingsGroup, type ResourceTabId } from '@/components/resource/resource-ui';
 import {
   useCourse,
   useModules,
@@ -373,23 +373,9 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
               <AvatarLookPanel courseId={courseId} importId={slidesImportId} />
             </SettingsSection>
           )}
-          <SettingsSection title="Informazioni e obiettivi" hint="Titolo, pubblico, lingua, test richiesti e fonti usate per generare." defaultOpen={!hasBrief}>
-            <BriefWizard
-              layout="page"
-              courseId={courseId}
-              initial={course.data?.brief ?? undefined}
-              defaultTitle={course.data?.title ?? ''}
-              defaultLanguage={course.data?.language ?? 'it'}
-              onSubmit={handleSaveBrief}
-              saving={saveBrief.isPending}
-            />
-          </SettingsSection>
-          <SettingsSection title="Fonti del corso" hint="I contenuti su cui è costruito il corso: scaricali o rimuovili.">
-            <CourseSourcesPanel courseId={courseId} />
-          </SettingsSection>
-          <SettingsSection title="Aspetto" hint="Copertina, brand, docente, stile e voce." defaultOpen={hasBrief && !hasCover}>
-            <div className="space-y-4">
-          <div className="w-full max-w-2xl overflow-hidden rounded-xl border bg-card">
+          <SettingsGroup title="Identità del corso" hint="Come si presenta a chi lo segue: copertina, brand e docente.">
+            <SettingsCard title="Copertina" description="Il banner del corso: generalo, scegline uno da Unsplash o caricalo dal tuo computer." status={hasCover ? 'Presente' : 'Manca'}>
+          <div className="max-w-2xl overflow-hidden rounded-lg border bg-muted/20">
             {course.data?.coverImageUrl ? (
               <>
                 {/* Anteprima FEDELE: stesso rapporto del banner nel corso, con
@@ -438,6 +424,7 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
             </div>
           </div>
 
+            </SettingsCard>
           <StockPhotoPicker
             open={coverStockOpen}
             courseId={courseId}
@@ -487,6 +474,8 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
             saving={updateSettings.isPending}
           />
 
+          </SettingsGroup>
+          <SettingsGroup title="Esperienza di chi segue il corso" hint="Animazioni, posizione del menu e voce della narrazione.">
           <InteractionStylePicker
             value={course.data?.interactionStyle ?? 'sober'}
             onChange={handleSetInteractionStyle}
@@ -504,8 +493,23 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
             onChange={handleSetSpeechEngine}
             saving={updateSettings.isPending}
           />
-            </div>
+          </SettingsGroup>
+          <SettingsGroup title="Contenuto e fonti" hint="Titolo, obiettivi e documenti su cui si basa il corso.">
+          <SettingsSection title="Informazioni e obiettivi" hint="Titolo, pubblico, lingua, test richiesti e fonti usate per generare." defaultOpen={!hasBrief}>
+            <BriefWizard
+              layout="page"
+              courseId={courseId}
+              initial={course.data?.brief ?? undefined}
+              defaultTitle={course.data?.title ?? ''}
+              defaultLanguage={course.data?.language ?? 'it'}
+              onSubmit={handleSaveBrief}
+              saving={saveBrief.isPending}
+            />
           </SettingsSection>
+          <SettingsSection title="Fonti del corso" hint="I contenuti su cui è costruito il corso: scaricali o rimuovili.">
+            <CourseSourcesPanel courseId={courseId} />
+          </SettingsSection>
+          </SettingsGroup>
         </section>
       )}
 
@@ -593,11 +597,7 @@ function InstructorPicker({
   }
 
   return (
-    <fieldset className="rounded-xl border bg-card p-4" disabled={saving}>
-      <legend className="px-1 text-sm font-medium">Docente</legend>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Nome, ruolo e foto del docente, mostrati nell’header del corso (anteprima e pacchetto SCORM).
-      </p>
+    <SettingsCard title="Docente" saving={saving} description={<>Nome, ruolo e foto del docente, mostrati nell’header del corso (anteprima e pacchetto SCORM).</>}>
       <div className="flex items-start gap-4">
         {/* Avatar + upload */}
         <div className="flex flex-col items-center gap-2">
@@ -636,7 +636,7 @@ function InstructorPicker({
           Salva docente
         </Button>
       </div>
-    </fieldset>
+    </SettingsCard>
   );
 }
 
@@ -656,11 +656,7 @@ function BrandPicker({
   const brands = useBrands();
   const list = brands.data ?? [];
   return (
-    <fieldset className="rounded-xl border bg-card p-4" disabled={saving}>
-      <legend className="px-1 text-sm font-medium">Brand del corso</legend>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Colori, logo e accenti del corso. Si applica all’anteprima e al pacchetto SCORM esportato.
-      </p>
+    <SettingsCard title="Brand del corso" saving={saving} description={<>Colori, logo e accenti del corso. Si applica all’anteprima e al pacchetto SCORM esportato.</>}>
       {list.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nessun brand definito. Creane uno nella sezione «Brand» per personalizzare il corso.
@@ -694,7 +690,7 @@ function BrandPicker({
           })}
         </div>
       )}
-    </fieldset>
+    </SettingsCard>
   );
 }
 
@@ -717,12 +713,7 @@ function InteractionStylePicker({
     { id: 'lively', title: 'Vivace', desc: 'Animazioni più espressive: rimbalzi, pulsazioni, celebrazione dei quiz.' },
   ];
   return (
-    <fieldset className="rounded-xl border bg-card p-4" disabled={saving}>
-      <legend className="px-1 text-sm font-medium">Stile delle interazioni</legend>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Governa le animazioni di flashcard, quiz, accordion e hotspot. Entrambi gli stili rispettano
-        la preferenza «riduci animazioni» del sistema.
-      </p>
+    <SettingsCard title="Stile delle interazioni" saving={saving} description={<>Governa le animazioni di flashcard, quiz, accordion e hotspot. Entrambi gli stili rispettano la preferenza «riduci animazioni» del sistema.</>}>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map((opt) => {
           const selected = value === opt.id;
@@ -746,7 +737,7 @@ function InteractionStylePicker({
           );
         })}
       </div>
-    </fieldset>
+    </SettingsCard>
   );
 }
 
@@ -768,12 +759,7 @@ function NavPositionPicker({
     { id: 'top', title: 'In alto', desc: 'Barra «Programma del corso» espandibile sopra il contenuto.' },
   ];
   return (
-    <fieldset className="rounded-xl border bg-card p-4" disabled={saving}>
-      <legend className="px-1 text-sm font-medium">Posizione del menu</legend>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Dove mostrare l&apos;indice di navigazione del corso. Identico in anteprima e nel pacchetto
-        SCORM esportato.
-      </p>
+    <SettingsCard title="Posizione del menu" saving={saving} description={<>Dove mostrare l&apos;indice di navigazione del corso. Identico in anteprima e nel pacchetto SCORM esportato.</>}>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map((opt) => {
           const selected = value === opt.id;
@@ -797,7 +783,7 @@ function NavPositionPicker({
           );
         })}
       </div>
-    </fieldset>
+    </SettingsCard>
   );
 }
 
@@ -822,12 +808,7 @@ function SpeechEnginePicker({
     { id: 'generative', title: 'Generativa', desc: 'Voce iper-realistica, quasi umana (massima qualità). Per i video-lezione i sottotitoli restano sincronizzati.' },
   ];
   return (
-    <fieldset className="rounded-xl border bg-card p-4" disabled={saving}>
-      <legend className="px-1 text-sm font-medium">Voce della narrazione</legend>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Qualità della voce per l&apos;audio generato dal testo delle lezioni. Puoi comunque
-        scegliere un&apos;altra voce al momento di generare la singola narrazione.
-      </p>
+    <SettingsCard title="Voce della narrazione" saving={saving} description={<>Qualità della voce per l&apos;audio generato dal testo delle lezioni. Puoi comunque scegliere un&apos;altra voce al momento di generare la singola narrazione.</>}>
       <div className="grid gap-2 sm:grid-cols-3">
         {options.map((opt) => {
           const selected = value === opt.id;
@@ -851,7 +832,7 @@ function SpeechEnginePicker({
           );
         })}
       </div>
-    </fieldset>
+    </SettingsCard>
   );
 }
 
@@ -873,13 +854,7 @@ function ShareablePanel({
 }) {
   const live = shareable && approved;
   return (
-    <fieldset className="rounded-xl border bg-card p-4" disabled={saving}>
-      <legend className="px-1 text-sm font-medium">Condivisione con altre piattaforme</legend>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Rende il corso scaricabile (pacchetto SCORM) dalle piattaforme esterne
-        autorizzate dalla tua azienda. Diventa effettivo solo quando il corso è anche
-        <span className="font-medium"> approvato</span>.
-      </p>
+    <SettingsCard title="Condivisione con altre piattaforme" saving={saving} description={<>Rende il corso scaricabile (pacchetto SCORM) dalle piattaforme esterne autorizzate dalla tua azienda. Diventa effettivo solo quando il corso è anche <span className="font-medium"> approvato</span>.</>}>
       <div className="flex items-center justify-between gap-4">
         <label className="flex items-center gap-3 text-sm">
           <input
@@ -910,7 +885,7 @@ function ShareablePanel({
           altre piattaforme finché lo stato non diventa «Approvato».
         </p>
       )}
-    </fieldset>
+    </SettingsCard>
   );
 }
 
