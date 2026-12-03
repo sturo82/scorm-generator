@@ -889,6 +889,7 @@ export class MockApiClient implements ApiClient {
     for (const c of this.courses) {
       if (c.coverImageUrl === url) out.push({ courseId: c.id, courseTitle: c.title, place: 'Copertina del corso' });
       for (const m of this.modules[c.id] ?? []) {
+        if (m.coverImageUrl === url) out.push({ courseId: c.id, courseTitle: c.title, place: `Copertina del modulo «${m.title}»` });
         for (const l of m.lessons) {
           if (JSON.stringify(l.blocks).includes(JSON.stringify(url))) out.push({ courseId: c.id, courseTitle: c.title, place: l.title, lessonId: l.id });
         }
@@ -955,7 +956,11 @@ export class MockApiClient implements ApiClient {
       if (c) c.coverImageUrl = i.url;
       return { attached: true };
     }
-    if (target.target === 'module-cover') return { attached: true };
+    if (target.target === 'module-cover') {
+      const m = (this.modules[target.courseId] ?? []).find((x) => x.id === target.moduleId);
+      if (m) m.coverImageUrl = i.url;
+      return { attached: true };
+    }
     const l = this.findLesson(target.courseId, target.lessonId);
     const b = l.blocks.find((x) => x.id === target.blockId);
     if (!b) throw new Error('Blocco non trovato');

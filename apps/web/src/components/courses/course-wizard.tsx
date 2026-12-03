@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { BookOpen, Check, ChevronRight, Coins, Database, FileText, Image as ImageIcon, Layers, ListChecks, Package, Palette, Route, Search, Share2, SlidersHorizontal } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Coins, Database, FileText, Image as ImageIcon, Layers, ListChecks, Package, Palette, Route, Search, Share2, SlidersHorizontal, Images } from 'lucide-react';
 import type { Brief } from '@scorm/contracts';
 import { CreditCost } from '@/components/ui/credit-cost';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,7 @@ import {
   useConfirmCourseBudget,
   useSlideChanges,
 } from '@/lib/api/hooks';
+import { ModuleCoversPanel } from '@/components/courses/module-covers-panel';
 import { StockPhotoPicker } from '@/components/courses/stock-photo-picker';
 import { CoverFramer, COVER_ASPECT } from '@/components/courses/cover-framer';
 import { usePendingAssessments } from '@/lib/use-pending-assessments';
@@ -411,6 +412,13 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
 
         </>
       ),
+    },
+    {
+      id: 'module-covers',
+      label: 'Copertine dei moduli',
+      hint: 'L’immagine che apre ogni modulo: generala con l’AI o sceglila dalla libreria, dalle foto stock o dal PC.',
+      icon: Images,
+      render: () => <ModuleCoversPanel courseId={courseId} />,
     },
     {
       id: 'identity',

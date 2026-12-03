@@ -571,7 +571,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         rows: [
           ['**Panoramica**', 'A che punto è il lavoro. Per un corso, moduli e lezioni con lo stato (**Da scrivere**, **Da rigenerare**, **Pronta**, **Approvata**) e **Modifica** su ognuna. Per un video con avatar, copioni, clip e montaggio.'],
           ['**Contenuti**', 'Le lezioni, i test, la struttura, le informazioni e obiettivi e le fonti del corso. Per un video con avatar, anche linea del tempo, copioni e clip.'],
-          ['**Aspetto**', 'Copertina, brand, docente, stile e voce. Per un video con avatar, anche la regia.'],
+          ['**Aspetto**', 'Copertina del corso e dei moduli, brand, docente, stile e voce. Per un video con avatar, anche la regia.'],
           ['**Anteprima**', 'Il risultato come lo vedrà chi lo segue.'],
           ['**Pubblica**', 'Esportazione SCORM per i corsi, MP4 per i video della libreria, feed per i podcast, e i crediti usati.'],
         ],
