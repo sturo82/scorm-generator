@@ -1,12 +1,37 @@
 'use client';
 import * as React from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type Query } from '@tanstack/react-query';
 import type { SocialChannel, SocialFormat, CreateSocialPost, CreateSocialSeries, UpdateSocialPost, UpdateSocialSeries, UpdateSocialWebhook, SocialPostView } from '@scorm/contracts';
 import type { FolderKind, CreatePodcast, CreatePodcastEpisode, SuggestPodcastIdeas, PodcastFeedVisibility, PodcastScript, PodcastView, UpdatePodcast, UpdatePodcastEpisodes, StartSlidesAutopilot, Block, Brief, CourseEstimateInput, CourseEstimateOptions, CreditQuoteItem, PricingQuoteInput, FeedCategory } from '@scorm/contracts';
 import { getApiClient } from './client';
 import type { ChapterArrangement, PronunciationEntry, SlideAvatarType, StartSlideClipsInput, BrandView, EditorialStatus, KnowledgeScope, ScormProfile, CreateExternalVideo, UpdateVideoAsset, TranscriptCue, AppUserRole, AttachStockImageInput, AttachStockCoverInput } from './types';
 
 const api = getApiClient();
+
+const POLL_MAX_MS = 30 * 60_000;
+const pollStart = new Map<string, number>();
+/**
+ * Rilettura periodica con un tetto: smette dopo 30 minuti dallo stesso lavoro (se il server non lo chiude da solo
+ * non ha senso interrogarlo all'infinito) e rallenta quando il server non risponde, invece di insistere ogni secondo.
+ */
+function pollCapped<D>(
+  fn: (query: Query<D, Error, D, readonly unknown[]>) => number | false,
+): (query: Query<D, Error, D, readonly unknown[]>) => number | false {
+  return (query) => {
+    const ms = fn(query);
+    if (ms === false) {
+      pollStart.delete(query.queryHash);
+      return false;
+    }
+    const now = Date.now();
+    const start = pollStart.get(query.queryHash) ?? now;
+    pollStart.set(query.queryHash, start);
+    if (now - start > POLL_MAX_MS) return false;
+    const fails = query.state.fetchFailureCount;
+    return fails > 0 ? Math.min(ms * 2 ** Math.min(fails, 5), 60_000) : ms;
+  };
+}
+
 
 /** Chiavi di cache centralizzate per invalidazioni coerenti. */
 export const qk = {
@@ -406,10 +431,10 @@ export function useJobStatus(courseId: string, jobId: string | null) {
     queryKey: qk.job(courseId, jobId ?? 'none'),
     queryFn: () => api.getJob(courseId, jobId as string),
     enabled: !!courseId && !!jobId,
-    refetchInterval: (query) => {
+    refetchInterval: pollCapped((query) => {
       const s = query.state.data?.status;
       return s === 'QUEUED' || s === 'RUNNING' ? 1200 : false;
-    },
+    }),
   });
 }
 
@@ -419,7 +444,7 @@ export function useActiveJobs(courseId: string, enabled = true) {
     queryKey: qk.jobs(courseId),
     queryFn: () => api.listActiveJobs(courseId),
     enabled: !!courseId && enabled,
-    refetchInterval: (query) => ((query.state.data?.length ?? 0) > 0 ? 1200 : false),
+    refetchInterval: pollCapped((query) => ((query.state.data?.length ?? 0) > 0 ? 1200 : false)),
   });
 }
 
@@ -562,7 +587,7 @@ export function useAvatarGroups() {
     queryKey: [...qk.avatars('groups')],
     queryFn: () => api.listAvatarGroups(),
     staleTime: 15_000,
-    refetchInterval: (q) => (q.state.data?.some((g) => g.status === 'processing' || g.status === 'pending_consent') ? 8_000 : false),
+    refetchInterval: pollCapped((q) => (q.state.data?.some((g) => g.status === 'processing' || g.status === 'pending_consent') ? 8_000 : false)),
     retry: false,
   });
 }
@@ -733,11 +758,11 @@ export const useKnowledge = (scope?: KnowledgeScope, courseId?: string) =>
     queryFn: () => api.listKnowledge(scope, courseId),
     // Polling finché ci sono documenti in elaborazione, per riflettere il
     // passaggio PENDING/PROCESSING -> READY senza refresh manuale.
-    refetchInterval: (query) => {
+    refetchInterval: pollCapped((query) => {
       const data = query.state.data;
       const pending = data?.some((d) => d.status === 'PENDING' || d.status === 'PROCESSING');
       return pending ? 1500 : false;
-    },
+    }),
   });
 
 export function useUploadKnowledge() {
@@ -912,13 +937,13 @@ export function useAutopilot(courseId: string) {
     queryKey: ['autopilot', courseId],
     queryFn: () => api.getAutopilot(courseId),
     enabled: Boolean(courseId),
-    refetchInterval: (q) => {
+    refetchInterval: pollCapped((q) => {
       const s = q.state.data?.status;
       if (s === 'running') return 3_000;
       // A lavoro finito i video delle pillole possono essere ancora in rendering.
       if (s === 'completed' && (q.state.data?.progress.videos.processing ?? 0) > 0) return 10_000;
       return false;
-    },
+    }),
     retry: false,
   });
 }
@@ -1077,11 +1102,11 @@ export function useVideos(filter?: { source?: string; channel?: string }) {
     queryKey: [...qk.videos, filter?.source ?? 'all', filter?.channel ?? 'all'],
     queryFn: () => api.listVideos(filter),
     // Polling finché qualche video è in trascrizione (riflette READY senza refresh).
-    refetchInterval: (query) => {
+    refetchInterval: pollCapped((query) => {
       const data = query.state.data;
       const processing = data?.some((v) => v.transcriptStatus === 'processing');
       return processing ? 4000 : false;
-    },
+    }),
   });
 }
 
@@ -1310,7 +1335,7 @@ export const useSlideScripts = (courseId: string, importId: string | null) =>
     queryFn: () => api.getSlideScripts(courseId, importId as string),
     enabled: !!courseId && !!importId,
     // La generazione gira in background sul server: finché è in corso si interroga lo stato.
-    refetchInterval: (query) => (query.state.data?.generation?.status === 'running' ? 4000 : false),
+    refetchInterval: pollCapped((query) => (query.state.data?.generation?.status === 'running' ? 4000 : false)),
   });
 
 export function useGenerateSlideScripts(courseId: string, importId: string | null) {
@@ -1362,7 +1387,7 @@ export const useSlideClips = (courseId: string, importId: string | null) =>
     queryKey: ['courses', courseId, 'slides', importId, 'clips'],
     queryFn: () => api.getSlideClips(courseId, importId as string),
     enabled: !!courseId && !!importId,
-    refetchInterval: (query) => (query.state.data?.status === 'running' ? 5000 : false),
+    refetchInterval: pollCapped((query) => (query.state.data?.status === 'running' ? 5000 : false)),
   });
 
 export function useStartSlideClips(courseId: string, importId: string | null) {
@@ -1378,7 +1403,7 @@ export const useSlideLesson = (courseId: string, importId: string | null) =>
     queryKey: ['courses', courseId, 'slides', importId, 'lesson'],
     queryFn: () => api.getSlideLesson(courseId, importId as string),
     enabled: !!courseId && !!importId,
-    refetchInterval: (query) => (query.state.data?.status === 'running' ? 5000 : false),
+    refetchInterval: pollCapped((query) => (query.state.data?.status === 'running' ? 5000 : false)),
   });
 
 /** Clip da rifare e rimontaggio in attesa sul video da slide, con il costo complessivo. */
@@ -1513,10 +1538,10 @@ export function usePodcast(id: string | null) {
     queryKey: ['podcasts', id],
     queryFn: () => api.getPodcast(id!),
     enabled: Boolean(id),
-    refetchInterval: (query) => {
+    refetchInterval: pollCapped((query) => {
       const busy = query.state.data?.episodes.some((e) => e.state === 'WRITING' || e.state === 'VOICING');
       return busy ? 3000 : false;
-    },
+    }),
   });
 }
 
@@ -1632,7 +1657,7 @@ export function useSocialPosts(seriesId: string | null) {
     queryKey: ['social', 'posts', seriesId],
     queryFn: () => api.listSocialPosts(seriesId!),
     enabled: Boolean(seriesId),
-    refetchInterval: (query) => (query.state.data?.some((p) => p.work !== 'idle') ? 3000 : false),
+    refetchInterval: pollCapped((query) => (query.state.data?.some((p) => p.work !== 'idle') ? 3000 : false)),
   });
 }
 export function useSocialIdeas(seriesId: string) {
@@ -1648,7 +1673,7 @@ export function useSocialPost(id: string | null) {
     queryKey: ['social', 'post', id],
     queryFn: () => api.getSocialPost(id!),
     enabled: Boolean(id),
-    refetchInterval: (query) => (query.state.data && query.state.data.work !== 'idle' ? 3000 : false),
+    refetchInterval: pollCapped((query) => (query.state.data && query.state.data.work !== 'idle' ? 3000 : false)),
   });
 }
 /** Preventivo dei video di un'uscita (voci del conto): si rilegge quando cambiano copione o video. */

@@ -357,6 +357,16 @@ export class GenerationService {
    * FAILED. L'audit di modello/token è aggiornato dentro le run* via recordUsage.
    */
   private async executeJob(jobId: string, fn: () => Promise<unknown>): Promise<void> {
+    // Un job già chiuso (la coda riconsegna un messaggio dopo un errore) non si rifà: la riserva è già stata chiusa
+    // e il lavoro ripartirebbe senza essere addebitato. L'utente rilancia dalla sua schermata.
+    const claimed = await this.prisma.generationJob.updateMany({
+      where: { id: jobId, status: { in: ['QUEUED', 'RUNNING'] } },
+      data: { startedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      this.logger.warn(`Job ${jobId} già chiuso: consegna ripetuta ignorata`);
+      return;
+    }
     await this.prisma.generationJob.update({
       where: { id: jobId },
       data: { status: 'RUNNING', startedAt: new Date() },

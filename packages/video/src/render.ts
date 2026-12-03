@@ -3,11 +3,30 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundle } from '@remotion/bundler';
-import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
+import { makeCancelSignal, renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import type { SlideVideoSpec, VideoSpec, WordMark } from '@scorm/contracts';
 import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID } from './Root.js';
 import type { SocialCoverProps } from './components/SocialCover.js';
 
+
+/** Tempo massimo di un render in-process: un Chromium bloccato non deve tenere il lavoro «in corso» per sempre. */
+const RENDER_TIMEOUT_MS = 20 * 60_000;
+/** Esegue un render con un tempo massimo; allo scadere lo annulla e fallisce con un errore chiaro. */
+async function withRenderTimeout<T>(run: (cancelSignal: ReturnType<typeof makeCancelSignal>['cancelSignal']) => Promise<T>): Promise<T> {
+  const { cancelSignal, cancel } = makeCancelSignal();
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      cancel();
+      reject(new Error('Render in-process: timeout'));
+    }, RENDER_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([run(cancelSignal), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 export interface RenderPillolaInput {
   spec: VideoSpec;
   audio: Uint8Array;
@@ -42,13 +61,16 @@ export async function renderPillola(input: RenderPillolaInput): Promise<RenderPi
       words: input.words,
     };
     const composition = await selectComposition({ serveUrl, id: COMPOSITION_ID, inputProps });
-    await renderMedia({
-      composition,
-      serveUrl,
-      codec: 'h264',
-      outputLocation: outPath,
-      inputProps,
-    });
+    await withRenderTimeout((cancelSignal) =>
+      renderMedia({
+        composition,
+        serveUrl,
+        codec: 'h264',
+        outputLocation: outPath,
+        inputProps,
+        cancelSignal,
+      }),
+    );
     const bytes = await readFile(outPath);
     const durationSec = composition.durationInFrames / composition.fps;
     return { bytes: new Uint8Array(bytes), durationSec };
@@ -73,7 +95,7 @@ export async function renderSlideVideo(spec: SlideVideoSpec): Promise<RenderSlid
   try {
     const inputProps = { spec };
     const composition = await selectComposition({ serveUrl, id: SLIDE_COMPOSITION_ID, inputProps });
-    await renderMedia({ composition, serveUrl, codec: 'h264', outputLocation: outPath, inputProps });
+    await withRenderTimeout((cancelSignal) => renderMedia({ composition, serveUrl, codec: 'h264', outputLocation: outPath, inputProps, cancelSignal }));
     const bytes = await readFile(outPath);
     return { bytes: new Uint8Array(bytes), durationSec: composition.durationInFrames / composition.fps };
   } finally {

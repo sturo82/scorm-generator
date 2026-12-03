@@ -183,5 +183,8 @@ export class GenerationModule implements OnModuleInit {
     }
     // Recupero job orfani lasciati da un riavvio: non blocca il bootstrap.
     void this.generation.recoverStaleJobs().catch(() => undefined);
+    // A intervalli: un job rimasto appeso senza riavvio (chiamata sospesa, processo morto) si libera da solo. La soglia è
+    // larga: una generazione di molte lezioni può restare a lungo senza aggiornare la riga del job.
+    setInterval(() => void this.generation.recoverStaleJobs(90 * 60_000).catch(() => undefined), 15 * 60_000).unref?.();
   }
 }

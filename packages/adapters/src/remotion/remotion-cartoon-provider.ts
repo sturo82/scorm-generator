@@ -66,6 +66,8 @@ export interface RemotionCartoonProviderOptions {
 }
 
 interface JobState {
+  /** Quando è partito (ms): serve a ripulire i job dimenticati. */
+  at?: number;
   status: 'processing' | 'completed' | 'failed';
   result?: { bytes: Uint8Array; contentType: string; durationSec: number };
   reason?: string;
@@ -107,7 +109,10 @@ export class RemotionCartoonProvider implements TextToVideoProvider {
       throw new ProviderUnavailableError('remotion', new Error('SpeechProvider senza word-timings'));
     }
     const jobRef = `remotion-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    this.jobs.set(jobRef, { status: 'processing' });
+    // Ripulisce i job vecchi di oltre 2 ore (risultati mai ritirati): tengono in memoria interi MP4.
+    const cutoff = Date.now() - 2 * 3_600_000;
+    for (const [k, v] of this.jobs) if ((v.at ?? 0) < cutoff) this.jobs.delete(k);
+    this.jobs.set(jobRef, { status: 'processing', at: Date.now() });
     // Esecuzione in background: non blocca startJob (come il flusso async).
     void this.run(jobRef, input);
     return { jobRef };
@@ -117,6 +122,8 @@ export class RemotionCartoonProvider implements TextToVideoProvider {
     const job = this.jobs.get(jobRef);
     if (!job) return { status: 'failed', reason: 'job sconosciuto' };
     if (job.status === 'processing') return { status: 'processing' };
+    // Esito consegnato: il job si toglie dalla memoria (un MP4 intero per scena non deve restare per sempre).
+    this.jobs.delete(jobRef);
     if (job.status === 'failed') return { status: 'failed', reason: job.reason ?? 'errore sconosciuto' };
     return {
       status: 'completed',
@@ -156,11 +163,12 @@ export class RemotionCartoonProvider implements TextToVideoProvider {
         words: tts.marks,
       });
       this.jobs.set(jobRef, {
+        at: Date.now(),
         status: 'completed',
         result: { bytes, contentType: 'video/mp4', durationSec },
       });
     } catch (err) {
-      this.jobs.set(jobRef, { status: 'failed', reason: describeError(err) });
+      this.jobs.set(jobRef, { at: Date.now(), status: 'failed', reason: describeError(err) });
     }
   }
 
