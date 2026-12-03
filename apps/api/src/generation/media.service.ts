@@ -917,7 +917,7 @@ export class MediaService implements OnModuleInit {
 
   /** Dimensione dei pezzi: sotto il limite di una richiesta, sopra il minimo di S3 (5 MB). */
   static readonly TWIN_PART_BYTES = 8 * 1024 * 1024;
-  private static readonly TWIN_VIDEO_TYPES: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+  private static readonly TWIN_VIDEO_TYPES: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 
   private twinUploadKeyOk(tenantId: string, key: string): boolean {
     return new RegExp(`^avatar-uploads/${tenantId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[0-9a-f-]{36}\\.(mp4|webm|mov)$`).test(key);
@@ -926,7 +926,7 @@ export class MediaService implements OnModuleInit {
   /** Apre il caricamento a pezzi del video di addestramento. */
   async startTwinUpload(tenantId: string, input: { contentType: string; sizeBytes: number }) {
     const ext = MediaService.TWIN_VIDEO_TYPES[input.contentType];
-    if (!ext) throw new BadRequestException('Formato video non supportato (usa MP4, WebM o MOV).');
+    if (!ext) throw new BadRequestException('Formato video non supportato: usa MP4 o WebM (un file MOV va convertito in MP4).');
     if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) throw new BadRequestException('Dimensione del video non valida');
     if (input.sizeBytes > AVATAR_VIDEO_MAX_BYTES) {
       throw new BadRequestException('Video troppo grande (max 150MB): per addestrare il twin bastano circa 2 minuti.');
@@ -1008,8 +1008,8 @@ export class MediaService implements OnModuleInit {
       }
     } else if (input.type === 'digital_twin') {
       if (!input.video) throw new BadRequestException('Video mancante per il digital twin (campo "file")');
-      if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(input.video.contentType)) {
-        throw new BadRequestException('Formato video non supportato (usa MP4, WebM o MOV).');
+      if (!['video/mp4', 'video/webm'].includes(input.video.contentType)) {
+        throw new BadRequestException('Formato video non supportato: usa MP4 o WebM (un file MOV va convertito in MP4).');
       }
       if (input.video.bytes.byteLength > AVATAR_VIDEO_MAX_BYTES) {
         throw new BadRequestException('Video troppo grande (max 150MB): per addestrare il twin bastano circa 2 minuti.');

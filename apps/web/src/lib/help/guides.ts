@@ -563,16 +563,16 @@ export const HELP_GUIDES: HelpGuide[] = [
     title: 'Avatar e voci',
     summary: 'Come creare l’avatar che racconta i tuoi video e quale tipo scegliere.',
     icon: 'avatar',
-    time: '5 min + addestramento',
+    time: '5 min',
     cost: 'credits',
     blocks: [
       {
         kind: 'steps',
         items: [
           { text: 'Apri **Impostazioni** → **Avatar** e premi **Crea un avatar**.' },
-          { text: 'Alla domanda **Che tipo di avatar vuoi creare?** scegli una delle tre strade qui sotto.' },
+          { text: 'Scegli il tipo di avatar da creare (qui sotto). Solo gli amministratori dell’azienda possono crearne.' },
           { text: 'Segui le istruzioni e non chiudere la pagina finché non compare la conferma.' },
-          { text: 'Segui lo stato dell’avatar: **In addestramento**, **In attesa del consenso**, **Consenso da verificare**, **Pronto**. Si aggiorna da solo.' },
+          { text: 'Segui lo stato dell’avatar: quando diventa **Pronto** puoi usarlo nei video. Se compare **Non riuscito**, crealo di nuovo con un’altra foto: il costo di creazione non viene rimborsato.' },
           { text: 'Alla voce **Appartiene a** decidi se l’avatar è per tutti gli utenti dell’azienda o solo per alcuni.' },
         ],
       },
@@ -580,10 +580,15 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'table',
         head: ['Tipo', 'Cosa serve', 'Note'],
         rows: [
-          ['**Avatar da foto**', 'Una foto JPG o PNG, volto ben visibile e illuminato (max 32 MB).', 'Il modo più rapido.'],
-          ['**Digital twin**', 'Un video di circa 2 minuti (da 15 secondi a 10 minuti), almeno 640 px, una sola persona in primo piano che parla in camera.', 'Si crea anche una voce clonata. Dopo l’addestramento la persona deve dare il consenso (c’è un link da condividere).'],
+          ['**Avatar da foto**', 'Una foto JPG o PNG, volto ben visibile e illuminato (max 32 MB).', 'Il modo più rapido. La persona ritratta deve aver dato il consenso.'],
           ['**Da descrizione**', 'Una descrizione scritta.', 'Personaggio sintetico, non ritrae una persona reale: nessun consenso da raccogliere.'],
         ],
+      },
+      {
+        kind: 'callout',
+        tone: 'info',
+        title: 'Digital twin (avatar da video)',
+        text: 'Il digital twin, cioè l’avatar addestrato su un tuo video, non è attivo per tutte le aziende: richiede un accordo con l’assistenza Coach. Se ti serve, scrivici.',
       },
       {
         kind: 'callout',

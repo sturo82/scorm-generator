@@ -62,6 +62,28 @@ const KIND_LABEL: Record<AvatarGroupView['kind'], string> = {
 };
 const MAX_VIDEO_MB = 150;
 
+/** Controlla durata (15-600 s) e risoluzione (lato lungo almeno 640 px) del video di addestramento; null se va bene. */
+function checkTwinVideo(file: File): Promise<string | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    const done = (msg: string | null) => {
+      URL.revokeObjectURL(url);
+      resolve(msg);
+    };
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => {
+      if (Number.isFinite(v.duration) && v.duration < 15) return done('Il video è troppo breve: servono almeno 15 secondi (meglio circa 2 minuti).');
+      if (Number.isFinite(v.duration) && v.duration > 600) return done('Il video è troppo lungo: massimo 10 minuti (bastano circa 2 minuti).');
+      if (v.videoWidth && Math.max(v.videoWidth, v.videoHeight) < 640) return done('La risoluzione è troppo bassa: serve almeno 640 pixel sul lato lungo.');
+      done(null);
+    };
+    // Se il browser non sa leggere il file non si blocca: il controllo definitivo resta al servizio.
+    v.onerror = () => done(null);
+    v.src = url;
+  });
+}
+
 /** Stato leggibile di un avatar: etichetta, colore e se è utilizzabile nei video. */
 function statusInfo(g: AvatarGroupView): { label: string; tone: 'ok' | 'wait' | 'bad'; usable: boolean } {
   if (g.status === 'failed') return { label: g.consentStatus === 'rejected' ? 'Consenso rifiutato' : 'Non riuscito', tone: 'bad', usable: false };
@@ -144,19 +166,27 @@ export default function AvatarsSettingsPage() {
   function onPickFile(f: File | undefined) {
     if (!f) return;
     if (mode === 'digital_twin') {
-      if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(f.type)) {
-        toast.show('Usa un video MP4, WebM o MOV', 'error');
+      if (!['video/mp4', 'video/webm'].includes(f.type)) {
+        toast.show('Usa un video MP4 o WebM (un file MOV va convertito in MP4)', 'error');
         return;
       }
       if (f.size > MAX_VIDEO_MB * 1024 * 1024) {
         toast.show(`Video troppo grande (max ${MAX_VIDEO_MB} MB): bastano circa 2 minuti`, 'error');
         return;
       }
-      setFile(f);
-      setUploadPct(null);
-      setFilePreview((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return URL.createObjectURL(f);
+      // Durata e risoluzione si controllano prima di caricare: il fornitore le rifiuta solo dopo l'invio e l'addestramento ha un costo.
+      void checkTwinVideo(f).then((problem) => {
+        if (problem) {
+          toast.show(problem, 'error');
+          if (fileInput.current) fileInput.current.value = '';
+          return;
+        }
+        setFile(f);
+        setUploadPct(null);
+        setFilePreview((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(f);
+        });
       });
       return;
     }
@@ -252,7 +282,7 @@ export default function AvatarsSettingsPage() {
     <>
       <PageHeader
         title="Avatar"
-        description="Crea e gestisci i tuoi avatar parlanti, controlla l'addestramento e il consenso dei digital twin."
+        description={canCreateTwin ? "Crea e gestisci i tuoi avatar parlanti, controlla l'addestramento e il consenso dei digital twin." : 'Crea e gestisci i tuoi avatar parlanti da una foto o da una descrizione. Servono i permessi di amministratore.'}
       />
 
       <div className="mb-6 flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
@@ -353,7 +383,7 @@ export default function AvatarsSettingsPage() {
                 </div>
                 <p className="font-medium">Nessun avatar ancora</p>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                  Parti da una foto, da un breve video (digital twin) o da una descrizione: con il pannello a destra ci vogliono pochi minuti.
+                  Parti da una foto{canCreateTwin ? ', da un breve video (digital twin)' : ''} o da una descrizione, con il pannello a destra. L’avatar è pronto quando il suo stato diventa «Pronto».
                 </p>
               </div>
             ) : shown.length === 0 ? (
@@ -513,7 +543,7 @@ export default function AvatarsSettingsPage() {
                       key={mode}
                       ref={fileInput}
                       type="file"
-                      accept={mode === 'digital_twin' ? 'video/mp4,video/webm,video/quicktime' : 'image/png,image/jpeg'}
+                      accept={mode === 'digital_twin' ? 'video/mp4,video/webm' : 'image/png,image/jpeg'}
                       className="hidden"
                       onChange={(e) => onPickFile(e.target.files?.[0])}
                     />
@@ -522,7 +552,7 @@ export default function AvatarsSettingsPage() {
                     <ul className="list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
                       <li>Circa 2 minuti (da 15 secondi a 10 minuti), risoluzione almeno 640 px.</li>
                       <li>Una sola persona, in primo piano, che parla in camera, con il volto sempre in quadro.</li>
-                      <li>Audio chiaro. MP4, WebM o MOV, max {MAX_VIDEO_MB} MB.</li>
+                      <li>Audio chiaro. MP4 o WebM, max {MAX_VIDEO_MB} MB.</li>
                       <li>Si crea anche una voce clonata. Dopo l&apos;addestramento la persona deve dare il consenso.</li>
                     </ul>
                   ) : (
