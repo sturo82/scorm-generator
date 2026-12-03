@@ -28,14 +28,14 @@ export type ProviderErrorKind =
 
 /** Cosa dire all'utente per ogni tipo di problema: in italiano, senza nomi di fornitori, con il passo successivo. */
 export const PROVIDER_ERROR_MESSAGE: Record<ProviderErrorKind, string> = {
-  rate_limited: 'Il servizio AI è molto richiesto in questo momento. Attendi circa un minuto e riprova.',
-  too_long: 'Il contenuto è troppo lungo per l’AI. Riduci il testo o i documenti usati e riprova.',
-  content_filtered: 'Il contenuto è stato bloccato dai filtri di sicurezza del servizio AI. Riformula il testo, evitando descrizioni esplicite, e riprova.',
-  access_denied: 'Il servizio AI non è raggiungibile per un problema di configurazione. Contatta l’assistenza Coach.',
-  timeout: 'Il servizio AI ha impiegato troppo tempo a rispondere. Riprova tra poco.',
-  quota: 'I crediti o il limite del servizio AI sono esauriti. Contatta l’assistenza Coach.',
-  bad_input: 'Il servizio AI ha rifiutato la richiesta perché i dati non sono validi. Controlla il contenuto e riprova.',
-  unavailable: 'Il servizio AI non è disponibile al momento. Riprova tra poco.',
+  rate_limited: 'Il servizio è molto richiesto in questo momento. Attendi circa un minuto e riprova.',
+  too_long: 'Il contenuto è troppo lungo per il servizio. Riduci il testo o i documenti usati e riprova.',
+  content_filtered: 'Il contenuto è stato bloccato dai filtri di sicurezza del servizio. Riformula il testo, evitando descrizioni esplicite, e riprova.',
+  access_denied: 'Il servizio non è raggiungibile per un problema di configurazione. Contatta l’assistenza Coach.',
+  timeout: 'Il servizio ha impiegato troppo tempo a rispondere. Riprova tra poco.',
+  quota: 'I crediti o il limite del servizio sono esauriti. Contatta l’assistenza Coach.',
+  bad_input: 'Il servizio ha rifiutato la richiesta perché i dati non sono validi. Controlla il contenuto e riprova.',
+  unavailable: 'Il servizio non è disponibile al momento. Riprova tra poco.',
 };
 
 /** Tipi di problema che passano da soli: ha senso riprovare dopo un'attesa. */

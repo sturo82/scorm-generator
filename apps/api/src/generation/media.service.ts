@@ -26,6 +26,7 @@ import type {
   VoiceOption,
 } from '@scorm/domain';
 import { ConfigService } from '@nestjs/config';
+import { ProviderUnavailableError } from '@scorm/domain';
 import { DEFAULT_HEYGEN_ENGINE, MEDIA_CAPS, defaultEngineForAvatarType, heygenBillingTypeFor, type HeyGenAvatarBillingType, lessonImageCap, resolveLessonLayout } from '@scorm/contracts';
 import type { AppConfig } from '../config/configuration.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -330,9 +331,11 @@ export class MediaService implements OnModuleInit {
         // provider) non deve interrompere la generazione delle altre.
         const cause = (err as { cause?: unknown }).cause;
         const causeMsg = cause instanceof Error ? cause.message : String(cause ?? '');
-        const detail = causeMsg || (err instanceof Error ? err.message : String(err));
+        const raw = causeMsg || (err instanceof Error ? err.message : String(err));
+        // All'utente il motivo comprensibile (filtro dei contenuti, servizio affollato…); i dettagli tecnici restano nei log.
+        const detail = err instanceof ProviderUnavailableError ? err.message : raw;
         this.logger.warn(
-          `Immagine non generata (lezione ${lessonId}, prompt "${prompt.slice(0, 80)}"): ${detail}`,
+          `Immagine non generata (lezione ${lessonId}, prompt "${prompt.slice(0, 80)}"): ${raw}`,
         );
         warnings.push(`"${prompt.slice(0, 60)}…": ${detail}`);
         failed++;
@@ -1277,7 +1280,7 @@ export class MediaService implements OnModuleInit {
       await this.billing.release(tenantId, reservation);
       const detail = rawVideoGenError(err);
       this.logger.warn(`Avvio generazione video fallito (lezione ${lessonId}): ${detail}`);
-      throw new BadRequestException(`Generazione video non avviata: ${detail}`);
+      throw new BadRequestException(describeVideoGenError(detail));
     }
 
     // Persiste lo stato 'processing' + jobRef nel payload del block. Il video

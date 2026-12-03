@@ -34,6 +34,9 @@ export class BedrockEmbeddingsProvider implements EmbeddingsProvider {
     this.dimensions = opts.dimensions;
     this.client = new BedrockRuntimeClient({
       region: opts.region ?? 'us-east-1',
+      maxAttempts: 4,
+      retryMode: 'adaptive',
+      requestHandler: { requestTimeout: 60_000, connectionTimeout: 10_000 },
       credentials:
         opts.accessKeyId && opts.secretAccessKey
           ? {
@@ -46,11 +49,32 @@ export class BedrockEmbeddingsProvider implements EmbeddingsProvider {
   }
 
   async embed(texts: string[]): Promise<number[][]> {
-    const results: number[][] = [];
-    for (const text of texts) {
-      results.push(await this.embedOne(text));
-    }
+    // Qualche richiesta alla volta (un documento grande ha centinaia di pezzi): più veloce, senza saturare il servizio.
+    const results: number[][] = new Array(texts.length);
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const i = next++;
+        if (i >= texts.length) return;
+        results[i] = await this.embedWithRetry(texts[i]!);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, texts.length) }, worker));
     return results;
+  }
+
+  /** Servizio molto richiesto o lento: si riprova con attese crescenti; gli altri errori escono subito. */
+  private async embedWithRetry(text: string): Promise<number[]> {
+    const waits = [2_000, 6_000, 15_000];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.embedOne(text);
+      } catch (err) {
+        const retryable = err instanceof ProviderUnavailableError && err.retryable;
+        if (!retryable || attempt >= waits.length) throw err;
+        await new Promise((r) => setTimeout(r, waits[attempt]! + Math.floor(Math.random() * 500)));
+      }
+    }
   }
 
   private async embedOne(text: string): Promise<number[]> {

@@ -1166,14 +1166,16 @@ function LessonCard({
   async function handleGenerateImages() {
     try {
       const r = await genImages.mutateAsync(lesson.id);
+      // Il motivo del primo fallimento (es. contenuto bloccato dai filtri) e cosa fare: le immagini mancanti si rifanno ripremendo il pulsante.
+      const reason = r.warnings?.[0] ? r.warnings[0].replace(/^"[^"]*":\s*/, '') : '';
       toast.show(
         r.failed > 0
-          ? `Immagini: ${r.generated} generate, ${r.failed} non riuscite`
+          ? `Immagini: ${r.generated} generate, ${r.failed} non riuscite. ${reason} Premi di nuovo «Genera immagini» per rifare quelle mancanti.`.replace(/\s+/g, ' ')
           : `Immagini generate: ${r.generated}`,
         r.failed > 0 ? 'error' : 'success',
       );
-    } catch {
-      toast.show('Generazione immagini non riuscita', 'error');
+    } catch (err) {
+      toast.show(apiErrorText(err, 'Generazione immagini non riuscita'), 'error');
     }
   }
 
