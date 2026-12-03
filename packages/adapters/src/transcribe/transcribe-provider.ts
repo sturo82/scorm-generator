@@ -126,8 +126,12 @@ export class TranscribeProvider implements TranscriptionProvider {
       );
       job = res.TranscriptionJob;
     } catch (err) {
-      // Job inesistente o errore AWS: trattalo come fallimento recuperabile.
-      return { status: 'failed', reason: err instanceof Error ? err.message : 'Job non trovato' };
+      // Job inesistente o richiesta non valida: definitivo. Throttling e rete: passeggeri, il job AWS continua.
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotFoundException' || name === 'BadRequestException' || name === 'AccessDeniedException') {
+        return { status: 'failed', reason: err instanceof Error ? err.message : 'Job non trovato' };
+      }
+      return { status: 'processing' };
     }
     const status = job?.TranscriptionJobStatus;
     if (status === 'FAILED') {
@@ -150,6 +154,9 @@ export class TranscribeProvider implements TranscriptionProvider {
         result: { segments: parseSegments(json), language: job?.LanguageCode },
       };
     } catch (err) {
+      // Risultato illeggibile = definitivo; errore passeggero di lettura (rete, throttling) = si riprova.
+      const permanent = err instanceof SyntaxError || (err instanceof Error && /vuoto|NoSuchKey|AccessDenied/i.test(`${err.name} ${err.message}`));
+      if (!permanent) return { status: 'processing' };
       return { status: 'failed', reason: err instanceof Error ? err.message : 'Lettura risultato fallita' };
     }
   }

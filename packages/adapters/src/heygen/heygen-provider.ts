@@ -358,12 +358,14 @@ export class HeyGenVideoProvider implements VideoGenerationProvider {
       res = await this.fetchImpl(`${this.baseUrl}/v3/videos/${encodeURIComponent(jobRef)}`, {
         headers: this.headers(),
       });
-    } catch (err) {
-      // Errore di rete: trattalo come fallimento recuperabile dal chiamante.
-      return { status: 'failed', reason: err instanceof Error ? err.message : 'Errore di rete' };
+    } catch {
+      // Errore di rete passeggero: il video è comunque in lavorazione (e fatturato), si continua a controllare.
+      return { status: 'processing' };
     }
     const json = (await res.json().catch(() => null)) as GetVideoResponse | null;
     if (!res.ok) {
+      // Troppe richieste o errore del servizio: passeggero, il job resta in corso. Gli altri (es. chiave non valida) no.
+      if (res.status === 429 || res.status >= 500 || res.status === 408) return { status: 'processing' };
       return { status: 'failed', reason: HeyGenVideoProvider.errMessage(res.status, json) };
     }
     const data = json?.data;

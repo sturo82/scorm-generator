@@ -464,7 +464,9 @@ export class SlideClipsService {
       } catch (err) {
         clip.attempts += 1;
         clip.error = errMsg(err);
-        clip.jobRef = undefined; // un nuovo tentativo riparte da un job nuovo
+        // Un nuovo tentativo riparte da un job nuovo, tranne dopo un timeout: il job precedente può essere ancora
+        // in lavorazione (e fatturato), quindi si continua a controllare lo stesso invece di pagarne un secondo.
+        if (!/^Timeout/i.test(clip.error)) clip.jobRef = undefined;
         this.logger.warn(`Clip slide ${clip.index} tentativo ${clip.attempts}/${MAX_ATTEMPTS}: ${clip.error}`);
         if (clip.attempts >= MAX_ATTEMPTS || isPermanentError(clip.error)) {
           clip.state = 'failed';

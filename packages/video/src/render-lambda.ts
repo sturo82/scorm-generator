@@ -120,7 +120,11 @@ export async function renderPillolaOnLambda(
   const deadline = Date.now() + (opts.timeoutMs ?? 20 * 60_000);
   for (;;) {
     if (Date.now() > deadline) throw new Error('Render Lambda: timeout');
-    const progress = await getRenderProgress({ renderId, bucketName, functionName: opts.functionName, region });
+    const progress = await progressWithRetry({ renderId, bucketName, functionName: opts.functionName, region });
+    if (progress === null) {
+      await sleep(pollInterval * 2);
+      continue;
+    }
     if (progress.fatalErrorEncountered) {
       const msg = progress.errors?.[0]?.message ?? 'errore sconosciuto';
       throw new Error(`Render Lambda fallito: ${msg}`);
@@ -133,7 +137,7 @@ export async function renderPillolaOnLambda(
   const dir = await mkdtemp(join(tmpdir(), 'pillola-lambda-'));
   const outPath = join(dir, 'out.mp4');
   try {
-    await downloadMedia({ region, bucketName, renderId, outPath });
+    await retryTransient(() => downloadMedia({ region, bucketName, renderId, outPath }));
     const bytes = await readFile(outPath);
     return { bytes: new Uint8Array(bytes), durationSec: durationFromSpec(input.spec, input.words) };
   } finally {
@@ -172,7 +176,11 @@ export async function renderSlideVideoOnLambda(
   const deadline = Date.now() + (opts.timeoutMs ?? 30 * 60_000);
   for (;;) {
     if (Date.now() > deadline) throw new Error('Render Lambda: timeout');
-    const progress = await getRenderProgress({ renderId, bucketName, functionName: opts.functionName, region });
+    const progress = await progressWithRetry({ renderId, bucketName, functionName: opts.functionName, region });
+    if (progress === null) {
+      await sleep(pollInterval * 2);
+      continue;
+    }
     if (progress.fatalErrorEncountered) {
       throw new Error(`Render Lambda fallito: ${progress.errors?.[0]?.message ?? 'errore sconosciuto'}`);
     }
@@ -183,7 +191,7 @@ export async function renderSlideVideoOnLambda(
   const dir = await mkdtemp(join(tmpdir(), 'slidevideo-lambda-'));
   const outPath = join(dir, 'out.mp4');
   try {
-    await downloadMedia({ region, bucketName, renderId, outPath });
+    await retryTransient(() => downloadMedia({ region, bucketName, renderId, outPath }));
     const bytes = await readFile(outPath);
     return { bytes: new Uint8Array(bytes), durationSec: timeline.totalSec };
   } finally {
@@ -231,6 +239,40 @@ function toDataUrl(bytes: Uint8Array, contentType: string): string {
   return `data:${contentType};base64,${b64}`;
 }
 
+
+/** Errori di lettura dello stato che passano da soli (rete, throttling): si tollerano alcuni di fila, poi si fallisce. */
+const MAX_CONSECUTIVE_POLL_ERRORS = 6;
+let consecutivePollErrors = 0;
+async function progressWithRetry(
+  args: Parameters<typeof getRenderProgress>[0],
+): Promise<Awaited<ReturnType<typeof getRenderProgress>> | null> {
+  try {
+    const p = await getRenderProgress(args);
+    consecutivePollErrors = 0;
+    return p;
+  } catch (err) {
+    consecutivePollErrors += 1;
+    if (consecutivePollErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
+      consecutivePollErrors = 0;
+      throw err;
+    }
+    return null;
+  }
+}
+
+/** Ripete un'operazione che può fallire per un problema passeggero (fino a 3 volte, con attesa crescente). */
+async function retryTransient<T>(fn: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      last = err;
+      await sleep(1500 * (i + 1));
+    }
+  }
+  throw last;
+}
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }

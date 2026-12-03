@@ -1224,7 +1224,7 @@ export class MediaService implements OnModuleInit {
     if (used >= cfg.monthlyQuota) {
       throw new BadRequestException(
         `Hai esaurito i ${cfg.monthlyQuota} video con avatar disponibili questo mese. ` +
-          'Attendi il mese prossimo oppure passa a un piano a pagamento.',
+          'Attendi il mese prossimo oppure contatta l\u2019assistenza Coach per aumentare il limite.',
       );
     }
 
@@ -1642,19 +1642,24 @@ export class MediaService implements OnModuleInit {
     // model = heygen-<engine>-<tipo>, così il listino applica la tariffa giusta.
     // `engine` e `avatarType` sono quelli scelti all'avvio (letti dal payload).
     const seconds = Math.max(1, Math.ceil(durationSec ?? 0));
-    await this.meter.record({
-      tenantId: ctx.tenantId,
-      courseId: ctx.courseId,
-      provider: 'HEYGEN',
-      model: `heygen-${engine}-${avatarType}`,
-      unit: 'SECONDS',
-      quantity: seconds,
-      source: 'concept_video',
-      region: 'global',
-    });
-    // Crediti: si addebitano i minuti realmente generati e si libera il resto della riserva.
-    if (videoBilling) {
-      await this.billing.settle(ctx.tenantId, videoBilling.reservation, { [videoBilling.feature]: seconds / 60 });
+    // Il video è già salvato: un errore di registrazione del consumo o dell'addebito non deve trasformarlo in «fallito».
+    try {
+      await this.meter.record({
+        tenantId: ctx.tenantId,
+        courseId: ctx.courseId,
+        provider: 'HEYGEN',
+        model: `heygen-${engine}-${avatarType}`,
+        unit: 'SECONDS',
+        quantity: seconds,
+        source: 'concept_video',
+        region: 'global',
+      });
+      // Crediti: si addebitano i minuti realmente generati e si libera il resto della riserva.
+      if (videoBilling) {
+        await this.billing.settle(ctx.tenantId, videoBilling.reservation, { [videoBilling.feature]: seconds / 60 });
+      }
+    } catch (err) {
+      this.logger.error(`Registrazione del consumo video non riuscita (lezione ${ctx.lessonId}): ${rawVideoGenError(err)}`);
     }
     this.logger.log(
       `Video avatar generato (lezione ${ctx.lessonId}, ${durationSec ?? '?'}s): ${key}` +
@@ -1950,7 +1955,7 @@ export class MediaService implements OnModuleInit {
     const room = Math.max(0, cfg.monthlyQuota - used);
     if (room === 0) {
       throw new BadRequestException(
-        `Hai esaurito i ${cfg.monthlyQuota} cartoon/mese. Attendi il mese prossimo o alza CARTOON_VIDEO_MONTHLY_QUOTA.`,
+        `Hai esaurito i ${cfg.monthlyQuota} cartoon/mese. Attendi il mese prossimo oppure contatta l\u2019assistenza Coach per aumentare il limite.`,
       );
     }
     const toStart = candidates
@@ -2041,7 +2046,7 @@ export class MediaService implements OnModuleInit {
         return null;
       });
       if (!jobRef) {
-        await this.writeCartoonError(ctx, 'Avvio della generazione non riuscito dopo più tentativi.').catch(
+        await this.writeCartoonError(ctx, 'La generazione non è partita dopo più tentativi (servizio molto richiesto). Riprova tra qualche minuto.').catch(
           () => undefined,
         );
         continue;
@@ -2193,7 +2198,7 @@ export class MediaService implements OnModuleInit {
     try {
       for (;;) {
         if (Date.now() > deadline) {
-          await this.writeCartoonError(ctx, 'La generazione del cartoon ha impiegato troppo tempo.').catch(() => undefined);
+          await this.writeCartoonError(ctx, 'La generazione ha impiegato troppo tempo. Riprova: non è stato addebitato nulla per questa scena.').catch(() => undefined);
           return 0;
         }
         await sleep(VIDEOGEN_POLL_INTERVAL_MS);
@@ -2201,14 +2206,14 @@ export class MediaService implements OnModuleInit {
         if (r.status === 'processing') continue;
         if (r.status === 'failed') {
           this.logger.warn(`Cartoon scena ${ctx.sceneId} fallito: ${r.reason}`);
-          await this.writeCartoonError(ctx, r.reason).catch(() => undefined);
+          await this.writeCartoonError(ctx, describeVideoGenError(r.reason)).catch(() => undefined);
           return 0;
         }
         return await this.applyCartoonResult(ctx, r.bytes, r.contentType, r.durationSec);
       }
     } catch (err) {
       this.logger.warn(`Polling cartoon scena ${ctx.sceneId} fallito: ${rawVideoGenError(err)}`);
-      await this.writeCartoonError(ctx, rawVideoGenError(err)).catch(() => undefined);
+      await this.writeCartoonError(ctx, describeVideoGenError(rawVideoGenError(err))).catch(() => undefined);
       return 0;
     }
   }
@@ -2442,7 +2447,8 @@ async function downloadVideo(url: string): Promise<{ bytes: Uint8Array; contentT
       : new Uint8Array(Buffer.from(decodeURIComponent(data), 'utf8'));
     return { bytes, contentType };
   }
-  const res = await fetch(url);
+  // Un indirizzo scaduto o un download fermo non devono lasciare il lavoro in sospeso: si attende al più 3 minuti.
+  const res = await fetch(url, { signal: AbortSignal.timeout(180_000) });
   if (!res.ok) throw new Error(`Download video ${res.status}`);
   const contentType = res.headers.get('content-type') ?? 'video/mp4';
   const bytes = new Uint8Array(await res.arrayBuffer());
@@ -2458,7 +2464,7 @@ async function downloadText(url: string): Promise<string> {
     const data = match[3] ?? '';
     return isBase64 ? Buffer.from(data, 'base64').toString('utf8') : decodeURIComponent(data);
   }
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`Download sottotitoli ${res.status}`);
   return res.text();
 }
@@ -2551,8 +2557,27 @@ function describeVideoGenError(raw: string): string {
   if (r.includes('avatar group slot') || r.includes('verified avatar')) {
     return 'Il numero massimo di digital twin della piattaforma è stato raggiunto: contatta l\u2019assistenza Coach per liberare o aumentare i posti disponibili.';
   }
-  if (r.includes('quota') || r.includes('limit') || r.includes('credit') || r.includes('insufficient')) {
-    return 'Limite del servizio video raggiunto. Riprova più tardi o contatta l\u2019assistenza Coach.';
+  // Montaggio su Lambda (cartoon, video da slide).
+  if (/task timed out|render lambda: timeout|timed? ?out/.test(r)) {
+    return 'Il montaggio ha impiegato troppo tempo. Riprova; se si ripete con un testo molto lungo, accorcialo o dividilo.';
+  }
+  if (/out of memory|runtime exited|memory size|signal: killed/.test(r)) {
+    return 'Il video è troppo pesante da montare. Accorcia il copione o riduci le immagini e riprova.';
+  }
+  if (/expiredtoken|security token|credentials|could not load credentials/.test(r)) {
+    return 'Il servizio di montaggio non è raggiungibile per un problema di configurazione. Contatta l\u2019assistenza Coach.';
+  }
+  if (/rate exceeded|toomanyrequests|too many requests|\b429\b|concurren|throttl/.test(r)) {
+    return 'Il servizio video è molto richiesto in questo momento. Attendi circa un minuto e riprova.';
+  }
+  if (/insufficient|credit|balance|payment|quota/.test(r)) {
+    return 'I crediti del servizio video sono esauriti. Contatta l\u2019assistenza Coach.';
+  }
+  if (/file.*(large|size)|too large|exceeds|too big|\bmb\b/.test(r)) {
+    return 'Il file è troppo grande per il servizio video. Riducine il peso o la durata e riprova.';
+  }
+  if (r.includes('limit')) {
+    return 'Limite del servizio video raggiunto. Riprova tra qualche minuto.';
   }
   if (r.includes('unauthorized') || r.includes('api key') || r.includes('401') || r.includes('403')) {
     return 'Servizio video momentaneamente non disponibile: riprova tra poco o contatta l\u2019assistenza Coach.';
@@ -2563,10 +2588,10 @@ function describeVideoGenError(raw: string): string {
   if (r.includes('voice')) {
     return 'Voce non valida o non disponibile. Scegli un\'altra voce.';
   }
-  if (r.includes('timeout')) {
-    return 'La generazione del video ha impiegato troppo tempo. Riprova più tardi.';
+  if (r.includes('job sconosciuto')) {
+    return 'La generazione è stata interrotta (riavvio del servizio). Riprova: non è stato addebitato nulla per le scene non consegnate.';
   }
-  return `Generazione video non riuscita: ${raw}`;
+  return `Generazione video non riuscita: ${raw.replace(/https?:\/\/\S+/g, '[file]').slice(0, 200)}. Riprova; se si ripete, contatta l\u2019assistenza Coach.`;
 }
 
 /** Rimuove i tag HTML e normalizza gli spazi per ottenere testo narrabile. */
