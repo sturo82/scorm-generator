@@ -643,4 +643,99 @@ export const INTERACTIONS_CSS = `/* interactions.css — micro-interazioni condi
 [data-motion] .lesson-pillola-interattiva .pillola-interattiva-intro { max-width: 70ch; }
 [data-motion] .lesson-pillola-interattiva .pillola-interattiva-stage { width: 100%; }
 [data-motion] .lesson-pillola-interattiva .pillola-interattiva-stage .block.scenario { margin: 0; }
+/* ============================================================================
+   BLOCCHI — stile CANONICO, identico in anteprima ed export SCORM (l'export
+   non ha più regole proprie per questi blocchi). Gli accenti strutturali usano il
+   primario del brand (il secondario può essere chiarissimo e sparire su bianco).
+   ========================================================================== */
+/* Testo: colonna leggibile e ritmo tipografico. */
+.block-rich { max-width: 72ch; line-height: 1.65; color: var(--ix-on-surface); }
+.block-rich > :first-child { margin-top: 0; }
+.block-rich > :last-child { margin-bottom: 0; }
+.block-rich p { margin: 0 0 0.85em; }
+.block-rich h2 { margin: 1.6em 0 0.5em; font-size: 1.35em; line-height: 1.25; font-weight: 700; font-family: var(--brand-font-heading, inherit); }
+.block-rich h3 { margin: 1.4em 0 0.45em; font-size: 1.15em; line-height: 1.3; font-weight: 700; font-family: var(--brand-font-heading, inherit); }
+.block-rich h4 { margin: 1.2em 0 0.4em; font-size: 1em; font-weight: 700; }
+.block-rich ul, .block-rich ol { margin: 0 0 0.9em; padding-left: 1.4em; }
+.block-rich ul { list-style: disc; }
+.block-rich ol { list-style: decimal; }
+.block-rich li { margin: 0.25em 0; }
+.block-rich li::marker { color: var(--ix-primary); }
+.block-rich a { color: var(--ix-primary); text-decoration: underline; text-underline-offset: 2px; }
+.block-rich strong { font-weight: 700; }
+.block-rich blockquote { margin: 1em 0; padding: 0.6em 1em; border-left: 4px solid var(--ix-primary); background: color-mix(in srgb, var(--ix-primary) 7%, transparent); border-radius: 0 10px 10px 0; font-style: italic; }
+.block-rich hr { border: 0; border-top: 1px solid var(--ix-border); margin: 1.5em 0; }
+.block-rich code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; padding: 0.1em 0.35em; border-radius: 6px; background: color-mix(in srgb, var(--ix-on-surface) 8%, transparent); }
+.block-rich pre { overflow-x: auto; padding: 0.85em 1em; border-radius: 10px; background: color-mix(in srgb, var(--ix-on-surface) 6%, transparent); }
+.block-rich pre code { padding: 0; background: none; }
+.block-rich table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
+.block-rich th, .block-rich td { padding: 0.5em 0.75em; border: 1px solid var(--ix-border); text-align: left; vertical-align: top; }
+.block-rich thead th { background: color-mix(in srgb, var(--ix-primary) 12%, transparent); font-weight: 700; }
+.block-rich tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--ix-on-surface) 3%, transparent); }
+/* Testo dentro superfici scure (pannello del libro-game): eredita il colore. */
+.scenario-panel .block-rich { color: inherit; max-width: none; }
+
+/* Accordion e click-reveal: card con bordo, stato aperto evidenziato. */
+.block.accordion, .block.click-reveal { display: grid; gap: 0.5rem; }
+.accordion-head, .reveal-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  width: 100%; margin: 0; padding: 0.85rem 1rem; text-align: left; font: inherit; font-weight: 600;
+  border: 1px solid var(--ix-border); border-radius: 12px; background: var(--ix-surface); color: var(--ix-on-surface);
+  cursor: pointer; box-shadow: var(--ix-shadow-sm);
+}
+.reveal-trigger::after { content: "+"; font-size: 1.2rem; line-height: 1; opacity: 0.6; transition: transform var(--mo-dur) var(--mo-ease); }
+.reveal-trigger[aria-expanded="true"]::after { transform: rotate(45deg); }
+.accordion-head[aria-expanded="true"], .reveal-trigger[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--ix-primary) 45%, var(--ix-border));
+  border-left: 4px solid var(--ix-primary); border-bottom-left-radius: 4px; border-bottom-right-radius: 4px;
+  color: var(--ix-on-surface);
+}
+.accordion-head:focus-visible, .reveal-trigger:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ix-ring); }
+.accordion-body, .reveal-body {
+  margin-top: -0.5rem; padding: 0.85rem 1rem 1rem; border: 1px solid var(--ix-border); border-top: 0;
+  border-left: 4px solid var(--ix-primary); border-radius: 0 0 12px 12px;
+  background: color-mix(in srgb, var(--ix-primary) 4%, var(--ix-surface));
+}
+
+/* Tab: barra segmentata con indicatore attivo e pannello incorniciato. */
+.block.tabs { display: grid; gap: 0; }
+.block.tabs .tabs-list { display: flex; gap: 0.25rem; overflow-x: auto; padding: 0.3rem; border: 1px solid var(--ix-border); border-bottom: 0; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--ix-on-surface) 4%, var(--ix-surface)); scrollbar-width: thin; }
+.block.tabs .video-tab {
+  flex: 0 0 auto; padding: 0.55rem 0.95rem; border: 0; border-radius: 8px; background: transparent; font: inherit; font-weight: 600;
+  color: color-mix(in srgb, var(--ix-on-surface) 70%, transparent); cursor: pointer; white-space: nowrap;
+  transition: background var(--mo-dur) var(--mo-ease), color var(--mo-dur) var(--mo-ease);
+}
+.block.tabs .video-tab:hover { color: var(--ix-on-surface); }
+.block.tabs .video-tab[aria-selected="true"], .block.tabs .video-tab.is-active { background: var(--ix-surface); color: var(--ix-on-surface); box-shadow: var(--ix-shadow-sm), inset 0 -3px 0 var(--ix-primary); }
+.block.tabs .video-tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ix-ring); }
+.block.tabs .tabs-panel { padding: 1.1rem 1.25rem; border: 1px solid var(--ix-border); border-radius: 0 0 12px 12px; background: var(--ix-surface); color: var(--ix-on-surface); line-height: 1.65; }
+.block.tabs .tabs-panel[hidden] { display: none; }
+.block.tabs .tabs-panel > :first-child { margin-top: 0; }
+
+/* Passi (carosello): card con intestazione e navigazione proporzionata. */
+.block.carousel { border: 1px solid var(--ix-border); border-radius: var(--ix-radius); background: var(--ix-surface); box-shadow: var(--ix-shadow-sm); overflow: hidden; }
+.block.carousel .carousel-view { padding: 1.25rem 1.35rem 0.5rem; }
+.block.carousel .carousel-view h4 { margin: 0 0 0.6rem; font-size: 1.1rem; font-weight: 700; font-family: var(--brand-font-heading, inherit); }
+.block.carousel .carousel-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0; padding: 0.7rem 1rem; border-top: 1px solid var(--ix-border); background: color-mix(in srgb, var(--ix-on-surface) 3%, var(--ix-surface)); }
+.block.carousel .carousel-nav button {
+  display: inline-grid; place-items: center; min-width: 2.5rem; height: 2.5rem; padding: 0 0.9rem;
+  border: 1px solid var(--ix-border); border-radius: 999px; background: var(--ix-surface); color: var(--ix-on-surface);
+  font-size: 1.2rem; line-height: 1; cursor: pointer; transition: background var(--mo-dur) var(--mo-ease), border-color var(--mo-dur) var(--mo-ease);
+}
+.block.carousel .carousel-nav button:hover:not(:disabled) { border-color: var(--ix-primary); background: color-mix(in srgb, var(--ix-primary) 10%, var(--ix-surface)); }
+.block.carousel .carousel-nav button[data-carousel-next] { background: var(--ix-primary); border-color: transparent; color: var(--ix-on-primary); }
+.block.carousel .carousel-nav button:disabled { opacity: 0.4; cursor: default; }
+.block.carousel .carousel-nav button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ix-ring); }
+.block.carousel .carousel-status { font-size: 0.85rem; font-weight: 600; color: color-mix(in srgb, var(--ix-on-surface) 65%, transparent); font-variant-numeric: tabular-nums; }
+
+/* Timeline: linea verticale, marcatore per tappa, data a pillola e card. */
+.block.timeline { list-style: none; margin: 1.5rem 0; padding: 0 0 0 1.75rem; position: relative; }
+.block.timeline::before { content: ""; position: absolute; left: 0.55rem; top: 0.4rem; bottom: 0.4rem; width: 2px; background: color-mix(in srgb, var(--ix-primary) 35%, var(--ix-border)); border-radius: 2px; }
+.block.timeline .timeline-item { position: relative; margin: 0 0 1rem; }
+.block.timeline .timeline-item:last-child { margin-bottom: 0; }
+.block.timeline .timeline-marker { position: absolute; left: -1.75rem; top: 0.95rem; width: 1.15rem; height: 1.15rem; border-radius: 999px; background: var(--ix-surface); border: 3px solid var(--ix-primary); box-shadow: 0 0 0 4px var(--ix-surface); }
+.block.timeline .timeline-card { padding: 0.9rem 1.1rem 1rem; border: 1px solid var(--ix-border); border-radius: 12px; background: var(--ix-surface); box-shadow: var(--ix-shadow-sm); }
+.block.timeline .timeline-date { display: inline-block; margin: 0 0 0.4rem; padding: 0.15rem 0.6rem; border-radius: 999px; background: color-mix(in srgb, var(--ix-primary) 14%, transparent); color: var(--ix-on-surface); font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.block.timeline .timeline-title { margin: 0 0 0.35rem; font-size: 1.05rem; font-weight: 700; font-family: var(--brand-font-heading, inherit); }
+.block.timeline .block-media { margin: 0.6rem 0; }
 `;

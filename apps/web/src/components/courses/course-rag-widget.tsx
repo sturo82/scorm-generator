@@ -441,8 +441,22 @@ function decodeEmbeddingsB64(b64: string, dim: number): Float32Array[] {
   return out;
 }
 
-export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump?: (ref: NonNullable<RagChunk['ref']>) => void }) {
-  const [open, setOpen] = React.useState(false);
+export function CourseRagWidget({
+  courseId,
+  onJump,
+  open: openProp,
+  onOpenChange,
+}: {
+  courseId: string;
+  onJump?: (ref: NonNullable<RagChunk['ref']>) => void;
+  /** Apertura controllata dall'esterno (pulsante nella testata, come nel pacchetto SCORM). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [openState, setOpenState] = React.useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   // Chunk: caricati SUBITO → il widget appare senza attendere gli embeddings.
   const chunksQuery = useRagChunks(courseId);
   const chunks = React.useMemo(() => chunksQuery.data ?? [], [chunksQuery.data]);
@@ -568,7 +582,7 @@ export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump
 
   return (
     <>
-      {!open && (
+      {!open && !controlled && (
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -590,7 +604,7 @@ export function CourseRagWidget({ courseId, onJump }: { courseId: string; onJump
         <div
           role="dialog"
           aria-label="Chiedi al corso"
-          className="brand-chat-scope fixed bottom-5 right-5 z-40 flex max-h-[min(560px,calc(100vh-2.5rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-float"
+          className={`brand-chat-scope fixed right-5 z-40 flex ${controlled ? 'top-20' : 'bottom-5'} max-h-[min(560px,calc(100vh-6rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-float`}
         >
           <div className="flex items-center justify-between border-b px-4 py-3">
             <span className="font-bold">Chiedi al corso</span>

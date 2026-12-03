@@ -79,10 +79,20 @@ export function compileTheme(brand: Brand): CompiledTheme {
     '--brand-on-surface-hsl': hexToHslTriplet(onSurface),
   };
 
+  // Web font: un foglio di stile (es. Google Fonts) si importa e dichiara già le famiglie con il
+  // loro nome; un file di font si registra come 'BrandFontN'. Gli stack tipografici elencano il
+  // nome del font E l'alias del file, così il font si aggancia anche se il nome non coincide.
+  const isStylesheet = (u: string): boolean => /\.css(\?|$)|fonts\.googleapis\.com|use\.typekit\.net|fonts\.bunny\.net/i.test(u);
+  const sheetUrls = fontUrls.filter(isStylesheet);
+  const fileUrls = fontUrls.filter((u) => !isStylesheet(u));
+  const alias = (i: number): string | undefined => (fileUrls[i] ? `'BrandFont${i}'` : undefined);
+  const bodyStack = [bodyFont, alias(0), SYSTEM_FONT_STACK].filter(Boolean).join(', ');
+  const headingStack = [headingFont, alias(fileUrls.length > 1 ? 1 : 0), SYSTEM_FONT_STACK].filter(Boolean).join(', ');
+
   // Token tipografici.
   const typographyTokens: Record<string, string> = {
-    '--brand-font-heading': `${headingFont}, ${SYSTEM_FONT_STACK}`,
-    '--brand-font-body': `${bodyFont}, ${SYSTEM_FONT_STACK}`,
+    '--brand-font-heading': headingStack,
+    '--brand-font-body': bodyStack,
   };
   for (const [key, value] of Object.entries(brand.typography.scale ?? {})) {
     typographyTokens[`--brand-scale-${sanitizeTokenName(key)}`] = value;
@@ -95,7 +105,8 @@ export function compileTheme(brand: Brand): CompiledTheme {
     .map(([k, v]) => `  ${k}: ${v};`)
     .join('\n');
 
-  const fontFaces = fontUrls.map((url, i) => fontFaceRule(`BrandFont${i}`, url)).join('\n');
+  const imports = sheetUrls.map((url) => `@import url('${url.replace(/["'<>{};]/g, '')}');`).join('\n');
+  const fontFaces = [imports, fileUrls.map((url, i) => fontFaceRule(`BrandFont${i}`, url)).join('\n')].filter(Boolean).join('\n');
 
   const css = `/* theme.css — generato per il brand "${escapeComment(brand.name)}" */
 ${fontFaces ? fontFaces + '\n' : ''}:root {

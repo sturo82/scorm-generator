@@ -673,7 +673,7 @@
       if (global.__RAG__ && global.__RAG__.length) {
         // La pagina SCO è in pages/index.html → base path del pacchetto = '../'.
         configureNeural('../');
-        mount(document.body, global.__RAG__, {
+        global.__ragWidget__ = mount(document.body, global.__RAG__, {
           onJump: function (ref) {
             // Salto alla lezione nel player SCORM, se disponibile.
             if (global.__player__ && typeof global.__player__.goToLesson === 'function' && ref && ref.lessonId) {

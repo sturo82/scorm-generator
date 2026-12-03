@@ -95,7 +95,8 @@ body {
 }
 h1, h2, h3, h4 { font-family: var(--brand-font-heading, inherit); line-height: 1.25; letter-spacing: -0.01em; }
 /* padding-bottom ampio: lascia spazio alla barra di navigazione fissa in basso. */
-#root { max-width: none; margin: 0; padding: 2rem clamp(1.25rem, 4vw, 4rem) 7rem; }
+/* Colonna centrata: su schermi larghi il corso non si disperde; il testo ha gia' 72ch. */
+#root { max-width: 1200px; margin: 0 auto; padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 6rem; }
 
 /* Loader iniziale premium: spinner brandizzato centrato finché il player monta. */
 .course-loader {
@@ -283,13 +284,8 @@ h1, h2, h3, h4 { font-family: var(--brand-font-heading, inherit); line-height: 1
   margin: 0.3rem 0 0; font-size: 0.75rem; color: var(--pl-on-surface-variant, #666);
 }
 .block-media-credit a { color: inherit; text-decoration: underline; }
-.accordion-head, .reveal-trigger {
-  display: flex; width: 100%; text-align: left; padding: 0.85rem 1rem;
-  border: 1px solid var(--pl-border); border-radius: 12px;
-  background: var(--pl-surface); color: var(--pl-on-surface);
-  cursor: pointer; font-weight: 600; margin-top: 0.5rem;
-}
-.accordion-body, .reveal-body { padding: 0.5rem 1rem 1rem; }
+/* Accordion, click-reveal, tab, passi e timeline: stile unico in INTERACTIONS_CSS
+   (stesso foglio dell'anteprima web), caricato dopo questo. */
 /* NB: geometria e popover dell'image_hotspot sono in INTERACTIONS_CSS (foglio
    condiviso con l'anteprima web), caricato dopo questo: non duplicare qui. */
 
@@ -308,24 +304,19 @@ h1, h2, h3, h4 { font-family: var(--brand-font-heading, inherit); line-height: 1
 }
 .block.video .video-alt { margin-top: 0.5rem; font-size: 0.85rem; color: var(--pl-muted); }
 
-/* Carousel / scenario: superfici coerenti */
-.carousel-nav { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
-.carousel-nav button { border: 1px solid var(--pl-border); background: var(--pl-surface); color: var(--pl-on-surface); border-radius: 8px; padding: 0.3rem 0.7rem; cursor: pointer; }
-.carousel-status { font-size: 0.8rem; color: var(--pl-muted); }
-.scenario-choice { display: block; width: 100%; text-align: left; margin-top: 0.5rem; padding: 0.7rem 0.9rem; border: 1px solid var(--pl-border); border-radius: 10px; background: var(--pl-surface); color: var(--pl-on-surface); cursor: pointer; }
 
 /* ====== Header corso sempre visibile (sticky) ====== */
 .course-topbar {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; gap: 0.9rem;
-  margin-bottom: 1.25rem; padding: 0.7rem 1rem;
+  margin-bottom: 1rem; padding: 0.45rem 0.8rem; min-height: 52px;
   border: 1px solid var(--pl-border); border-radius: var(--pl-radius);
   background: color-mix(in srgb, var(--pl-surface) 88%, transparent);
   box-shadow: var(--pl-shadow-sm);
   backdrop-filter: saturate(140%) blur(8px);
   -webkit-backdrop-filter: saturate(140%) blur(8px);
 }
-.topbar-cover { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; box-shadow: var(--pl-shadow-sm); flex-shrink: 0; }
+.topbar-cover { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; box-shadow: var(--pl-shadow-sm); flex-shrink: 0; }
 .topbar-info { min-width: 0; flex: 1; }
 .topbar-title { margin: 0; font-weight: 800; font-size: 1.05rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-instructor { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.15rem; font-size: 0.82rem; color: var(--pl-muted); }
@@ -337,6 +328,21 @@ h1, h2, h3, h4 { font-family: var(--brand-font-heading, inherit); line-height: 1
 .topbar-avatar-mono { display: inline-grid; place-items: center; background: var(--pl-primary); color: var(--pl-on-primary); font-size: 0.65rem; font-weight: 700; }
 .topbar-logo { display: inline-flex; align-items: center; padding: 0.4rem 0.7rem; border-radius: 8px; background: var(--pl-primary); flex-shrink: 0; }
 .topbar-logo img { height: 24px; width: auto; max-width: 140px; object-fit: contain; }
+.topbar-ask { flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border: 1px solid var(--pl-border); border-radius: 999px; background: var(--pl-surface); color: var(--pl-on-surface); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.topbar-ask::before { content: "?"; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 999px; background: var(--pl-primary); color: var(--pl-on-primary); font-size: 0.75rem; font-weight: 800; }
+.topbar-ask:hover { border-color: var(--pl-primary); }
+.topbar-ask:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pl-primary) 40%, transparent); }
+/* Con il pulsante nella topbar il pulsante flottante sparisce e il pannello si apre in alto. */
+.has-rag-topbar .rag-fab { display: none !important; }
+.has-rag-topbar .rag-panel { top: 4.25rem; bottom: auto; }
+/* Finestre basse (iframe LMS): barre piu' sottili, piu' spazio per leggere. */
+@media (max-height: 620px) {
+  #root { padding-top: 0.75rem; padding-bottom: 4.5rem; }
+  .course-topbar { position: static; min-height: 0; }
+  .course-nav { padding: 0.4rem clamp(0.75rem, 3vw, 1.5rem); }
+  .course-nav button { padding: 0.5rem 1.1rem; }
+  .has-rag-topbar .rag-panel { top: 0.75rem; }
+}
 .course-subtitle { margin: 0; color: var(--pl-primary); font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* ====== Fruizione a concetti ====== */
@@ -523,12 +529,12 @@ h1, h2, h3, h4 { font-family: var(--brand-font-heading, inherit); line-height: 1
 .block.video .video-panel { min-width: 0; border: 1px solid var(--pl-border); border-radius: var(--pl-radius); background: var(--pl-surface); overflow: hidden; display: flex; flex-direction: column; max-height: 420px; }
 .block.video .video-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.4rem 0.4rem 0; border-bottom: 1px solid var(--pl-border); background: color-mix(in srgb, var(--pl-muted) 8%, var(--pl-surface)); }
 .block.video .video-tab { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 0.4rem 0.7rem; font-size: 0.78rem; font-weight: 700; color: var(--pl-muted); cursor: pointer; border-radius: 6px 6px 0 0; }
-.block.video .video-tab.is-active { color: var(--pl-text); border-bottom-color: var(--pl-accent); background: var(--pl-surface); }
+.block.video .video-tab.is-active { color: var(--pl-on-surface); border-bottom-color: var(--pl-accent); background: var(--pl-surface); }
 .block.video .video-panel-body { padding: 0.6rem; overflow-y: auto; }
 .block.video .video-transcript { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .block.video .transcript-cue { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 0.3rem 0.5rem; border-radius: 6px; font-size: 0.88rem; line-height: 1.5; color: var(--pl-muted); cursor: pointer; }
 .block.video .transcript-cue:hover { background: color-mix(in srgb, var(--pl-primary) 8%, transparent); }
-.block.video .transcript-cue.is-active { background: color-mix(in srgb, var(--pl-primary) 14%, transparent); color: var(--pl-text); font-weight: 600; }
+.block.video .transcript-cue.is-active { background: color-mix(in srgb, var(--pl-primary) 14%, transparent); color: var(--pl-on-surface); font-weight: 600; }
 .block.video .cue-time { margin-right: 0.5rem; font-size: 0.66rem; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--pl-primary) 70%, var(--pl-muted)); }
 .block.video .cue-speaker { font-weight: 700; margin-right: 0.25rem; }
 .block.video .video-transcript-empty { margin: 0; font-size: 0.8rem; color: var(--pl-muted); }
@@ -548,7 +554,7 @@ h1, h2, h3, h4 { font-family: var(--brand-font-heading, inherit); line-height: 1
 /* Il pannello è alto quanto il video: la trascrizione scorre dentro il pannello, non la pagina. */
 .block.video.lesson-videofirst-vnext .video-panel { height: 0; min-height: max(100%, 320px); }
 @media (max-width: 720px) { .block.video.lesson-videofirst-vnext .video-panel { height: auto; min-height: 0; max-height: 60vh; } }
-.block.video .vf-section-title { margin: 0.75rem 0 0.25rem; font-size: 0.9rem; font-weight: 700; color: var(--pl-text); }
+.block.video .vf-section-title { margin: 0.75rem 0 0.25rem; font-size: 0.9rem; font-weight: 700; color: var(--pl-on-surface); }
 .block.video .vf-section-body { font-size: 0.9rem; line-height: 1.55; }
 .block.video .vf-section-body:not(:last-child) { margin-bottom: 0.75rem; }
 @media (max-width: 860px) { .block.video.lesson-videofirst-vnext { grid-template-columns: 1fr; } }
@@ -572,9 +578,13 @@ h1, h2, h3, h4 { font-family: var(--brand-font-heading, inherit); line-height: 1
 .overview-instructor-info { display: flex; flex-direction: column; }
 .overview-instructor-info strong { font-size: 0.95rem; }
 .overview-instructor-info span { font-size: 0.8rem; color: var(--pl-muted); }
-.overview-module-list, .overview-lesson-list { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.5rem; }
-.overview-module-list li, .overview-lesson-list li { font-size: 0.95rem; line-height: 1.5; }
-.overview-module-list li span, .overview-lesson-list li span { color: var(--pl-muted); }
+.overview-module-list, .overview-lesson-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.6rem; }
+.overview-card { display: flex; align-items: flex-start; gap: 0.85rem; padding: 0.85rem 1rem; border: 1px solid var(--pl-border); border-radius: var(--pl-radius); background: var(--pl-surface); box-shadow: var(--pl-shadow-sm, 0 1px 2px rgba(0,0,0,0.06)); }
+.overview-card-num { flex: 0 0 auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; background: color-mix(in srgb, var(--pl-primary) 12%, transparent); color: var(--pl-primary); font-weight: 800; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.overview-card-body { display: grid; gap: 0.15rem; min-width: 0; }
+.overview-card-title { font-size: 1rem; line-height: 1.35; }
+.overview-card-text { font-size: 0.9rem; line-height: 1.5; color: var(--pl-muted); }
+.overview-card-meta { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--pl-muted); }
 .overview-objectives { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .overview-objectives li { font-size: 0.95rem; line-height: 1.5; }
 `;

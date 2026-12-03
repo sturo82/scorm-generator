@@ -20,7 +20,7 @@ import {
   type RenderContext,
 } from '@scorm/contracts/render-core';
 import { resolveLessonLayout } from '@scorm/contracts';
-import { ClipboardList, Monitor, Smartphone, Tablet } from 'lucide-react';
+import { ClipboardList, MessageCircleQuestion, Monitor, Smartphone, Tablet } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditorialStatusBadge } from '@/components/status-badge';
 import { BlockRenderer } from '@/components/courses/block-renderer';
@@ -196,6 +196,7 @@ export function CoursePreview({ courseId }: { courseId: string }) {
   }, [modules.data, assessments.data, course.data?.id, course.data?.title]);
   const [stepIdx, setStepIdx] = React.useState(0);
   const [device, setDevice] = React.useState<DeviceId>('desktop');
+  const [askOpen, setAskOpen] = React.useState(false);
 
   if (modules.isLoading) return <Skeleton className="h-64 w-full" />;
   if (!modules.data || modules.data.length === 0) {
@@ -305,6 +306,14 @@ export function CoursePreview({ courseId }: { courseId: string }) {
           </span>
         )}
         <ViewToggle value={view} onChange={setView} labels={labels} />
+        {/* «Chiedi al corso» nella testata, come nel pacchetto SCORM (niente pulsante flottante). */}
+        <button
+          type="button"
+          onClick={() => setAskOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold shadow-sm transition-colors hover:border-[color:var(--brand-primary,#4f46e5)]"
+        >
+          <MessageCircleQuestion className="size-4" aria-hidden /> Chiedi al corso
+        </button>
       </header>
 
       {/* Barra di avanzamento brandizzata (primario → accento). */}
@@ -383,6 +392,8 @@ export function CoursePreview({ courseId }: { courseId: string }) {
           Il salto porta alla lezione indicata (per riferimento lessonId). */}
       <CourseRagWidget
         courseId={courseId}
+        open={askOpen}
+        onOpenChange={setAskOpen}
         onJump={(ref) => {
           if (ref.kind !== 'lesson' || !ref.lessonId) return;
           const idx = steps.findIndex((s) => s.kind === 'lesson' && s.lesson.id === ref.lessonId);

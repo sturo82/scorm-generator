@@ -53,7 +53,7 @@
       hintPassTest: 'Pass the test to continue.',
       hintScrollToEnd: 'Scroll to the end to continue.',
       viewSlide: 'Slide', viewScroll: 'Scroll', viewHybrid: 'Hybrid',
-      viewAria: 'Display mode', overviewSuffix: ' — Overview',
+      viewAria: 'Display mode', overviewSuffix: ' — Overview', askCourse: 'Ask the course',
     },
     it: {
       courseOverview: 'Panoramica del corso',
@@ -86,7 +86,7 @@
       hintPassTest: 'Supera il test per proseguire.',
       hintScrollToEnd: 'Scorri fino in fondo per proseguire.',
       viewSlide: 'Slide', viewScroll: 'Scorrimento', viewHybrid: 'Ibrido',
-      viewAria: 'Modalità di visualizzazione', overviewSuffix: ' — Panoramica',
+      viewAria: 'Modalità di visualizzazione', overviewSuffix: ' — Panoramica', askCourse: 'Chiedi al corso',
     },
   };
   function pickLabels(language) {
@@ -101,6 +101,7 @@
     this.scorm = (options && options.scorm) || global.SCORM;
     this.renderers = (options && options.renderers) || global.Renderers;
     this.root = (options && options.root) || null;
+    this.bindKeyboard();
     // Brand del corso (logo/nome) esposto dal builder come window.__BRAND__.
     // Usato per mostrare il logo nell'header sempre visibile (parità anteprima).
     this.brand = (options && options.brand) || global.__BRAND__ || null;
@@ -463,12 +464,17 @@
       wrap.appendChild(textEl('h2', L.programme)).className = 'overview-section-title';
       var ol = document.createElement('ol');
       ol.className = 'overview-module-list';
-      modules.forEach(function (m) {
+      // Card numerata per modulo: numero, titolo, sommario e numero di lezioni.
+      modules.forEach(function (m, i) {
         var li = document.createElement('li');
-        li.appendChild(textEl('strong', m.title));
-        if (m.summary) li.appendChild(textEl('span', ' — ' + m.summary));
+        li.className = 'overview-card';
+        li.appendChild(textEl('span', String(i + 1))).className = 'overview-card-num';
+        var body = el('div', 'overview-card-body');
+        body.appendChild(textEl('strong', m.title)).className = 'overview-card-title';
+        if (m.summary) body.appendChild(textEl('span', m.summary)).className = 'overview-card-text';
         var count = (m.lessons || []).length;
-        li.appendChild(textEl('span', L.lessonCountParen(count)));
+        body.appendChild(textEl('span', L.lessonCountParen(count).replace(/^\s*\(|\)\s*$/g, ''))).className = 'overview-card-meta';
+        li.appendChild(body);
         ol.appendChild(li);
       });
       wrap.appendChild(ol);
@@ -522,12 +528,16 @@
       wrap.appendChild(textEl('h2', L.lessons)).className = 'overview-section-title';
       var ol = document.createElement('ol');
       ol.className = 'overview-lesson-list';
-      lessons.forEach(function (l) {
+      lessons.forEach(function (l, i) {
         var li = document.createElement('li');
-        li.appendChild(textEl('strong', l.title));
+        li.className = 'overview-card';
+        li.appendChild(textEl('span', String(i + 1))).className = 'overview-card-num';
+        var body = el('div', 'overview-card-body');
+        body.appendChild(textEl('strong', l.title)).className = 'overview-card-title';
         if (l.objectives && l.objectives.length > 0) {
-          li.appendChild(textEl('span', ' — ' + l.objectives.join(', ')));
+          body.appendChild(textEl('span', l.objectives.join(' · '))).className = 'overview-card-text';
         }
+        li.appendChild(body);
         ol.appendChild(li);
       });
       wrap.appendChild(ol);
@@ -935,6 +945,18 @@
       info.appendChild(who);
     }
     bar.appendChild(info);
+    // «Chiedi al corso» sta nella topbar (non flottante in basso): nell'iframe dell'LMS lascia
+    // libero l'angolo e lo spazio di lettura. Il widget lo monta rag.js (window.__ragWidget__).
+    if (global.__RAG__ && global.__RAG__.length) {
+      var ask = textEl('button', this.labels.askCourse || 'Chiedi al corso');
+      ask.className = 'topbar-ask';
+      ask.setAttribute('type', 'button');
+      ask.addEventListener('click', function () {
+        if (global.__ragWidget__ && typeof global.__ragWidget__.open === 'function') global.__ragWidget__.open();
+      });
+      bar.appendChild(ask);
+      if (document.documentElement) document.documentElement.classList.add('has-rag-topbar');
+    }
 
     // NB: nessun badge/logo del brand nell'header dell'export (richiesta UX):
     // il brand pilota comunque colori/font del tema. Il logo resta disponibile
@@ -1055,6 +1077,34 @@
     return nav;
   };
 
+  /**
+   * Frecce sinistra/destra per andare avanti e indietro (concetto per concetto se la lezione e'
+   * divisa in concetti, altrimenti tra le pagine). Ignorate mentre si scrive o si usa un
+   * controllo che usa gia' le frecce (tab, campi, slider, video).
+   */
+  Player.prototype.bindKeyboard = function () {
+    if (typeof document === 'undefined' || this._keysBound) return;
+    this._keysBound = true;
+    var self = this;
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('input, textarea, select, video, audio, iframe, [contenteditable="true"], [role="tablist"], [role="slider"], [data-carousel-prev], [data-carousel-next], .rag-panel')) return;
+      if (!self.root) return;
+      var fwd = e.key === 'ArrowRight';
+      var concept = self.root.querySelector(fwd ? '.concept-next' : '.concept-prev');
+      var btn = concept && !concept.disabled && concept.offsetParent !== null ? concept : null;
+      if (!btn) {
+        var nav = self.root.querySelector('.course-nav');
+        btn = nav ? (fwd ? nav.querySelector('.nav-next') : nav.querySelector('button:not(.nav-next)')) : null;
+      }
+      if (btn && !btn.disabled) {
+        e.preventDefault();
+        btn.click();
+      }
+    });
+  };
   /** Aggiorna lo stato del pulsante "Avanti" e la barra senza ri-renderizzare. */
   Player.prototype.updateNav = function () {
     if (!this.root) return;
