@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { SortableItem, SortableList } from '@/components/courses/sortable';
 import { CreditsTag } from '@/components/app/credits-tag';
 import { CourseEstimate } from '@/components/app/course-estimate';
-import { Loader2, Plus, Sparkles, Wand2, Trash2, Pencil, Image as ImageIcon, Volume2, Video, Captions, Search, Check, ChevronRight, Eye, UserRound, Film, Clapperboard, GripVertical } from 'lucide-react';
+import { Loader2, Plus, Sparkles, Wand2, Trash2, Pencil, Image as ImageIcon, Volume2, Video, Captions, Search, Check, ChevronRight, Eye, UserRound, Film, Clapperboard, GripVertical, Copy } from 'lucide-react';
 import type { Block } from '@scorm/contracts';
 import {
   DEFAULT_HEYGEN_ENGINE,
@@ -27,10 +27,14 @@ import { TranscriptEditorDialog } from '@/components/courses/transcript-editor-d
 import { EditorialStatusBadge } from '@/components/status-badge';
 import { BlockPreview } from '@/components/courses/block-preview';
 import { BlockEditorDialog } from '@/components/courses/block-editor-dialog';
+import { AddBlockMenu, blockKind, duplicateBlock, newBlock } from '@/components/courses/block-catalog';
+import { RowMenu, type RowMenuItem } from '@/components/ui/row-menu';
+import { useConfirm } from '@/components/ui/use-confirm';
 import { StockPhotoPicker } from '@/components/courses/stock-photo-picker';
 import { useToast } from '@/components/ui/toast';
 import {
   useModules,
+  useCourse,
   useAddModule,
   useAddLesson,
   useDeleteModule,
@@ -946,6 +950,10 @@ function LessonCard({
   const setStatus = useSetStatus(courseId);
   const setFormat = useSetLessonFormat(courseId);
   const toast = useToast();
+  const confirm = useConfirm();
+  const courseLanguage = useCourse(courseId).data?.language;
+  // Blocco nuovo in creazione: si salva nella lezione solo quando l'autore preme «Salva».
+  const [adding, setAdding] = React.useState<{ block: Block; at: number } | null>(null);
   const [tone, setTone] = React.useState('');
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Block | null>(null);
@@ -1151,16 +1159,16 @@ function LessonCard({
     }
   }
 
-  async function handleSaveBlock(updated: Block) {
-    const nextBlocks = lesson.blocks.map((b) => (b.id === updated.id ? updated : b));
+  /** Salva l'elenco dei blocchi della lezione (con controllo delle modifiche concorrenti). */
+  async function saveBlocks(nextBlocks: Block[], ok: string): Promise<boolean> {
     try {
       await editBlocks.mutateAsync({
         lessonId: lesson.id,
         blocks: nextBlocks,
         expectedUpdatedAt: lesson.updatedAt,
       });
-      toast.show('Block aggiornato', 'success');
-      setEditing(null);
+      toast.show(ok, 'success');
+      return true;
     } catch (e) {
       toast.show(
         e instanceof Error && /409|concorren/i.test(e.message)
@@ -1168,7 +1176,58 @@ function LessonCard({
           : 'Salvataggio non riuscito',
         'error',
       );
+      return false;
     }
+  }
+  async function handleSaveBlock(updated: Block) {
+    if (adding && adding.block.id === updated.id) {
+      const next = [...lesson.blocks];
+      next.splice(adding.at, 0, updated);
+      if (await saveBlocks(next, 'Contenuto aggiunto')) setAdding(null);
+      return;
+    }
+    const nextBlocks = lesson.blocks.map((b) => (b.id === updated.id ? updated : b));
+    if (await saveBlocks(nextBlocks, 'Blocco aggiornato')) setEditing(null);
+  }
+  function handleAddBlock(type: string, at = lesson.blocks.length) {
+    const b = newBlock(type);
+    if (!b) return toast.show('Questo tipo di contenuto non si può creare da zero', 'error');
+    setAdding({ block: b, at });
+  }
+  async function handleDuplicateBlock(index: number) {
+    const src = lesson.blocks[index];
+    if (!src) return;
+    const next = [...lesson.blocks];
+    next.splice(index + 1, 0, duplicateBlock(src));
+    await saveBlocks(next, 'Blocco duplicato');
+  }
+  async function handleDeleteBlock(index: number) {
+    const b = lesson.blocks[index];
+    if (!b) return;
+    const ok = await confirm({
+      title: `Eliminare «${blockKind(b.type).label}»?`,
+      message: 'Il blocco viene tolto da questa lezione. Le immagini e i video collegati restano nella libreria.',
+      confirmLabel: 'Elimina',
+    });
+    if (!ok) return;
+    await saveBlocks(lesson.blocks.filter((_, i) => i !== index), 'Blocco eliminato');
+  }
+  async function handleRetranscribe(blockId: string) {
+    try {
+      await retranscribe.mutateAsync({ lessonId: lesson.id, blockId });
+      toast.show('Trascrizione avviata…', 'success');
+    } catch (err) {
+      toast.show(
+        err instanceof Error && /501|non configurat/i.test(err.message)
+          ? 'Trascrizione automatica non configurata sul server'
+          : 'Avvio trascrizione non riuscito',
+        'error',
+      );
+    }
+  }
+  async function handleReorderBlocks(ids: string[]) {
+    const byId = new Map(lesson.blocks.map((b) => [b.id, b]));
+    await saveBlocks(ids.map((id) => byId.get(id)!).filter(Boolean), 'Ordine aggiornato');
   }
 
   // Modalità struttura: titolo, FORMATO (pillola/video-first/standard), stato,
@@ -1321,16 +1380,39 @@ function LessonCard({
       {generating ? (
         <AiWorking label={`Sto generando i contenuti di «${lesson.title}»…`} />
       ) : lesson.blocks.length > 0 ? (
+        <SortableList ids={lesson.blocks.map((b) => b.id)} onReorder={(ids) => void handleReorderBlocks(ids)}>
         <div className="space-y-1.5">
-          {lesson.blocks.map((b) => {
-            const meta = BLOCK_META[b.type] ?? { label: b.type, icon: '▪' };
+          {lesson.blocks.map((b, bi) => {
+            const meta = blockKind(b.type);
             const showPreview = previewBlockId === b.id;
+            const isMainVideo = b.type === 'video_checkpoint' && videoBlock?.id === b.id;
+            const menu: RowMenuItem[] = [
+              ...(b.type === 'video_checkpoint'
+                ? [
+                    { label: 'Carica video', icon: Video, onSelect: () => pickVideo(b.id), disabled: uploadVideo.isPending },
+                    { label: 'Dalla libreria', icon: Film, onSelect: () => setLibraryTargetBlock(b.id), disabled: attachVideo.isPending },
+                    { label: 'Genera video avatar', icon: UserRound, onSelect: () => setVideoGenTargetBlock(b.id), disabled: genConceptVideo.isPending || videoGenProcessing },
+                    ...(isMainVideo && videoInfo.hasVideo
+                      ? [
+                          { label: 'Rigenera trascrizione', icon: Captions, onSelect: () => void handleRetranscribe(b.id), disabled: retranscribe.isPending || transcriptProcessing },
+                          { label: 'Modifica trascrizione (sincronizzata)', icon: Captions, onSelect: () => setTranscriptOpen(true), disabled: setTranscript.isPending },
+                        ]
+                      : []),
+                  ]
+                : []),
+              { label: 'Aggiungi contenuto sotto', icon: Plus, onSelect: () => handleAddBlock('rich_text', bi + 1) },
+              { label: 'Duplica', icon: Copy, onSelect: () => void handleDuplicateBlock(bi), disabled: editBlocks.isPending },
+              { label: 'Elimina', icon: Trash2, onSelect: () => void handleDeleteBlock(bi), destructive: true, disabled: editBlocks.isPending },
+            ];
             return (
-              <div key={b.id} className="rounded-lg border bg-background">
+              <SortableItem key={b.id} id={b.id} label={meta.label}>
+              {(handle) => (
+              <div className="rounded-lg border bg-background">
                 {/* Riga compatta del block */}
                 <div className="flex items-center gap-2 px-2.5 py-2">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-sm" aria-hidden>
-                    {meta.icon}
+                  {handle}
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-primary" aria-hidden>
+                    <meta.icon className="size-4" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{meta.label}</span>
@@ -1488,23 +1570,33 @@ function LessonCard({
                   <Button size="sm" variant="outline" aria-label="Modifica il blocco" onClick={() => setEditing(b)}>
                     <Pencil className="size-4" /> <span className="hidden sm:inline">Modifica</span>
                   </Button>
+                  <RowMenu label={`Azioni su «${meta.label}»`} items={menu} />
                 </div>
                 {/* Anteprima piena su richiesta */}
                 {showPreview && (
                   <div className="border-t p-2">
                     <BlockPreview
                       block={b}
+                      language={courseLanguage}
                       onUploadVideo={b.type === 'video_checkpoint' ? pickVideo : undefined}
                       onEditTranscript={b.type === 'video_checkpoint' ? () => setTranscriptOpen(true) : undefined}
                     />
                   </div>
                 )}
               </div>
+              )}
+              </SortableItem>
             );
           })}
         </div>
+        </SortableList>
       ) : (
-        <p className="mb-3 text-sm text-muted-foreground">Nessun contenuto ancora.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Nessun contenuto ancora: generalo qui sotto oppure aggiungilo a mano.</p>
+      )}
+      {!generating && (
+        <div className="mt-2">
+          <AddBlockMenu onPick={(type) => handleAddBlock(type)} disabled={editBlocks.isPending} />
+        </div>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-3">
@@ -1568,79 +1660,6 @@ function LessonCard({
               Voce HD
               <CreditsTag value={lessonEstimate.data?.narration?.credits} billed={lessonEstimate.data?.billed} />
             </Button>
-            {videoBlock && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => pickVideo(videoBlock.id)}
-                  disabled={uploadVideo.isPending}
-                >
-                  <Video className="size-4" />
-                  {uploadVideo.isPending ? <AiWorkingInline label="Carico…" /> : 'Carica video'}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setLibraryTargetBlock(videoBlock.id)}
-                  disabled={attachVideo.isPending}
-                >
-                  <Video className="size-4" />
-                  {attachVideo.isPending ? <AiWorkingInline label="Collego…" /> : 'Dalla libreria'}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setVideoGenTargetBlock(videoBlock.id)}
-                  disabled={genConceptVideo.isPending || videoGenProcessing}
-                >
-                  <UserRound className="size-4" />
-                  {genConceptVideo.isPending || videoGenProcessing ? (
-                    <AiWorkingInline label="Video avatar…" />
-                  ) : (
-                    'Genera video avatar'
-                  )}
-                </Button>
-                {videoInfo.hasVideo && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={async () => {
-                        try {
-                          await retranscribe.mutateAsync({ lessonId: lesson.id, blockId: videoBlock!.id });
-                          toast.show('Trascrizione avviata…', 'success');
-                        } catch (err) {
-                          toast.show(
-                            err instanceof Error && /501|non configurat/i.test(err.message)
-                              ? 'Trascrizione automatica non configurata sul server'
-                              : 'Avvio trascrizione non riuscito',
-                            'error',
-                          );
-                        }
-                      }}
-                      disabled={retranscribe.isPending || transcriptProcessing}
-                    >
-                      <Captions className="size-4" />
-                      {retranscribe.isPending || transcriptProcessing ? (
-                        <AiWorkingInline label="Trascrivo…" />
-                      ) : (
-                        'Rigenera trascrizione'
-                      )}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setTranscriptOpen(true)}
-                      disabled={setTranscript.isPending}
-                    >
-                      <Captions className="size-4" />
-                      {setTranscript.isPending ? <AiWorkingInline label="Salvo…" /> : 'Modifica trascrizione'}
-                    </Button>
-                  </>
-                )}
-              </>
-            )}
           </>
         )}
         {/* Input file nascosto per l'upload del video (MP4/WebM, max 100MB). */}
@@ -1674,10 +1693,14 @@ function LessonCard({
       />
 
       <BlockEditorDialog
-        open={!!editing}
-        block={editing}
+        open={!!editing || !!adding}
+        block={adding?.block ?? editing}
         saving={editBlocks.isPending}
-        onClose={() => setEditing(null)}
+        language={courseLanguage}
+        onClose={() => {
+          setEditing(null);
+          setAdding(null);
+        }}
         onSave={handleSaveBlock}
       />
 
@@ -1951,20 +1974,6 @@ function firstPendingCartoonNodeId(block: Block): string | null {
   return null;
 }
 
-const BLOCK_META: Record<string, { label: string; icon: string }> = {
-  rich_text: { label: 'Testo', icon: '¶' },
-  image_hotspot: { label: 'Immagine interattiva', icon: '◉' },
-  accordion_tabs: { label: 'Accordion / Tab', icon: '▤' },
-  flashcard: { label: 'Flashcard', icon: '⬌' },
-  timeline: { label: 'Timeline', icon: '⏱' },
-  carousel_steps: { label: 'Passi', icon: '≫' },
-  click_reveal: { label: 'Click & reveal', icon: '✶' },
-  branching_scenario: { label: 'Scenario', icon: '⌥' },
-  video_checkpoint: { label: 'Video', icon: '▷' },
-  dragdrop_match: { label: 'Abbinamento', icon: '⇄' },
-  dragdrop_order: { label: 'Ordinamento', icon: '↕' },
-  sorting_categories: { label: 'Classificazione', icon: '⊞' },
-};
 
 /** Breve estratto descrittivo del contenuto di un block (per la riga compatta). */
 function blockSummary(block: Block): string {

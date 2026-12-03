@@ -12,6 +12,7 @@ const DIALOG_SIZE: Record<string, string> = {
   md: 'max-w-md',
   lg: 'max-w-2xl',
   xl: 'max-w-5xl',
+  full: 'max-w-[min(96vw,1440px)]',
 };
 
 export function Dialog({
@@ -26,7 +27,7 @@ export function Dialog({
   title: string;
   children: React.ReactNode;
   /** Larghezza massima del dialog. 'md' default; 'xl' per gli editor con anteprima. */
-  size?: 'md' | 'lg' | 'xl';
+  size?: 'md' | 'lg' | 'xl' | 'full';
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>

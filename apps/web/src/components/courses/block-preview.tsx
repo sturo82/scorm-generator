@@ -182,8 +182,11 @@ export function BlockPreview({
   block,
   onUploadVideo,
   onEditTranscript,
+  language,
 }: {
   block: Block;
+  /** Lingua del corso: le etichette dei blocchi (es. «Ricomincia») seguono il corso. */
+  language?: string;
   /** Callback per avviare l'upload video (solo per block video_checkpoint senza video). */
   onUploadVideo?: (blockId: string) => void;
   /** Callback per aprire l'editor della trascrizione manuale (block video). */
@@ -194,7 +197,7 @@ export function BlockPreview({
       <div className="mb-2 flex items-center gap-2">
         <Badge variant="secondary">{TYPE_LABELS[block.type] ?? block.type}</Badge>
       </div>
-      {renderBody(block, onUploadVideo, onEditTranscript)}
+      {renderBody(block, onUploadVideo, onEditTranscript, language)}
     </div>
   );
 }
@@ -203,6 +206,7 @@ function renderBody(
   block: Block,
   onUploadVideo?: (blockId: string) => void,
   onEditTranscript?: (blockId: string) => void,
+  language?: string,
 ) {
   const p = block.payload as Record<string, unknown>;
   switch (block.type) {
@@ -350,7 +354,7 @@ function renderBody(
               aggiorna da sola; ogni scena mostra il video appena pronto (qualche minuto).
             </p>
           )}
-          <BlockRenderer block={block} />
+          <BlockRenderer block={block} language={language} />
         </div>
       );
     }
@@ -362,7 +366,7 @@ function renderBody(
     case 'sorting_categories':
       // Anteprima reale e interattiva via il renderer condiviso (identica a
       // corso/export): immagine+pallini, drag&drop, ordinamento, scenario, ecc.
-      return <BlockRenderer block={block} />;
+      return <BlockRenderer block={block} language={language} />;
     default:
       return <p className="text-sm text-muted-foreground">Anteprima non disponibile per questo tipo.</p>;
   }

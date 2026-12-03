@@ -49,6 +49,23 @@ function cssStringToObject(css: string): Record<string, string> {
   return out;
 }
 
+/** Attributi HTML che React vuole con un altro nome (in minuscolo nel core, come nell'HTML). */
+const REACT_ATTR: Record<string, string> = {
+  allowfullscreen: 'allowFullScreen',
+  autoplay: 'autoPlay',
+  frameborder: 'frameBorder',
+  playsinline: 'playsInline',
+  controlslist: 'controlsList',
+  disablepictureinpicture: 'disablePictureInPicture',
+  crossorigin: 'crossOrigin',
+  referrerpolicy: 'referrerPolicy',
+  tabindex: 'tabIndex',
+  readonly: 'readOnly',
+  maxlength: 'maxLength',
+};
+/** Attributi booleani: React vuole true, non la stringa "true". */
+const BOOL_ATTR = new Set(['controls', 'muted', 'autoPlay', 'loop', 'allowFullScreen', 'playsInline', 'disablePictureInPicture', 'disabled', 'hidden', 'checked', 'readOnly']);
+
 /** Mappa gli attributi VNode in props React (class→className, attr→attr). */
 function toReactProps(attrs: VNode['attrs']): Record<string, unknown> {
   const props: Record<string, unknown> = {};
@@ -60,7 +77,11 @@ function toReactProps(attrs: VNode['attrs']): Record<string, unknown> {
     else if (key === 'for') props.htmlFor = String(v);
     // React vuole un oggetto per `style`; il core lo emette come stringa CSS.
     else if (key === 'style') props.style = typeof v === 'string' ? cssStringToObject(v) : v;
-    else props[key] = v === true ? '' : v;
+    else {
+      const name = REACT_ATTR[key] ?? key;
+      if (BOOL_ATTR.has(name)) props[name] = v !== 'false';
+      else props[name] = v === true ? '' : v;
+    }
   }
   return props;
 }
