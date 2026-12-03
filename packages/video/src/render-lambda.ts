@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   renderMediaOnLambda,
+  renderStillOnLambda,
+  presignUrl,
   getRenderProgress,
   downloadMedia,
   type AwsRegion,
@@ -16,7 +18,8 @@ import {
   type VideoSpec,
   type WordMark,
 } from '@scorm/contracts';
-import { COMPOSITION_ID, SLIDE_COMPOSITION_ID } from './Root.js';
+import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID } from './Root.js';
+import type { SocialCoverProps } from './components/SocialCover.js';
 import type { RenderPillolaInput, RenderPillolaResult } from './render.js';
 
 /**
@@ -188,6 +191,29 @@ export async function renderSlideVideoOnLambda(
   }
 }
 
+/** Copertina social su Lambda: still privato, poi scaricato con URL firmato. */
+export async function renderSocialCoverOnLambda(
+  props: SocialCoverProps,
+  opts: LambdaRenderOptions,
+): Promise<{ bytes: Uint8Array; contentType: string }> {
+  await ensureRemotionCredentials();
+  const region = opts.region as AwsRegion;
+  const { bucketName, renderId } = await renderStillOnLambda({
+    region,
+    functionName: opts.functionName,
+    serveUrl: opts.serveUrl,
+    composition: SOCIAL_COVER_ID,
+    inputProps: props as unknown as Record<string, unknown>,
+    imageFormat: 'jpeg',
+    jpegQuality: 88,
+    privacy: 'private',
+  });
+  const url = await presignUrl({ region, bucketName, objectKey: `renders/${renderId}/out.jpeg`, expiresInSeconds: 300 });
+  if (!url) throw new Error('Copertina Lambda: URL non disponibile');
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Copertina Lambda: download fallito (${res.status})`);
+  return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: 'image/jpeg' };
+}
 /**
  * Durata del video calcolata dallo spec + word-timings (stessa logica del
  * renderer): robusta e type-safe, senza dipendere dai campi interni del

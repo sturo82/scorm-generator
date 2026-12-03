@@ -6,12 +6,14 @@ export { REGISTRY } from './registry.js';
 export { AnimatedLayer } from './AnimatedLayer.js';
 export { PillolaVideo } from './PillolaVideo.js';
 export { SlideAvatarVideo } from './SlideAvatarVideo.js';
-export { RemotionRoot, COMPOSITION_ID, SLIDE_COMPOSITION_ID } from './Root.js';
+export { RemotionRoot, COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID } from './Root.js';
 export {
   renderPillola,
   renderSlideVideo,
+  renderSocialCover,
   type RenderPillolaInput,
   type RenderPillolaResult,
   type RenderSlideVideoResult,
 } from './render.js';
-export { renderPillolaOnLambda, renderSlideVideoOnLambda, type LambdaRenderOptions } from './render-lambda.js';
+export { renderPillolaOnLambda, renderSlideVideoOnLambda, renderSocialCoverOnLambda, type LambdaRenderOptions } from './render-lambda.js';
+export type { SocialCoverProps } from './components/SocialCover.js';

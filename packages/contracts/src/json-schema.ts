@@ -27,3 +27,8 @@ export const jsonSchemas = {
   Brief: briefJsonSchema,
   VideoSpec: videoSpecJsonSchema,
 } as const;
+
+/** JSON Schema di uno schema Zod qualunque (output strutturati dei moduli che non stanno qui). */
+export function jsonSchemaOf(schema: Parameters<typeof zodToJsonSchema>[0], name: string): object {
+  return zodToJsonSchema(schema, name);
+}

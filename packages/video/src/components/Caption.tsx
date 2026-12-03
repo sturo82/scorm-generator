@@ -9,7 +9,7 @@ import type { ComponentProps } from '../types.js';
  */
 export const Caption: React.FC<ComponentProps> = (props) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const allWords = Array.isArray(props.words) ? props.words : [];
   // Dentro una <Sequence> il frame di Remotion riparte da 0: sommiamo l'offset
   // assoluto della scena per confrontarci coi word-marks GLOBALI del voiceover.
@@ -45,7 +45,7 @@ export const Caption: React.FC<ComponentProps> = (props) => {
   // punteggiatura). Il sottotitolo mostra UNA frase alla volta, FERMA: le
   // parole non scorrono. Cambia blocco solo quando si passa alla frase
   // successiva, e dentro la frase si sposta SOLO l'evidenziazione.
-  const groups = groupWordsIntoLines(words);
+  const groups = groupWordsIntoLines(words, captionLayout(width, height).maxWords);
   const activeGroup = groups.find((g) => activeIdx >= g.from && activeIdx < g.to) ?? groups[0]!;
 
   return (
@@ -78,8 +78,7 @@ export const Caption: React.FC<ComponentProps> = (props) => {
  * MAX_WORDS parole. Così ogni riga sta nel box senza scorrere e cambia solo al
  * passaggio alla riga successiva. Ritorna gli indici [from, to) di ogni gruppo.
  */
-function groupWordsIntoLines(words: Array<{ word: string }>): Array<{ from: number; to: number }> {
-  const MAX_WORDS = 9;
+function groupWordsIntoLines(words: Array<{ word: string }>, MAX_WORDS = 9): Array<{ from: number; to: number }> {
   const groups: Array<{ from: number; to: number }> = [];
   let from = 0;
   for (let i = 0; i < words.length; i++) {
@@ -94,13 +93,29 @@ function groupWordsIntoLines(words: Array<{ word: string }>): Array<{ from: numb
   return groups;
 }
 
-const CaptionBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+/**
+ * Posizione e misura dei sottotitoli secondo il formato. In 16:9 restano quelli di sempre. Nei
+ * formati verticali dei social stanno nella zona sicura: sopra il 24% inferiore (didascalia e
+ * audio di Reels/TikTok/Shorts) e lontano dal 16% destro (pulsanti like e commenti), più grandi.
+ */
+export function captionLayout(width: number, height: number): { bottom: number | string; left: string; right: string; fontSize: number; maxWords: number } {
+  const ratio = height / width;
+  if (ratio >= 1.5) return { bottom: '24%', left: '6%', right: '16%', fontSize: Math.round(width * 0.054), maxWords: 6 };
+  if (ratio >= 1.15) return { bottom: '9%', left: '7%', right: '7%', fontSize: Math.round(width * 0.048), maxWords: 7 };
+  if (ratio >= 0.95) return { bottom: '8%', left: '7%', right: '7%', fontSize: Math.round(width * 0.045), maxWords: 7 };
+  return { bottom: 64, left: '8%', right: '8%', fontSize: 40, maxWords: 9 };
+}
+
+const CaptionBox: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { width, height } = useVideoConfig();
+  const lay = captionLayout(width, height);
+  return (
   <div
     style={{
       position: 'absolute',
-      bottom: 64,
-      left: '8%',
-      right: '8%',
+      bottom: lay.bottom,
+      left: lay.left,
+      right: lay.right,
       // Vincolo di altezza: il box non supera ~3 righe e taglia l'eccesso, così
       // non esce mai dall'area del video (difesa anche se arrivano molte parole).
       maxHeight: '28%',
@@ -111,7 +126,7 @@ const CaptionBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       alignContent: 'flex-end',
       gap: '0 2px',
       textAlign: 'center',
-      fontSize: 40,
+      fontSize: lay.fontSize,
       lineHeight: 1.3,
       padding: '16px 24px',
       borderRadius: 16,
@@ -122,4 +137,5 @@ const CaptionBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   >
     {children}
   </div>
-);
+  );
+};

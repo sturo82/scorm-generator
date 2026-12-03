@@ -138,6 +138,9 @@ model Tenant {
   usage       UsageRecord[]
   videoAssets VideoAsset[]
   imageAssets ImageAsset[]
+  socialSeries SocialSeries[]
+  socialPosts SocialPost[]
+  socialWebhook SocialWebhook?
   podcasts    Podcast[]
   integrationClients IntegrationClient[]
   ssoTickets  SsoTicket[]
@@ -921,6 +924,87 @@ enum PodcastEpisodeState {
   VOICING
   READY
   FAILED
+}
+
+// Social, Livello 1 (docs/SOCIAL-LIVELLO-1.md). Filone editoriale: linea, canali e fonti.
+model SocialSeries {
+  id              String       @id @default(cuid())
+  tenantId        String
+  tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title           String
+  objective       String       @default("")
+  audience        String       @default("")
+  tone            String       @default("")
+  language        String       @default("it")
+  // Canali attivi (SocialChannel[]).
+  channels        Json         @default("[]")
+  sourceCourseId  String?
+  knowledgeDocIds Json         @default("[]")
+  brandId         String?
+  posts           SocialPost[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  @@index([tenantId, updatedAt])
+}
+
+enum SocialPostStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+// Uscita di un filone: master a scene, testi per canale, voce, video per formato, copertine, consegne.
+model SocialPost {
+  id          String           @id @default(cuid())
+  tenantId    String
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  seriesId    String
+  series      SocialSeries     @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  title       String
+  angle       String           @default("")
+  status      SocialPostStatus @default(DRAFT)
+  // Lavoro in corso (idle | writing | voicing | rendering | packaging) e scadenza del lavoro.
+  work        String           @default("idle")
+  workError   String?
+  leaseUntil  DateTime?
+  // Riserva di crediti aperta del lavoro in corso (per liberarla se il processo si interrompe).
+  billing     Json?
+  master      Json?
+  copies      Json             @default("{}")
+  // Voce: MP3, tempi parola per parola, durata; impronta del master da cui è nata.
+  audioKey    String?
+  audioMarks  Json?
+  audioSec    Float?
+  audioOf     String?
+  srtKey      String?
+  // Video per formato: { "9:16": { status, key, durationSec, error, of } }.
+  videos      Json             @default("{}")
+  // Illustrazioni delle scene (chiavi storage, per scena) riusate da tutti i formati.
+  illustrations Json           @default("{}")
+  // Copertine per canale e consegne per canale.
+  covers      Json             @default("{}")
+  deliveries  Json             @default("{}")
+  approvedAt  DateTime?
+  approvedBy  String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  @@index([tenantId, seriesId, createdAt])
+}
+
+// Integrazione dell'azienda per l'invio delle uscite (Make, Zapier, n8n…): una per tenant.
+model SocialWebhook {
+  id         String   @id @default(cuid())
+  tenantId   String   @unique
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  url        String?
+  // Segreto HMAC cifrato (AES-256-GCM, chiave derivata dal segreto del server).
+  secretEnc  String
+  secretHint String
+  active     Boolean  @default(true)
+  lastStatus String?
+  lastAt     DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 // Una serie di puntate su un tema, con due conduttori. Contenuto autonomo (non appartiene a un corso).

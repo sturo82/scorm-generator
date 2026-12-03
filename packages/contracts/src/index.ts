@@ -32,3 +32,4 @@ export * from './knowledge-structure.js';
 export * from './course-plan.js';
 export * from './autopilot.js';
 export * from './podcast.js';
+export * from './social.js';

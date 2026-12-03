@@ -1,3 +1,4 @@
+import { SocialCover, type SocialCoverProps } from './components/SocialCover.js';
 import React from 'react';
 import { Composition } from 'remotion';
 import { computeAllSceneBounds, type VideoSpec, type WordMark } from '@scorm/contracts';
@@ -13,6 +14,7 @@ export const SLIDE_COMPOSITION_ID = 'SlideAvatarVideo';
 
 /** Id della composizione, usato dal renderer in fase di selezione. */
 export const COMPOSITION_ID = 'PillolaVideo';
+export const SOCIAL_COVER_ID = 'SocialCover';
 
 interface PillolaProps {
   spec: VideoSpec;
@@ -77,6 +79,19 @@ export const RemotionRoot: React.FC = () => {
         const width = p.spec?.canvas.width ?? 1920;
         const height = p.spec?.canvas.height ?? 1080;
         return { durationInFrames, fps, width, height };
+      }}
+    />
+    <Composition
+      id={SOCIAL_COVER_ID}
+      component={SocialCover as unknown as React.FC<Record<string, unknown>>}
+      durationInFrames={1}
+      fps={30}
+      width={1080}
+      height={1920}
+      defaultProps={{ width: 1080, height: 1920, title: 'Titolo' }}
+      calculateMetadata={({ props }) => {
+        const p = props as unknown as SocialCoverProps;
+        return { durationInFrames: 1, fps: 30, width: p.width || 1080, height: p.height || 1920 };
       }}
     />
     </>

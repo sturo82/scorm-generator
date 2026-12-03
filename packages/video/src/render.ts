@@ -3,9 +3,10 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundle } from '@remotion/bundler';
-import { renderMedia, selectComposition } from '@remotion/renderer';
+import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import type { SlideVideoSpec, VideoSpec, WordMark } from '@scorm/contracts';
-import { COMPOSITION_ID, SLIDE_COMPOSITION_ID } from './Root.js';
+import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID } from './Root.js';
+import type { SocialCoverProps } from './components/SocialCover.js';
 
 export interface RenderPillolaInput {
   spec: VideoSpec;
@@ -75,6 +76,21 @@ export async function renderSlideVideo(spec: SlideVideoSpec): Promise<RenderSlid
     await renderMedia({ composition, serveUrl, codec: 'h264', outputLocation: outPath, inputProps });
     const bytes = await readFile(outPath);
     return { bytes: new Uint8Array(bytes), durationSec: composition.durationInFrames / composition.fps };
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Copertina social (un fotogramma) in JPEG, in-process. */
+export async function renderSocialCover(props: SocialCoverProps): Promise<{ bytes: Uint8Array; contentType: string }> {
+  const serveUrl = await getBundle();
+  const dir = await mkdtemp(join(tmpdir(), 'cover-'));
+  const outPath = join(dir, 'cover.jpg');
+  try {
+    const inputProps = props as unknown as Record<string, unknown>;
+    const composition = await selectComposition({ serveUrl, id: SOCIAL_COVER_ID, inputProps });
+    await renderStill({ composition, serveUrl, output: outPath, inputProps, imageFormat: 'jpeg', jpegQuality: 88 });
+    return { bytes: new Uint8Array(await readFile(outPath)), contentType: 'image/jpeg' };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

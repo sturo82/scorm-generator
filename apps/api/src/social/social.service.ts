@@ -1,0 +1,511 @@
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import type { LLMProvider, ObjectStorage } from '@scorm/domain';
+import {
+  SOCIAL_CHANNELS,
+  SocialChannel,
+  SocialCopy,
+  SocialMaster,
+  formatsForChannels,
+  jsonSchemaOf,
+  type CreateSocialPost,
+  type CreateSocialSeries,
+  type SocialDelivery,
+  type SocialFormat,
+  type SocialIdea,
+  type SocialPostView,
+  type SocialSeriesView,
+  type SocialVideoState,
+  type UpdateSocialPost,
+  type UpdateSocialSeries,
+} from '@scorm/contracts';
+import type { AuthContext } from '../auth/auth-context.js';
+import { BillingService } from '../billing/billing.service.js';
+import { formatContext } from '../generation/prompts.js';
+import { RetrievalService } from '../knowledge/retrieval.service.js';
+import { UsageMeterService } from '../metering/usage-meter.service.js';
+import { AuditService } from '../observability/audit.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { LLM_PROVIDER, OBJECT_STORAGE } from '../providers/provider.constants.js';
+import { copiesPrompt, ideasPrompt, masterPrompt, type SeriesBrief } from './social-prompts.js';
+
+const URL_TTL_SEC = 6 * 3600;
+const MAX_CONTEXT_CHARS = 14_000;
+
+type SeriesRow = Prisma.SocialSeriesGetPayload<Record<string, never>>;
+export type PostRow = Prisma.SocialPostGetPayload<Record<string, never>>;
+
+const IdeasOut = z.object({ ideas: z.array(z.object({ title: z.string().trim().min(1), angle: z.string().trim() })) });
+const MasterOut = z.object({ hook: z.string(), scenes: z.array(z.object({ text: z.string(), visual: z.string().default('') })), cta: z.string().default('') });
+const CopiesOut = z.object({ copies: z.record(z.string(), z.object({ title: z.string().default(''), text: z.string().default(''), hashtags: z.array(z.string()).default([]), firstComment: z.string().default('') })) });
+const IDEAS_SCHEMA = jsonSchemaOf(IdeasOut, 'Ideas');
+const MASTER_SCHEMA = jsonSchemaOf(MasterOut, 'Master');
+const COPIES_SCHEMA = jsonSchemaOf(CopiesOut, 'Copies');
+
+const userMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err)).replace(/\s+/g, ' ').slice(0, 280) || 'Errore sconosciuto';
+
+/** Impronta del master: video e voce nati da un master diverso vanno rifatti. */
+export function masterHash(master: unknown): string {
+  return createHash('sha1').update(JSON.stringify(master ?? null)).digest('hex').slice(0, 16);
+}
+
+export const channelsOf = (s: Pick<SeriesRow, 'channels'>): SocialChannel[] => z.array(SocialChannel).catch([]).parse(s.channels);
+
+/**
+ * Filoni e uscite social: dati, idee, master a scene e testi per canale. Voce, video, copertine e
+ * kit sono in SocialMediaService; l'invio all'integrazione in SocialWebhookService.
+ * Approvare è sempre un'azione di una persona; modificare un'uscita approvata la riporta in bozza.
+ */
+@Injectable()
+export class SocialService {
+  private readonly logger = new Logger(SocialService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(LLM_PROVIDER) private readonly llm: LLMProvider,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    private readonly retrieval: RetrievalService,
+    private readonly billing: BillingService,
+    private readonly meter: UsageMeterService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // --- Filoni ---------------------------------------------------------------
+
+  async listSeries(tenantId: string): Promise<SocialSeriesView[]> {
+    const rows = await this.prisma.socialSeries.findMany({ where: { tenantId }, orderBy: { updatedAt: 'desc' } });
+    return Promise.all(rows.map((r) => this.seriesView(r)));
+  }
+
+  async getSeries(tenantId: string, id: string): Promise<SocialSeriesView> {
+    return this.seriesView(await this.requireSeries(tenantId, id));
+  }
+
+  async createSeries(tenantId: string, input: CreateSocialSeries): Promise<SocialSeriesView> {
+    await this.assertSources(tenantId, input.sourceCourseId ?? null, input.knowledgeDocIds);
+    const row = await this.prisma.socialSeries.create({
+      data: {
+        tenantId,
+        title: input.title,
+        objective: input.objective,
+        audience: input.audience,
+        tone: input.tone,
+        language: input.language,
+        channels: [...new Set(input.channels)],
+        sourceCourseId: input.sourceCourseId ?? null,
+        knowledgeDocIds: input.knowledgeDocIds,
+        brandId: input.brandId ?? null,
+      },
+    });
+    return this.seriesView(row);
+  }
+
+  async updateSeries(tenantId: string, id: string, input: UpdateSocialSeries): Promise<SocialSeriesView> {
+    const cur = await this.requireSeries(tenantId, id);
+    if (input.sourceCourseId !== undefined || input.knowledgeDocIds !== undefined) {
+      await this.assertSources(tenantId, input.sourceCourseId ?? cur.sourceCourseId, input.knowledgeDocIds ?? z.array(z.string()).catch([]).parse(cur.knowledgeDocIds));
+    }
+    const row = await this.prisma.socialSeries.update({
+      where: { id },
+      data: {
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.objective !== undefined ? { objective: input.objective } : {}),
+        ...(input.audience !== undefined ? { audience: input.audience } : {}),
+        ...(input.tone !== undefined ? { tone: input.tone } : {}),
+        ...(input.language !== undefined ? { language: input.language } : {}),
+        ...(input.channels !== undefined ? { channels: [...new Set(input.channels)] } : {}),
+        ...(input.sourceCourseId !== undefined ? { sourceCourseId: input.sourceCourseId } : {}),
+        ...(input.knowledgeDocIds !== undefined ? { knowledgeDocIds: input.knowledgeDocIds } : {}),
+        ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
+      },
+    });
+    return this.seriesView(row);
+  }
+
+  async deleteSeries(tenantId: string, id: string): Promise<void> {
+    await this.requireSeries(tenantId, id);
+    const posts = await this.prisma.socialPost.findMany({ where: { tenantId, seriesId: id } });
+    if (posts.some((p) => p.work !== 'idle')) throw new ConflictException('Un’uscita del filone ha un lavoro in corso: aspetta che finisca.');
+    await this.prisma.socialSeries.delete({ where: { id } });
+    for (const p of posts) await this.removeFiles(p);
+  }
+
+  // --- Uscite ---------------------------------------------------------------
+
+  async listPosts(tenantId: string, seriesId: string): Promise<SocialPostView[]> {
+    const series = await this.requireSeries(tenantId, seriesId);
+    const rows = await this.prisma.socialPost.findMany({ where: { tenantId, seriesId }, orderBy: { createdAt: 'desc' } });
+    return Promise.all(rows.map((r) => this.postView(r, series)));
+  }
+
+  async getPost(tenantId: string, id: string): Promise<SocialPostView> {
+    const post = await this.requirePost(tenantId, id);
+    return this.postView(post, await this.requireSeries(tenantId, post.seriesId));
+  }
+
+  async createPost(tenantId: string, seriesId: string, input: CreateSocialPost): Promise<SocialPostView> {
+    const series = await this.requireSeries(tenantId, seriesId);
+    const row = await this.prisma.socialPost.create({ data: { tenantId, seriesId, title: input.title, angle: input.angle } });
+    await this.touchSeries(series.id);
+    return this.postView(row, series);
+  }
+
+  /** Modifica titolo, taglio, master o testi. Un'uscita approvata torna in bozza: va riapprovata. */
+  async updatePost(ctx: AuthContext, id: string, input: UpdateSocialPost): Promise<SocialPostView> {
+    const tenantId = ctx.tenant.tenantId;
+    const post = await this.requirePost(tenantId, id);
+    this.assertIdle(post);
+    const series = await this.requireSeries(tenantId, post.seriesId);
+    const contentChanged = input.master !== undefined || input.copies !== undefined;
+    const copies = input.copies ? { ...(post.copies as object), ...input.copies } : undefined;
+    const row = await this.prisma.socialPost.update({
+      where: { id },
+      data: {
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.angle !== undefined ? { angle: input.angle } : {}),
+        ...(input.master !== undefined ? { master: input.master as object } : {}),
+        ...(copies ? { copies: copies as object } : {}),
+        ...(contentChanged && post.status === 'APPROVED' ? { status: 'DRAFT', approvedAt: null, approvedBy: null } : {}),
+      },
+    });
+    if (contentChanged && post.status === 'APPROVED') {
+      await this.audit.record(ctx, { action: 'SOCIAL_POST_REOPENED', resourceType: 'social_post', resourceId: id, metadata: { reason: 'modificata dopo l’approvazione' } });
+    }
+    return this.postView(row, series);
+  }
+
+  async deletePost(tenantId: string, id: string): Promise<void> {
+    const post = await this.requirePost(tenantId, id);
+    this.assertIdle(post);
+    await this.prisma.socialPost.delete({ where: { id } });
+    await this.removeFiles(post);
+  }
+
+  /** Approvazione umana: servono il master e i testi di tutti i canali del filone. */
+  async approve(ctx: AuthContext, id: string): Promise<SocialPostView> {
+    const tenantId = ctx.tenant.tenantId;
+    const post = await this.requirePost(tenantId, id);
+    this.assertIdle(post);
+    const series = await this.requireSeries(tenantId, post.seriesId);
+    if (!post.master) throw new BadRequestException('Scrivi prima il copione (master) dell’uscita.');
+    const copies = this.copiesOf(post);
+    const missing = channelsOf(series).filter((c) => !copies[c]?.text.trim());
+    if (missing.length) throw new BadRequestException(`Mancano i testi per: ${missing.map((c) => SOCIAL_CHANNELS[c].label).join(', ')}.`);
+    const row = await this.prisma.socialPost.update({ where: { id }, data: { status: 'APPROVED', approvedAt: new Date(), approvedBy: ctx.userId } });
+    await this.audit.record(ctx, { action: 'SOCIAL_POST_APPROVED', resourceType: 'social_post', resourceId: id, metadata: { title: post.title, seriesId: series.id } });
+    return this.postView(row, series);
+  }
+
+  async reopen(ctx: AuthContext, id: string): Promise<SocialPostView> {
+    const post = await this.requirePost(ctx.tenant.tenantId, id);
+    const row = await this.prisma.socialPost.update({ where: { id }, data: { status: 'DRAFT', approvedAt: null, approvedBy: null } });
+    await this.audit.record(ctx, { action: 'SOCIAL_POST_REOPENED', resourceType: 'social_post', resourceId: id });
+    return this.postView(row, await this.requireSeries(ctx.tenant.tenantId, post.seriesId));
+  }
+
+  /** Segna a mano che il post è uscito su un canale (con il link), per tenere traccia. */
+  async markPublished(ctx: AuthContext, id: string, channel: SocialChannel, url: string | null): Promise<SocialPostView> {
+    const post = await this.requirePost(ctx.tenant.tenantId, id);
+    if (post.status !== 'APPROVED') throw new BadRequestException('Approva prima l’uscita.');
+    if (url && !/^https:\/\//i.test(url)) throw new BadRequestException('Il link deve iniziare con https://');
+    const deliveries = { ...(post.deliveries as Record<string, SocialDelivery>), [channel]: { status: 'published', at: new Date().toISOString(), url, error: null } };
+    const row = await this.prisma.socialPost.update({ where: { id }, data: { deliveries: deliveries as object } });
+    await this.audit.record(ctx, { action: 'SOCIAL_POST_PUBLISHED', resourceType: 'social_post', resourceId: id, metadata: { channel, url, manual: true } });
+    return this.postView(row, await this.requireSeries(ctx.tenant.tenantId, post.seriesId));
+  }
+
+  // --- Generazione testi ----------------------------------------------------
+
+  async ideas(tenantId: string, seriesId: string, focus?: string): Promise<SocialIdea[]> {
+    const series = await this.requireSeries(tenantId, seriesId);
+    const existing = (await this.prisma.socialPost.findMany({ where: { tenantId, seriesId }, select: { title: true }, orderBy: { createdAt: 'desc' }, take: 40 })).map((p) => p.title);
+    return this.billing.run(tenantId, `kscorm:social-ideas:${seriesId}:${randomUUID()}`, [{ feature: 'text_standard', units: 1 }], async () => {
+      const context = await this.contextOf(tenantId, series, [focus ?? '', series.objective, series.title].filter(Boolean).join('. '));
+      const { system, user } = ideasPrompt(this.briefOf(series), { count: 6, existing, context, focus });
+      const raw = await this.callLlm(tenantId, 'social_ideas', system, user, IDEAS_SCHEMA, 2000, 0.8);
+      const ideas = IdeasOut.parse(JSON.parse(raw)).ideas.slice(0, 6).map((i) => ({ title: i.title.slice(0, 140), angle: i.angle.slice(0, 1000) }));
+      if (ideas.length === 0) throw new BadRequestException('Nessuna idea proposta: riprova.');
+      return { result: ideas };
+    });
+  }
+
+  /** Scrive (o riscrive) il master a scene dell'uscita. */
+  async generateMaster(ctx: AuthContext, id: string): Promise<SocialPostView> {
+    const tenantId = ctx.tenant.tenantId;
+    const post = await this.requirePost(tenantId, id);
+    const series = await this.requireSeries(tenantId, post.seriesId);
+    return this.withWork(post, 'writing', async () => {
+      const master = await this.billing.run(tenantId, `kscorm:social-master:${id}:${randomUUID()}`, [{ feature: 'text_standard', units: 1 }], async () => {
+        const context = await this.contextOf(tenantId, series, `${post.title}. ${post.angle}`);
+        const { system, user } = masterPrompt(this.briefOf(series), post, context);
+        const raw = await this.callLlm(tenantId, 'social_master', system, user, MASTER_SCHEMA, 2500, 0.7);
+        const out = MasterOut.parse(JSON.parse(raw));
+        const parsed = SocialMaster.safeParse({
+          hook: out.hook.trim().slice(0, 200),
+          cta: out.cta.trim().slice(0, 200),
+          scenes: out.scenes.slice(0, 8).map((s, i) => ({ id: `s${i + 1}`, text: s.text.trim().slice(0, 600), visual: s.visual.trim().slice(0, 400) })),
+        });
+        if (!parsed.success) throw new BadRequestException('Il copione proposto non è valido: riprova.');
+        return { result: parsed.data };
+      });
+      return this.prisma.socialPost.update({
+        where: { id },
+        data: { master: master as object, ...(post.status === 'APPROVED' ? { status: 'DRAFT', approvedAt: null, approvedBy: null } : {}) },
+      });
+    }).then((row) => this.postView(row, series));
+  }
+
+  /** Scrive i testi per i canali indicati (o tutti quelli del filone). */
+  async generateCopies(ctx: AuthContext, id: string, only?: SocialChannel[]): Promise<SocialPostView> {
+    const tenantId = ctx.tenant.tenantId;
+    const post = await this.requirePost(tenantId, id);
+    const series = await this.requireSeries(tenantId, post.seriesId);
+    const master = post.master ? SocialMaster.parse(post.master) : null;
+    if (!master) throw new BadRequestException('Scrivi prima il copione (master) dell’uscita.');
+    const channels = (only?.length ? only : channelsOf(series)).filter((c) => channelsOf(series).includes(c));
+    if (channels.length === 0) throw new BadRequestException('Nessun canale attivo nel filone.');
+    return this.withWork(post, 'writing', async () => {
+      const fresh = await this.billing.run(tenantId, `kscorm:social-copies:${id}:${randomUUID()}`, [{ feature: 'text_standard', units: 1 }], async () => {
+        const { system, user } = copiesPrompt(this.briefOf(series), post, master, channels);
+        const raw = await this.callLlm(tenantId, 'social_copies', system, user, COPIES_SCHEMA, 4000, 0.7);
+        const out = CopiesOut.parse(JSON.parse(raw)).copies;
+        const result: Partial<Record<SocialChannel, SocialCopy>> = {};
+        for (const c of channels) {
+          const x = out[c];
+          if (!x) continue;
+          const r = SOCIAL_CHANNELS[c];
+          result[c] = SocialCopy.parse({
+            title: r.titleMax ? x.title.trim().slice(0, r.titleMax) : '',
+            text: x.text.trim().slice(0, 5000),
+            hashtags: x.hashtags.map((h) => h.replace(/^#+/, '').replace(/\s+/g, '').trim()).filter(Boolean).slice(0, r.hashtags.max),
+            firstComment: r.firstComment ? x.firstComment.trim().slice(0, 1250) : '',
+          });
+        }
+        if (Object.keys(result).length === 0) throw new BadRequestException('Nessun testo proposto: riprova.');
+        return { result };
+      });
+      return this.prisma.socialPost.update({
+        where: { id },
+        data: {
+          copies: { ...(post.copies as object), ...fresh } as object,
+          ...(post.status === 'APPROVED' ? { status: 'DRAFT', approvedAt: null, approvedBy: null } : {}),
+        },
+      });
+    }).then((row) => this.postView(row, series));
+  }
+
+  // --- Interni condivisi ----------------------------------------------------
+
+  async requireSeries(tenantId: string, id: string): Promise<SeriesRow> {
+    const row = await this.prisma.socialSeries.findFirst({ where: { id, tenantId } });
+    if (!row) throw new NotFoundException('Filone non trovato');
+    return row;
+  }
+
+  async requirePost(tenantId: string, id: string): Promise<PostRow> {
+    const row = await this.prisma.socialPost.findFirst({ where: { id, tenantId } });
+    if (!row) throw new NotFoundException('Uscita non trovata');
+    return row;
+  }
+
+  /** Un lavoro alla volta per uscita; un lavoro rimasto appeso (processo riavviato) scade. */
+  assertIdle(post: PostRow): void {
+    if (post.work !== 'idle' && post.leaseUntil && post.leaseUntil.getTime() > Date.now()) {
+      throw new ConflictException('C’è già un lavoro in corso su questa uscita: aspetta che finisca.');
+    }
+  }
+
+  /** Esegue un lavoro breve (sincrono) segnando l'uscita come occupata. */
+  async withWork(post: PostRow, work: string, fn: () => Promise<PostRow>): Promise<PostRow> {
+    this.assertIdle(post);
+    await this.prisma.socialPost.update({ where: { id: post.id }, data: { work, workError: null, leaseUntil: new Date(Date.now() + 5 * 60_000) } });
+    try {
+      const row = await fn();
+      return this.prisma.socialPost.update({ where: { id: row.id }, data: { work: 'idle', leaseUntil: null } });
+    } catch (err) {
+      await this.prisma.socialPost.update({ where: { id: post.id }, data: { work: 'idle', leaseUntil: null, workError: userMessage(err) } }).catch(() => undefined);
+      throw err;
+    }
+  }
+
+  copiesOf(post: Pick<PostRow, 'copies'>): Partial<Record<SocialChannel, SocialCopy>> {
+    const raw = (post.copies ?? {}) as Record<string, unknown>;
+    const out: Partial<Record<SocialChannel, SocialCopy>> = {};
+    for (const c of SocialChannel.options) {
+      const p = SocialCopy.safeParse(raw[c]);
+      if (raw[c] && p.success) out[c] = p.data;
+    }
+    return out;
+  }
+
+  briefOf(s: SeriesRow): SeriesBrief {
+    return { title: s.title, objective: s.objective, audience: s.audience, tone: s.tone, language: s.language };
+  }
+
+  async touchSeries(id: string): Promise<void> {
+    await this.prisma.socialSeries.update({ where: { id }, data: { updatedAt: new Date() } }).catch(() => undefined);
+  }
+
+  async sign(key: string | null | undefined, downloadFilename?: string): Promise<string | null> {
+    if (!key) return null;
+    try {
+      return await this.storage.getSignedUrl(key, { expiresInSec: URL_TTL_SEC, downloadFilename });
+    } catch {
+      return null;
+    }
+  }
+
+  async postView(r: PostRow, series: SeriesRow): Promise<SocialPostView> {
+    const hash = r.master ? masterHash(r.master) : null;
+    const channels = channelsOf(series);
+    const rawVideos = (r.videos ?? {}) as Record<string, { status?: string; key?: string; durationSec?: number; error?: string; of?: string }>;
+    const videos: Partial<Record<SocialFormat, SocialVideoState>> = {};
+    for (const f of formatsForChannels(channels)) {
+      const v = rawVideos[f];
+      videos[f] = {
+        status: (v?.status as SocialVideoState['status']) ?? 'none',
+        url: v?.status === 'ready' ? await this.sign(v.key) : null,
+        durationSec: v?.durationSec ?? null,
+        error: v?.error ?? null,
+        stale: Boolean(v?.status === 'ready' && v.of && hash && v.of !== hash),
+      };
+    }
+    const rawCovers = (r.covers ?? {}) as Record<string, { key?: string; of?: string }>;
+    const covers: SocialPostView['covers'] = {};
+    for (const c of channels) covers[c] = { url: await this.sign(rawCovers[c]?.key) };
+    const copies = this.copiesOf(r);
+    const rawDel = (r.deliveries ?? {}) as Record<string, SocialDelivery>;
+    const deliveries: SocialPostView['deliveries'] = {};
+    for (const c of channels) {
+      const d = rawDel[c];
+      if (d && (d.status === 'sent' || d.status === 'published' || d.status === 'failed')) {
+        deliveries[c] = d;
+        continue;
+      }
+      const v = videos[SOCIAL_CHANNELS[c].format];
+      const ready = r.status === 'APPROVED' && v?.status === 'ready' && !v.stale && Boolean(copies[c]?.text.trim());
+      deliveries[c] = { status: ready ? 'ready' : 'not_ready', at: null, url: null, error: null };
+    }
+    return {
+      id: r.id,
+      seriesId: r.seriesId,
+      title: r.title,
+      angle: r.angle,
+      status: r.status.toLowerCase() as SocialPostView['status'],
+      work: (r.work as SocialPostView['work']) ?? 'idle',
+      workError: r.workError,
+      master: r.master ? SocialMaster.catch(null as never).parse(r.master) : null,
+      copies,
+      audio: r.audioKey ? { url: await this.sign(r.audioKey), durationSec: r.audioSec, stale: Boolean(hash && r.audioOf !== hash) } : null,
+      srtUrl: await this.sign(r.srtKey, 'sottotitoli.srt'),
+      videos,
+      covers,
+      deliveries,
+      approvedAt: r.approvedAt?.toISOString() ?? null,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    };
+  }
+
+  private async seriesView(r: SeriesRow): Promise<SocialSeriesView> {
+    const [count, approved, course] = await Promise.all([
+      this.prisma.socialPost.count({ where: { seriesId: r.id } }),
+      this.prisma.socialPost.count({ where: { seriesId: r.id, status: 'APPROVED' } }),
+      r.sourceCourseId ? this.prisma.course.findFirst({ where: { id: r.sourceCourseId, tenantId: r.tenantId }, select: { title: true } }) : null,
+    ]);
+    return {
+      id: r.id,
+      title: r.title,
+      objective: r.objective,
+      audience: r.audience,
+      tone: r.tone,
+      language: r.language,
+      channels: channelsOf(r),
+      sourceCourseId: r.sourceCourseId,
+      sourceCourseTitle: course?.title ?? null,
+      knowledgeDocIds: z.array(z.string()).catch([]).parse(r.knowledgeDocIds),
+      brandId: r.brandId,
+      postCount: count,
+      approvedCount: approved,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    };
+  }
+
+  private async assertSources(tenantId: string, courseId: string | null, docIds: string[]): Promise<void> {
+    if (courseId) {
+      const c = await this.prisma.course.findFirst({ where: { id: courseId, tenantId }, select: { id: true } });
+      if (!c) throw new BadRequestException('Corso di partenza non trovato');
+    }
+    if (docIds.length) {
+      const n = await this.prisma.knowledgeDoc.count({ where: { id: { in: docIds }, tenantId } });
+      if (n !== new Set(docIds).size) throw new BadRequestException('Uno dei documenti scelti non esiste');
+    }
+  }
+
+  /** Materiale per i prompt: il corso di partenza (struttura e testi) e i documenti scelti. */
+  private async contextOf(tenantId: string, s: SeriesRow, query: string): Promise<string> {
+    const parts: string[] = [];
+    if (s.sourceCourseId) {
+      const course = await this.prisma.course.findFirst({
+        where: { id: s.sourceCourseId, tenantId },
+        select: { title: true, description: true, modules: { orderBy: { position: 'asc' }, select: { title: true, lessons: { orderBy: { position: 'asc' }, select: { title: true, blocks: true } } } } },
+      });
+      if (course) {
+        const lines = [`Corso: ${course.title}`, course.description ?? ''];
+        for (const m of course.modules) {
+          lines.push(`## ${m.title}`);
+          for (const l of m.lessons) lines.push(`### ${l.title}\n${lessonText(l.blocks).slice(0, 1500)}`);
+        }
+        parts.push(lines.filter(Boolean).join('\n'));
+      }
+    }
+    const docIds = z.array(z.string()).catch([]).parse(s.knowledgeDocIds);
+    if (docIds.length || s.sourceCourseId) {
+      try {
+        const found = await this.retrieval.retrieve({ tenantId, courseId: s.sourceCourseId ?? undefined, text: query || s.title, documentIds: docIds.length ? docIds : undefined, topK: 8 });
+        const ctx = formatContext(found.chunks);
+        if (ctx) parts.unshift(ctx);
+      } catch (err) {
+        this.logger.warn(`Materiale del filone ${s.id} non recuperato: ${userMessage(err)}`);
+      }
+    }
+    return parts.join('\n\n').slice(0, MAX_CONTEXT_CHARS);
+  }
+
+  private async callLlm(tenantId: string, source: string, system: string, user: string, schema: object, maxTokens: number, temperature: number): Promise<string> {
+    const result = await this.llm.generate({ system, messages: [{ role: 'user', content: user }], schema: schema as Record<string, unknown>, temperature, maxTokens });
+    for (const unit of ['INPUT_TOKENS', 'OUTPUT_TOKENS'] as const) {
+      void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_LLM', model: result.model, unit, quantity: unit === 'INPUT_TOKENS' ? result.usage.inputTokens : result.usage.outputTokens, source });
+    }
+    return result.text;
+  }
+
+  /** Cancella i file privati di un'uscita (best effort). */
+  private async removeFiles(p: PostRow): Promise<void> {
+    const keys = [
+      p.audioKey,
+      p.srtKey,
+      ...Object.values((p.videos ?? {}) as Record<string, { key?: string }>).map((v) => v?.key),
+      ...Object.values((p.covers ?? {}) as Record<string, { key?: string }>).map((v) => v?.key),
+      ...Object.values((p.illustrations ?? {}) as Record<string, string>),
+    ].filter((k): k is string => typeof k === 'string' && k.length > 0);
+    for (const k of keys) await this.storage.deleteObject(k).catch(() => undefined);
+  }
+}
+
+/** Testo leggibile dei blocchi di una lezione (per il materiale dei prompt). */
+function lessonText(blocks: unknown): string {
+  const out: string[] = [];
+  const visit = (n: unknown): void => {
+    if (Array.isArray(n)) return n.forEach(visit);
+    if (!n || typeof n !== 'object') return;
+    const o = n as Record<string, unknown>;
+    if (typeof o.html === 'string') out.push(o.html.replace(/<[^>]+>/g, ' '));
+    for (const [k, v] of Object.entries(o)) if (k !== 'html' && k !== 'storageKey') visit(v);
+  };
+  visit(blocks);
+  return out.join(' ').replace(/\s+/g, ' ').trim();
+}
