@@ -7,7 +7,7 @@ import { ChapterTimeline } from '@/components/courses/chapter-timeline';
 import { StudioScripts } from '@/components/courses/slide-studio';
 import { SlidePipeline } from '@/components/courses/slide-video-dialog';
 import { VideoDirector } from '@/components/courses/video-director';
-import { SubSections, type ResourceTabId, type SubSection } from '@/components/resource/resource-ui';
+import { AwaitingYou, SubSections, type ResourceTabId, type SubSection } from '@/components/resource/resource-ui';
 import { useSlideChanges, useSlideClips, useSlideImport, useSlideLesson, useSlideScripts } from '@/lib/api/hooks';
 
 /**
@@ -137,8 +137,33 @@ export function AvatarOverview({
       cta: 'Guarda l’anteprima',
     },
   ];
+  const waiting = sdoc && sdoc.status !== 'approved' ? 'scripts' : sdoc && !cdoc ? 'clips' : null;
   return (
     <div className="space-y-4">
+      {waiting === 'scripts' && (
+        <AwaitingYou
+          title="I copioni aspettano la tua approvazione"
+          action={
+            <Button size="lg" onClick={() => onGo('content', 'scripts')}>
+              Rivedi e approva i copioni
+            </Button>
+          }
+        >
+          Finché non li approvi non parte nessuna clip e non si usano crediti.
+        </AwaitingYou>
+      )}
+      {waiting === 'clips' && (
+        <AwaitingYou
+          title="Copioni approvati: manca l’avvio delle clip"
+          action={
+            <Button size="lg" onClick={() => onGo('content', 'clips')}>
+              Scegli l’avatar e genera le clip
+            </Button>
+          }
+        >
+          Le clip partono solo quando le avvii tu.
+        </AwaitingYou>
+      )}
       <Card>
         <CardContent className="space-y-1 p-2">
           <p className="px-3 pb-1 pt-2 text-sm text-muted-foreground">

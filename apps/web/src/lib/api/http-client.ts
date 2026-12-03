@@ -187,6 +187,9 @@ export class HttpApiClient implements ApiClient {
   addLesson(courseId: string, moduleId: string, input: { title: string }) {
     return this.request<LessonView>(`/courses/${courseId}/modules/${moduleId}/lessons`, { method: 'POST', body: JSON.stringify(input) });
   }
+  reorderStructure(courseId: string, modules: Array<{ id: string; lessonIds: string[] }>) {
+    return this.request<ModuleView[]>(`/courses/${courseId}/structure/order`, { method: 'PUT', body: JSON.stringify({ modules }) });
+  }
   async deleteModule(courseId: string, moduleId: string) {
     await this.request(`/courses/${courseId}/modules/${moduleId}`, { method: 'DELETE' });
   }

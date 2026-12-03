@@ -14,11 +14,13 @@ import {
   heygenEngineSupports,
 } from '@scorm/contracts';
 import { cn } from '@/lib/cn';
+import { useUnsavedGuard } from '@/lib/unsaved';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
+import { AwaitingYou } from '@/components/resource/resource-ui';
 import { AiWorking, AiWorkingInline } from '@/components/courses/ai-working';
 import { VideoDirector } from '@/components/courses/video-director';
 import type {
@@ -483,6 +485,7 @@ function StepScripts({
     ? JSON.stringify(draft.map((d) => [d.index, d.script, d.skip])) !==
       JSON.stringify(doc.slides.map((d) => [d.index, d.script, d.skip]))
     : false;
+  useUnsavedGuard(dirty && !approved);
   const readyCourse = (library ? [] : courseDocs.data ?? []).filter((d) => d.status === 'READY');
   const readyGlobal = (globalDocs.data ?? []).filter((d) => d.status === 'READY');
   const realSlides = draft.filter((d) => !d.extra);
@@ -616,6 +619,11 @@ function StepScripts({
       )}
       {doc && (
         <>
+          {!approved && !locked && (
+            <AwaitingYou title="Rivedi i copioni e approvali per passare alle clip">
+              Le clip con l’avatar (a pagamento) partono solo dopo la tua approvazione. Quando i testi vanno bene, premi <strong>«Approva i copioni»</strong> in fondo alla pagina.
+            </AwaitingYou>
+          )}
           <p className="text-xs text-muted-foreground">
             {draft.filter((d) => !d.skip).length} slide incluse · {totalWords} parole · circa {fmtMin(totalSec)} di parlato.
             {doc.knowledgeNames?.length ? ` Knowledge usata: ${doc.knowledgeNames.join(', ')}.` : ''}
@@ -723,7 +731,7 @@ function StepScripts({
           )}
 
           {!locked && (
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className={cn('flex flex-wrap justify-end gap-2', !approved && 'sticky bottom-0 z-10 -mx-1 border-t bg-background/95 px-1 py-3 backdrop-blur')}>
               {approved ? (
                 <Button variant="outline" onClick={() => handleSave(false)} disabled={save.isPending}>
                   Riapri la revisione
@@ -737,7 +745,7 @@ function StepScripts({
                     Salva bozza
                   </Button>
                   <Button onClick={() => handleSave(true)} disabled={save.isPending}>
-                    <Check className="size-4" /> Approva i copioni
+                    <Check className="size-4" /> Approva i copioni e continua
                   </Button>
                 </>
               )}
@@ -1107,6 +1115,9 @@ const avatars = useVideoAvatars(courseId, !started, { source });
       )}
       {!started && (
         <div className="space-y-4">
+          <AwaitingYou title="Scegli l’avatar e avvia le clip">
+            I copioni sono approvati. Le clip partono solo quando premi <strong>«Genera le clip»</strong> in fondo a questo passo: è il momento in cui vengono usati i crediti.
+          </AwaitingYou>
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">Avatar</p>

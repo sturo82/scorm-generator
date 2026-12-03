@@ -585,6 +585,8 @@ export interface ApiClient {
   generateAssessment(courseId: string, input: { scope: 'intermediate' | 'final'; moduleId?: string; focus?: string }): Promise<JobRef>;
   addModule(courseId: string, input: { title: string; summary?: string }): Promise<ModuleView>;
   addLesson(courseId: string, moduleId: string, input: { title: string }): Promise<LessonView>;
+  /** Riordina moduli e lezioni: ogni modulo con le sue lezioni nel nuovo ordine. */
+  reorderStructure(courseId: string, modules: Array<{ id: string; lessonIds: string[] }>): Promise<ModuleView[]>;
   deleteModule(courseId: string, moduleId: string): Promise<void>;
   deleteLesson(courseId: string, moduleId: string, lessonId: string): Promise<void>;
   /** Materializza l'outline generato dall'AI in moduli/lezioni (idempotente). */

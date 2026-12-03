@@ -1,8 +1,9 @@
 'use client';
 import * as React from 'react';
-import { Eye, FileText, Layers, Palette, Rocket, type LucideIcon } from 'lucide-react';
+import { Eye, FileText, Hand, Layers, Palette, Rocket, type LucideIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
+import { useGuardedChange } from '@/lib/unsaved';
 
 /**
  * Schede comuni a ogni risorsa (corso, video con avatar, podcast): stesso nome, stessa icona,
@@ -39,6 +40,7 @@ export function ResourceTabs<T extends ResourceTabId>({
   label: string;
 }) {
   const listRef = React.useRef<HTMLDivElement>(null);
+  const guarded = useGuardedChange(onChange);
   // Frecce, Home e End spostano la selezione (pattern WAI-ARIA tabs, attivazione automatica).
   function onKeyDown(e: React.KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === value);
@@ -49,7 +51,7 @@ export function ResourceTabs<T extends ResourceTabId>({
     else if (e.key === 'End') next = tabs.length - 1;
     if (next < 0) return;
     e.preventDefault();
-    onChange(tabs[next]!.id);
+    guarded(tabs[next]!.id);
     listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   }
   return (
@@ -64,7 +66,7 @@ export function ResourceTabs<T extends ResourceTabId>({
             id={`tab-${t.id}`}
             aria-selected={value === t.id}
             tabIndex={value === t.id ? 0 : -1}
-            onClick={() => onChange(t.id)}
+            onClick={() => guarded(t.id)}
             className={cn(
               'flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               value === t.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
@@ -197,6 +199,7 @@ export function SubSections({
   onChange: (id: string) => void;
   label: string;
 }) {
+  const guarded = useGuardedChange(onChange);
   const current = sections.find((s) => s.id === value) ?? sections[0];
   if (!current) return null;
   return (
@@ -208,7 +211,7 @@ export function SubSections({
             <button
               key={sec.id}
               type="button"
-              onClick={() => onChange(sec.id)}
+              onClick={() => guarded(sec.id)}
               aria-current={active ? 'true' : undefined}
               className={cn(
                 'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:whitespace-normal',
@@ -231,6 +234,49 @@ export function SubSections({
         </header>
         {current.render()}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Avviso «il processo è fermo e aspetta te»: dice che cosa è in pausa, che cosa succede se
+ * confermi e dà un unico pulsante ben visibile. Si usa ogni volta che un passo richiede il via
+ * dell'utente (approvare i copioni, confermare la struttura, avviare le clip a pagamento).
+ */
+export function AwaitingYou({
+  title,
+  children,
+  action,
+  className,
+  sticky = false,
+}: {
+  title: string;
+  children?: React.ReactNode;
+  /** Il pulsante che conferma e fa ripartire il processo. */
+  action?: React.ReactNode;
+  className?: string;
+  /** Resta visibile in alto mentre scorri una pagina lunga. */
+  sticky?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex flex-col gap-3 rounded-xl border-2 border-amber-400/70 bg-amber-50 p-4 text-amber-950 dark:border-amber-400/50 dark:bg-amber-400/10 dark:text-amber-100 sm:flex-row sm:items-center',
+        sticky && 'sticky top-[76px] z-20 shadow-float',
+        className,
+      )}
+    >
+      <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-amber-400/30" aria-hidden>
+        <span className="absolute inset-0 rounded-full bg-amber-400/40 motion-safe:animate-ping" />
+        <Hand className="relative size-5" />
+      </span>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">In pausa · serve la tua conferma</p>
+        <p className="text-base font-semibold leading-snug">{title}</p>
+        {children && <div className="text-sm text-amber-900/90 dark:text-amber-100/90">{children}</div>}
+      </div>
+      {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }

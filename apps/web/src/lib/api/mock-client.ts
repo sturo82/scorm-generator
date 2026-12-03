@@ -389,6 +389,19 @@ export class MockApiClient implements ApiClient {
     mod.lessons.push(l);
     return l;
   }
+  async reorderStructure(courseId: string, order: Array<{ id: string; lessonIds: string[] }>) {
+    await delay();
+    const list = this.modules[courseId] ?? [];
+    this.modules[courseId] = order
+      .map((o, mi) => {
+        const m = list.find((x) => x.id === o.id);
+        if (!m) return null;
+        const lessons = o.lessonIds.map((lid) => m.lessons.find((l) => l.id === lid)).filter((l): l is LessonView => Boolean(l)).map((l, li) => ({ ...l, position: li }));
+        return { ...m, position: mi, lessons };
+      })
+      .filter((m): m is ModuleView => Boolean(m));
+    return this.modules[courseId]!;
+  }
   async deleteModule(courseId: string, moduleId: string) {
     await delay();
     const list = this.modules[courseId] ?? [];

@@ -294,6 +294,31 @@ export function useAddLesson(courseId: string) {
   });
 }
 
+export function useReorderStructure(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (modules: Array<{ id: string; lessonIds: string[] }>) => api.reorderStructure(courseId, modules),
+    // Aggiornamento ottimistico: l'elenco cambia subito, poi si riallinea con il server.
+    onMutate: async (modules) => {
+      await qc.cancelQueries({ queryKey: qk.modules(courseId) });
+      const prev = qc.getQueryData<import('./types').ModuleView[]>(qk.modules(courseId));
+      if (prev) {
+        qc.setQueryData<import('./types').ModuleView[]>(
+          qk.modules(courseId),
+          modules.map((o, mi) => {
+            const m = prev.find((x) => x.id === o.id)!;
+            return { ...m, position: mi, lessons: o.lessonIds.map((id, li) => ({ ...m.lessons.find((l) => l.id === id)!, position: li })) };
+          }),
+        );
+      }
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(qk.modules(courseId), ctx.prev);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.modules(courseId) }),
+  });
+}
 export function useDeleteModule(courseId: string) {
   const qc = useQueryClient();
   return useMutation({

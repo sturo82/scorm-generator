@@ -18,12 +18,14 @@ import {
   Block,
   Question,
   MoveCourse,
+  ReorderStructure,
   LessonFormat,
   type Brief as BriefType,
   type BriefDraft as BriefDraftType,
   type Block as BlockType,
   type Question as QuestionType,
   type MoveCourse as MoveCourseType,
+  type ReorderStructure as ReorderStructureType,
 } from '@scorm/contracts';
 import { z } from 'zod';
 import { CurrentContext, type AuthContext } from '../auth/auth-context.js';
@@ -188,6 +190,16 @@ export class CoursesController {
     return this.modules.materializeOutline(ctx.tenant.tenantId, id);
   }
 
+  /** Riordina moduli e lezioni (drag&drop dell'editor). */
+  @Put(':id/structure/order')
+  @Roles('EDITOR')
+  reorderStructure(
+    @CurrentContext() ctx: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(ReorderStructure)) body: ReorderStructureType,
+  ) {
+    return this.modules.reorderStructure(ctx.tenant.tenantId, id, body.modules);
+  }
   @Delete(':id/modules/:moduleId')
   @Roles('EDITOR')
   removeModule(

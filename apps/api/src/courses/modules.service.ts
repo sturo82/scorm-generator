@@ -202,6 +202,69 @@ export class ModulesService {
   }
 
   /**
+   * Riordina moduli e lezioni (drag&drop). `order` elenca TUTTI i moduli del corso nel nuovo
+   * ordine, ciascuno con TUTTE le sue lezioni nel nuovo ordine: non si spostano lezioni da un
+   * modulo all'altro né si perdono elementi. Allinea anche l'outline salvato (match per titolo)
+   * così una successiva riconciliazione non annulla l'ordine scelto.
+   */
+  async reorderStructure(
+    tenantId: string,
+    courseId: string,
+    order: Array<{ id: string; lessonIds: string[] }>,
+  ) {
+    const course = await this.requireCourse(tenantId, courseId);
+    const modules = await this.prisma.module.findMany({
+      where: { courseId },
+      include: { lessons: { select: { id: true, title: true } } },
+    });
+    const same = (a: string[], b: string[]) =>
+      a.length === b.length && new Set(a).size === a.length && b.every((x) => a.includes(x));
+    if (!same(order.map((m) => m.id), modules.map((m) => m.id))) {
+      throw new BadRequestException('L\'elenco dei moduli non corrisponde a quello del corso');
+    }
+    for (const o of order) {
+      const m = modules.find((x) => x.id === o.id)!;
+      if (!same(o.lessonIds, m.lessons.map((l) => l.id))) {
+        throw new BadRequestException(`Le lezioni del modulo «${m.title}» non corrispondono`);
+      }
+    }
+    await this.prisma.$transaction(async (tx) => {
+      for (const [mi, o] of order.entries()) {
+        await tx.module.update({ where: { id: o.id }, data: { position: mi } });
+        for (const [li, lessonId] of o.lessonIds.entries()) {
+          await tx.lesson.update({ where: { id: lessonId }, data: { position: li } });
+        }
+      }
+      // Outline salvato: stesso ordine (best effort, per titolo normalizzato).
+      const parsed = course.outline ? CourseOutline.safeParse(course.outline) : null;
+      if (parsed?.success) {
+        const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+        const byTitle = new Map(parsed.data.modules.map((m) => [norm(m.title), m]));
+        const next: typeof parsed.data.modules = [];
+        for (const o of order) {
+          const dbm = modules.find((x) => x.id === o.id)!;
+          const om = byTitle.get(norm(dbm.title));
+          if (!om) continue;
+          const lessons = new Map(om.lessons.map((l) => [norm(l.title), l]));
+          const sorted = o.lessonIds
+            .map((id) => lessons.get(norm(dbm.lessons.find((l) => l.id === id)!.title)))
+            .filter((l): l is NonNullable<typeof l> => Boolean(l));
+          const rest = om.lessons.filter((l) => !sorted.includes(l));
+          next.push({ ...om, lessons: [...sorted, ...rest] });
+        }
+        const rest = parsed.data.modules.filter((m) => !next.includes(m) && !next.some((n) => norm(n.title) === norm(m.title)));
+        if (next.length > 0) {
+          await tx.course.update({
+            where: { id: courseId },
+            data: { outline: { ...parsed.data, modules: [...next, ...rest] } as object },
+          });
+        }
+      }
+    });
+    return this.listModules(tenantId, courseId);
+  }
+
+  /**
    * Materializza l'outline (generato dall'AI) nelle entità Module/Lesson,
    * RICONCILIANDO la struttura con l'outline corrente (Requisito 4.1 -> 4.2):
    *  - crea moduli/lezioni presenti nell'outline ma non ancora nel DB;

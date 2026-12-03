@@ -16,6 +16,8 @@ import { useToast } from '@/components/ui/toast';
 import { useBrands, useKnowledge, useUploadKnowledge } from '@/lib/api/hooks';
 import { getApiClient } from '@/lib/api/client';
 import { cn } from '@/lib/cn';
+import { useUnsavedGuard } from '@/lib/unsaved';
+import { SaveState } from '@/components/ui/save-state';
 import type { KnowledgeDocView } from '@/lib/api/types';
 
 interface BriefWizardProps {
@@ -78,6 +80,7 @@ export function BriefWizard({ courseId, initial, defaultTitle, defaultLanguage, 
       format: initial?.format ?? (initial?.videoFirst ? 'video_first' : 'completo'),
     },
   });
+  useUnsavedGuard(page && form.formState.isDirty);
 
   const { register, handleSubmit, watch, setValue, formState, trigger } = form;
   const objectives = watch('learningObjectives');
@@ -175,7 +178,12 @@ export function BriefWizard({ courseId, initial, defaultTitle, defaultLanguage, 
           ))}
         </ol>}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+        <form
+          onSubmit={handleSubmit(async (v) => {
+            await onSubmit(v);
+            // Salvato: il form diventa il nuovo punto di partenza (niente «non salvato» residuo).
+            if (page) form.reset(v);
+          })} className="flex flex-col gap-5">
           {show(0) && (
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2 sm:col-span-2">
@@ -479,9 +487,12 @@ export function BriefWizard({ courseId, initial, defaultTitle, defaultLanguage, 
                 Avanti
               </Button>
             ) : (
+              <>
+                {page && <SaveState dirty={form.formState.isDirty} saving={saving} className="mr-auto" />}
               <Button key="submit" type="submit" disabled={saving}>
                 {saving ? 'Salvataggio…' : page ? 'Salva impostazioni' : 'Salva brief'}
               </Button>
+              </>
             )}
           </div>
         </form>

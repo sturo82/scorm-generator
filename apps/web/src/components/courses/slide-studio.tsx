@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
+import { useUnsavedGuard } from '@/lib/unsaved';
+import { SaveState } from '@/components/ui/save-state';
 import {
   useApplySlideChanges,
   useFitSlideScript,
@@ -121,6 +123,7 @@ export function StudioScripts({
   const clipsView = clips.data && 'clips' in clips.data ? clips.data : null;
   const [draft, setDraft] = React.useState<SlideScriptEntry[]>([]);
   const [dirty, setDirty] = React.useState(false);
+  useUnsavedGuard(dirty);
   const [playing, setPlaying] = React.useState<number | null>(null);
 
   React.useEffect(() => {
@@ -177,9 +180,12 @@ export function StudioScripts({
               : 'Modifica il testo che l\u2019avatar pronuncia. Salvando, solo le clip cambiate vengono rigenerate quando premi «Applica modifiche».'}
           </p>
         </div>
-        <Button onClick={() => void onSave()} disabled={!dirty || save.isPending}>
-          {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Salva i copioni
-        </Button>
+        <div className="flex items-center gap-3">
+          <SaveState dirty={dirty} saving={save.isPending} />
+          <Button onClick={() => void onSave()} disabled={!dirty || save.isPending}>
+            {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Salva i copioni
+          </Button>
+        </div>
       </div>
       <ul className="space-y-3">
         {draft.map((d) => {

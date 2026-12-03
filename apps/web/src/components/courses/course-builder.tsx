@@ -2,9 +2,10 @@
 
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { SortableItem, SortableList } from '@/components/courses/sortable';
 import { CreditsTag } from '@/components/app/credits-tag';
 import { CourseEstimate } from '@/components/app/course-estimate';
-import { Loader2, Plus, Sparkles, Wand2, Trash2, Pencil, Image as ImageIcon, Volume2, Video, Captions, Search, Check, ChevronRight, Eye, UserRound, Film, Clapperboard } from 'lucide-react';
+import { Loader2, Plus, Sparkles, Wand2, Trash2, Pencil, Image as ImageIcon, Volume2, Video, Captions, Search, Check, ChevronRight, Eye, UserRound, Film, Clapperboard, GripVertical } from 'lucide-react';
 import type { Block } from '@scorm/contracts';
 import {
   DEFAULT_HEYGEN_ENGINE,
@@ -33,6 +34,7 @@ import {
   useAddModule,
   useAddLesson,
   useDeleteModule,
+  useReorderStructure,
   useDeleteLesson,
   useGenerateOutline,
   useGenerateLessonContent,
@@ -95,6 +97,7 @@ export function CourseBuilder({
   const modules = useModules(courseId);
   const estimate = useExistingCourseEstimate(courseId);
   const addModule = useAddModule(courseId);
+  const reorder = useReorderStructure(courseId);
   const genOutline = useGenerateOutline(courseId);
   const qc = useQueryClient();
   const toast = useToast();
@@ -121,6 +124,20 @@ export function CourseBuilder({
   }, [outlineJob.data?.status]);
 
   const hasStructure = (modules.data?.length ?? 0) > 0;
+  function saveOrder(next: Array<{ id: string; lessonIds: string[] }>) {
+    reorder.mutate(next, {
+      onSuccess: () => toast.show('Ordine aggiornato', 'success'),
+      onError: () => toast.show('Riordino non riuscito: ho ripristinato l’ordine precedente', 'error'),
+    });
+  }
+  const orderOf = () => (modules.data ?? []).map((m) => ({ id: m.id, lessonIds: m.lessons.map((l) => l.id) }));
+  function reorderModules(ids: string[]) {
+    const cur = orderOf();
+    saveOrder(ids.map((id) => cur.find((m) => m.id === id)!));
+  }
+  function reorderLessons(moduleId: string, lessonIds: string[]) {
+    saveOrder(orderOf().map((m) => (m.id === moduleId ? { ...m, lessonIds } : m)));
+  }
   const generatingStructure = Boolean(outlineJobId);
 
   async function handleGenerateStructure() {
@@ -186,20 +203,28 @@ export function CourseBuilder({
         {/* La struttura compare solo quando esiste */}
         {hasStructure && (
           <div>
-            <h3 className="mb-3 text-lg font-semibold">Struttura del corso</h3>
-            <div className="space-y-3">
-              {modules.data?.map((m, i) => (
-                <ModuleCard
-                  key={m.id}
-                  courseId={courseId}
-                  module={m}
-                  moduleIndex={i}
-                  editableLessons
-                  open={openStructModuleId === m.id}
-                  onToggle={() => setOpenStructModuleId((cur) => (cur === m.id ? null : m.id))}
-                />
-              ))}
-            </div>
+            <h3 className="text-lg font-semibold">Struttura del corso</h3>
+            <p className="mb-3 text-sm text-muted-foreground">Trascina <GripVertical className="inline size-3.5 align-text-bottom" aria-hidden /> per cambiare l’ordine di moduli e lezioni.</p>
+            <SortableList ids={(modules.data ?? []).map((m) => m.id)} onReorder={reorderModules}>
+              <div className="space-y-3">
+                {modules.data?.map((m, i) => (
+                  <SortableItem key={m.id} id={m.id} label={m.title}>
+                    {(handle) => (
+                      <ModuleCard
+                        courseId={courseId}
+                        module={m}
+                        moduleIndex={i}
+                        editableLessons
+                        dragHandle={handle}
+                        onReorderLessons={(ids) => reorderLessons(m.id, ids)}
+                        open={openStructModuleId === m.id}
+                        onToggle={() => setOpenStructModuleId((cur) => (cur === m.id ? null : m.id))}
+                      />
+                    )}
+                  </SortableItem>
+                ))}
+              </div>
+            </SortableList>
           </div>
         )}
 
@@ -660,8 +685,11 @@ function AssessmentManager({
 
         <div className="space-y-2 border-t pt-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Genera un test
+            {readyCount > 0 ? 'Oppure genera un test alla volta' : 'Genera un test'}
           </p>
+          {readyCount === 0 && pendingCount > 0 && modules.length > 0 && (
+            <p className="text-xs text-muted-foreground">I pulsanti si attivano quando le lezioni del modulo hanno i contenuti: generali dalla parte «Lezioni».</p>
+          )}
           <div className="flex flex-wrap gap-2">
             {modules.map((m) => {
               const exists = modulesWithIntermediate.has(m.id);
@@ -689,6 +717,7 @@ function AssessmentManager({
             })}
             <Button
               size="sm"
+              variant="outline"
               disabled={generating || hasFinal || !finalReady}
               onClick={() => handleGenerate('final')}
               title={
@@ -719,9 +748,15 @@ function ModuleCard({
   open = false,
   onToggle,
   focusLessonId,
+  dragHandle,
+  onReorderLessons,
 }: {
   courseId: string;
   module: ModuleView;
+  /** Maniglia di trascinamento del modulo (modalità struttura). */
+  dragHandle?: React.ReactNode;
+  /** Nuovo ordine delle lezioni del modulo (modalità struttura). */
+  onReorderLessons?: (lessonIds: string[]) => void;
   /** Lezione da aprire e portare in vista. */
   focusLessonId?: string;
   moduleIndex?: number;
@@ -776,6 +811,7 @@ function ModuleCard({
     <Card className="overflow-hidden">
       {/* Riga header del modulo: cliccabile per espandere/comprimere. */}
       <div className="flex items-center gap-2 px-4 py-3">
+        {dragHandle}
         <button
           type="button"
           onClick={onToggle}
@@ -804,19 +840,43 @@ function ModuleCard({
 
       {open && (
         <CardContent className="space-y-2 border-t bg-muted/20 pt-3">
-          {module.lessons.map((l, li) => (
-            <LessonCard
-              key={l.id}
-              courseId={courseId}
-              moduleId={module.id}
-              lesson={l}
-              lessonIndex={li}
-              editableLessons={editableLessons}
-              batchActive={batchActive}
-              open={openLessonId === l.id}
-              onToggle={() => setOpenLessonId((cur) => (cur === l.id ? null : l.id))}
-            />
-          ))}
+          {editableLessons && onReorderLessons ? (
+            <SortableList ids={module.lessons.map((l) => l.id)} onReorder={onReorderLessons}>
+              <div className="space-y-2">
+                {module.lessons.map((l, li) => (
+                  <SortableItem key={l.id} id={l.id} label={l.title}>
+                    {(handle) => (
+                      <LessonCard
+                        courseId={courseId}
+                        moduleId={module.id}
+                        lesson={l}
+                        lessonIndex={li}
+                        editableLessons={editableLessons}
+                        dragHandle={handle}
+                        batchActive={batchActive}
+                        open={openLessonId === l.id}
+                        onToggle={() => setOpenLessonId((cur) => (cur === l.id ? null : l.id))}
+                      />
+                    )}
+                  </SortableItem>
+                ))}
+              </div>
+            </SortableList>
+          ) : (
+            module.lessons.map((l, li) => (
+              <LessonCard
+                key={l.id}
+                courseId={courseId}
+                moduleId={module.id}
+                lesson={l}
+                lessonIndex={li}
+                editableLessons={editableLessons}
+                batchActive={batchActive}
+                open={openLessonId === l.id}
+                onToggle={() => setOpenLessonId((cur) => (cur === l.id ? null : l.id))}
+              />
+            ))
+          )}
           {editableLessons && (
             <form onSubmit={handleAddLesson} className="flex gap-2 pt-1">
               <Input
@@ -854,10 +914,13 @@ function LessonCard({
   batchActive = false,
   open = false,
   onToggle,
+  dragHandle,
 }: {
   courseId: string;
   moduleId: string;
   lesson: LessonView;
+  /** Maniglia di trascinamento (modalità struttura). */
+  dragHandle?: React.ReactNode;
   lessonIndex?: number;
   editableLessons?: boolean;
   /** True mentre il job batch "genera tutti" è in corso sul corso. */
@@ -1113,8 +1176,9 @@ function LessonCard({
   // modificabile qui; aggiorna i flag derivati lato server.
   if (editableLessons) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-2 py-2 pr-4">
         <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+          {dragHandle}
           <span className="truncate">{lesson.title}</span>
           {lesson.contentStale && (
             <span

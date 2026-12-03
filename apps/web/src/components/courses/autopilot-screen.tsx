@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { SlideVideoDialog } from '@/components/courses/slide-video-dialog';
 import { StudioScripts } from '@/components/courses/slide-studio';
+import { AwaitingYou } from '@/components/resource/resource-ui';
 import { useCourse } from '@/lib/api/hooks';
 import { wizardLandingKey } from '@/lib/wizard-landing';
 import { CourseBudget } from '@/components/app/course-budget';
@@ -254,6 +255,21 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
 
   return (
     <div className="space-y-6">
+      {view.status === 'paused' && (
+        <AwaitingYou
+          sticky
+          title={slidesMode ? 'Rivedi i copioni e conferma per avviare le clip con l’avatar' : 'Controlla la struttura e conferma per scrivere le lezioni'}
+          action={
+            <Button size="lg" onClick={() => void run(() => actions.resume.mutateAsync(), 'Generazione ripresa')} disabled={actions.resume.isPending}>
+              <Check className="size-4" /> {slidesMode ? 'Conferma e genera le clip' : 'Conferma e continua'}
+            </Button>
+          }
+        >
+          {slidesMode
+            ? 'Finché non confermi non parte nulla e non spendi crediti. Dopo la conferma l’avatar registra le clip: è la parte che costa di più.'
+            : 'Puoi modificare moduli e lezioni qui sotto. Finché non confermi, la generazione resta ferma.'}
+        </AwaitingYou>
+      )}
       <Card className="relative overflow-hidden">
         {/* Aurora: un gradiente dei colori del brand che si sposta lentamente, solo mentre lavora. */}
         {running && (
@@ -273,7 +289,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
                     <PartyPopper className="size-5 text-primary motion-safe:animate-pop-in" /> {libraryImportId ? 'Il video è pronto' : 'Il corso è pronto'}
                   </>
                 ) : view.status === 'paused' ? (
-                  slidesMode ? 'Copioni pronti: rivedili' : 'Struttura pronta: rivedila'
+                  slidesMode ? 'Copioni pronti: aspetto la tua conferma' : 'Struttura pronta: aspetto la tua conferma'
                 ) : view.status === 'failed' ? (
                   <>
                     <XCircle className="size-5 text-destructive" /> Generazione interrotta
@@ -406,11 +422,6 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
             {view.status === 'paused' && slidesMode && !fromVideo && (
               <Button variant="outline" onClick={() => setReviewOpen(true)}>
                 Rivedi i copioni
-              </Button>
-            )}
-            {view.status === 'paused' && (
-              <Button onClick={() => void run(() => actions.resume.mutateAsync(), 'Generazione ripresa')} disabled={actions.resume.isPending}>
-                {slidesMode ? 'Continua con i video' : 'Continua con i contenuti'}
               </Button>
             )}
             {view.errorCode === 'insufficient_credits' && (

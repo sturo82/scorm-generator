@@ -52,3 +52,11 @@ export const FolderView = z.object({
   courseCount: z.number().int().nonnegative(),
 });
 export type FolderView = z.infer<typeof FolderView>;
+
+/** Riordino di moduli e lezioni: ogni modulo con le sue lezioni, nel nuovo ordine. */
+export const ReorderStructure = z.object({
+  modules: z
+    .array(z.object({ id: z.string().min(1), lessonIds: z.array(z.string().min(1)) }))
+    .min(1),
+});
+export type ReorderStructure = z.infer<typeof ReorderStructure>;

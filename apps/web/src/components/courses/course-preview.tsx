@@ -20,7 +20,7 @@ import {
   type RenderContext,
 } from '@scorm/contracts/render-core';
 import { resolveLessonLayout } from '@scorm/contracts';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, Monitor, Smartphone, Tablet } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditorialStatusBadge } from '@/components/status-badge';
 import { BlockRenderer } from '@/components/courses/block-renderer';
@@ -97,13 +97,50 @@ function toBrand(b: BrandView): Brand {
  * (colori/logo/accenti del brand primario), fruizione a CONCETTI con 3 modalità
  * (slide/scorrimento/ibrido). È la vista da controllare prima dell'export.
  */
+type DeviceId = 'desktop' | 'tablet' | 'mobile';
+const DEVICES: Record<DeviceId, { label: string; width: string; icon: React.ComponentType<{ className?: string }> }> = {
+  desktop: { label: 'Computer', width: '100%', icon: Monitor },
+  tablet: { label: 'Tablet', width: '820px', icon: Tablet },
+  mobile: { label: 'Telefono', width: '390px', icon: Smartphone },
+};
+
+/** Selettore della larghezza dell'anteprima: come appare il corso su computer, tablet e telefono. */
+function DeviceSwitcher({ value, onChange }: { value: DeviceId; onChange: (d: DeviceId) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-xs text-muted-foreground">
+        Anteprima di come lo vede chi segue il corso. Cambia la larghezza per provare tablet e telefono.
+      </p>
+      <div role="group" aria-label="Dispositivo dell’anteprima" className="inline-flex shrink-0 rounded-lg border bg-muted/30 p-0.5">
+        {(Object.keys(DEVICES) as DeviceId[]).map((id) => {
+          const d = DEVICES[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={value === id}
+              onClick={() => onChange(id)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                value === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <d.icon className="size-4" aria-hidden /> <span className="hidden sm:inline">{d.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function CoursePreview({ courseId }: { courseId: string }) {
   const modules = useModules(courseId);
   const assessments = useAssessments(courseId);
   const course = useCourse(courseId);
   const brand = useBrand(course.data?.primaryBrandId ?? '');
   const motion = course.data?.interactionStyle === 'lively' ? 'lively' : 'sober';
-  const navPosition: 'side' | 'top' = course.data?.navPosition === 'top' ? 'top' : 'side';
+  const courseNavPosition: 'side' | 'top' = course.data?.navPosition === 'top' ? 'top' : 'side';
   const [view, setView] = React.useState<ViewMode>('slide');
 
   const theme = React.useMemo(
@@ -158,6 +195,7 @@ export function CoursePreview({ courseId }: { courseId: string }) {
     return out;
   }, [modules.data, assessments.data, course.data?.id, course.data?.title]);
   const [stepIdx, setStepIdx] = React.useState(0);
+  const [device, setDevice] = React.useState<DeviceId>('desktop');
 
   if (modules.isLoading) return <Skeleton className="h-64 w-full" />;
   if (!modules.data || modules.data.length === 0) {
@@ -168,11 +206,16 @@ export function CoursePreview({ courseId }: { courseId: string }) {
     );
   }
 
+  // Su tablet e telefono l'indice passa sopra il contenuto, come nel corso vero.
+  const navPosition: 'side' | 'top' = device === 'desktop' ? courseNavPosition : 'top';
   const current = Math.min(stepIdx, Math.max(0, steps.length - 1));
   const step = steps[current];
   const totalBlocks = steps.reduce((a, s) => a + (s.kind === 'lesson' ? s.lesson.blocks.length : 0), 0);
 
   return (
+    <div className="space-y-3">
+      <DeviceSwitcher value={device} onChange={setDevice} />
+      <div className="mx-auto w-full transition-[max-width] duration-300" style={{ maxWidth: DEVICES[device].width }}>
     <div
       className="brand-scope rounded-2xl p-5 pb-24 sm:p-6 sm:pb-24"
       data-motion={motion}
@@ -346,6 +389,8 @@ export function CoursePreview({ courseId }: { courseId: string }) {
           if (idx >= 0) setStepIdx(idx);
         }}
       />
+    </div>
+      </div>
     </div>
   );
 }
