@@ -1,4 +1,4 @@
-import { BookOpen, Database, LayoutDashboard, LifeBuoy, Palette, Gauge, Mic, ScrollText, Settings, Video, Wallet } from 'lucide-react';
+import { BookOpen, Clapperboard, Database, LayoutDashboard, LifeBuoy, Palette, Gauge, Mic, ScrollText, Settings, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppUserRole } from '@/lib/api/types';
 
@@ -10,6 +10,8 @@ export interface NavItem {
   requiresRole?: AppUserRole;
   /** Mostrata solo se i crediti sono abilitati sull'installazione. */
   requiresWallet?: boolean;
+  /** Altri percorsi che appartengono a questa voce (la voce resta evidenziata). */
+  also?: string[];
   /** Gruppo di appartenenza nella sidebar. */
   group: NavGroup;
 }
@@ -28,7 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'start' },
   { href: '/courses', label: 'Corsi', icon: BookOpen, group: 'create' },
   { href: '/knowledge', label: 'Knowledge', icon: Database, group: 'library' },
-  { href: '/videos', label: 'Video', icon: Video, group: 'create' },
+  { href: '/media', label: 'Media', icon: Clapperboard, group: 'library', also: ['/videos'] },
   { href: '/podcasts', label: 'Podcast', icon: Mic, group: 'create' },
   { href: '/brands', label: 'Brand', icon: Palette, group: 'library' },
   { href: '/usage', label: 'Utilizzo', icon: Gauge, group: 'account' },

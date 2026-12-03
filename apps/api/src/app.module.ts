@@ -18,6 +18,7 @@ import { ExportModule } from './export/export.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { VideosModule } from './videos/videos.module.js';
+import { MediaLibraryModule } from './media-library/media-library.module.js';
 import { StockImagesModule } from './stock-images/stock-images.module.js';
 import { RssModule } from './rss/rss.module.js';
 import { IntegrationModule } from './integration/integration.module.js';
@@ -54,6 +55,7 @@ import { HealthController } from './health/health.controller.js';
     ObservabilityModule,
     AdminModule,
     VideosModule,
+    MediaLibraryModule,
     StockImagesModule,
     RssModule,
     IntegrationModule,

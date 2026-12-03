@@ -48,7 +48,7 @@ export function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () 
               <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">{group.label}</p>
             ))}
           {group.items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            const active = [item.href, ...(item.also ?? [])].some((h) => pathname === h || pathname.startsWith(h + '/'));
             return (
               <Link
                 key={item.href}

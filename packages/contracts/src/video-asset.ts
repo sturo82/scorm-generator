@@ -72,6 +72,65 @@ export const VideoAssetView = z.object({
     })
     .nullable()
     .default(null),
+  /** Dimensione del file in byte (video caricati). */
+  sizeBytes: z.number().int().nullable().default(null),
+  mimeType: z.string().nullable().default(null),
+  /** Dove è usato: corsi e lezioni che lo contengono. Un video usato non si può eliminare. */
+  usages: z.array(z.lazy(() => MediaUsage)).default([]),
   createdAt: z.string(),
 });
 export type VideoAssetView = z.infer<typeof VideoAssetView>;
+
+/** Un punto in cui un media della libreria è usato. */
+export const MediaUsage = z.object({
+  courseId: z.string(),
+  courseTitle: z.string(),
+  /** Dove nel corso: titolo della lezione, «Copertina del corso», «Copertina del modulo …», «Foto del docente». */
+  place: z.string(),
+  lessonId: z.string().optional(),
+});
+export type MediaUsage = z.infer<typeof MediaUsage>;
+
+/** Origine di un'immagine della libreria. */
+export const ImageAssetSource = z.enum(['upload', 'ai', 'stock']);
+export type ImageAssetSource = z.infer<typeof ImageAssetSource>;
+
+/** Vista di un'immagine della libreria per il client (URL firmato risolto a lettura). */
+export const ImageAssetView = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** Descrizione per chi non vede l'immagine (riusata quando la si inserisce in un blocco). */
+  alt: z.string(),
+  source: ImageAssetSource,
+  url: z.string().nullable(),
+  downloadUrl: z.string().nullable(),
+  mimeType: z.string().nullable(),
+  sizeBytes: z.number().int().nullable(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+  /** Testo usato per generarla (immagini AI). */
+  prompt: z.string().nullable(),
+  /** Credito obbligatorio per le foto stock. */
+  attribution: z
+    .object({ provider: z.string(), authorName: z.string(), authorUrl: z.string().optional(), sourceUrl: z.string().optional() })
+    .nullable(),
+  /** Corso in cui è nata (se creata dentro un corso). */
+  originCourseTitle: z.string().nullable(),
+  usages: z.array(MediaUsage),
+  createdAt: z.string(),
+});
+export type ImageAssetView = z.infer<typeof ImageAssetView>;
+
+export const UpdateImageAsset = z.object({
+  title: z.string().trim().min(1).max(140).optional(),
+  alt: z.string().max(400).optional(),
+});
+export type UpdateImageAsset = z.infer<typeof UpdateImageAsset>;
+
+/** Dove inserire un'immagine della libreria. */
+export const AttachImageAsset = z.discriminatedUnion('target', [
+  z.object({ target: z.literal('block'), courseId: z.string(), lessonId: z.string(), blockId: z.string(), mediaIndex: z.number().int().nonnegative().optional() }),
+  z.object({ target: z.literal('course-cover'), courseId: z.string() }),
+  z.object({ target: z.literal('module-cover'), courseId: z.string(), moduleId: z.string() }),
+]);
+export type AttachImageAsset = z.infer<typeof AttachImageAsset>;

@@ -1134,6 +1134,41 @@ export function useClearVideoThumbnail() {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.videos }),
   });
 }
+/** Libreria immagini del tenant (con i luoghi d'uso). */
+export const useImages = () => useQuery({ queryKey: ['images'], queryFn: () => api.listImages() });
+export function useUploadImageAsset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => api.uploadImageAsset(file),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['images'] }),
+  });
+}
+export function useUpdateImageAsset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; patch: import('./types').UpdateImageAsset }) => api.updateImageAsset(vars.id, vars.patch),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['images'] }),
+  });
+}
+export function useDeleteImageAsset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteImageAsset(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['images'] }),
+  });
+}
+/** Inserisce un'immagine della libreria in un blocco o come copertina del corso/modulo. */
+export function useAttachImageAsset(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; target: import('./types').AttachImageAsset }) => api.attachImageAsset(vars.id, vars.target),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.modules(courseId) });
+      void qc.invalidateQueries({ queryKey: qk.course(courseId) });
+      void qc.invalidateQueries({ queryKey: ['images'] });
+    },
+  });
+}
 export function useDeleteVideoAsset() {
   const qc = useQueryClient();
   return useMutation({

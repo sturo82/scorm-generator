@@ -44,7 +44,7 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
         <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
           <p className="text-sm text-muted-foreground">Questo video non esiste più o non è accessibile.</p>
           <Button asChild variant="outline">
-            <Link href="/videos/">
+            <Link href="/media/">
               <ArrowLeft className="size-4" /> Torna ai video
             </Link>
           </Button>
@@ -70,7 +70,7 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
         }
         actions={
           <Button asChild variant="ghost" size="sm">
-            <Link href="/videos/">
+            <Link href="/media/">
               <ArrowLeft className="size-4" /> Tutti i video
             </Link>
           </Button>

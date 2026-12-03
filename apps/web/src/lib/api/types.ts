@@ -16,6 +16,10 @@ import type {
   CreateFolder,
   UpdateFolder,
   VideoAssetView,
+  ImageAssetView,
+  MediaUsage,
+  AttachImageAsset,
+  UpdateImageAsset,
   CreateExternalVideo,
   UpdateVideoAsset,
   TranscriptCue,
@@ -710,6 +714,12 @@ export interface ApiClient {
   uploadVideoAsset(file: File, meta?: { title?: string; channel?: string }): Promise<VideoAssetView>;
   updateVideoAsset(id: string, input: UpdateVideoAsset): Promise<VideoAssetView>;
   deleteVideoAsset(id: string): Promise<void>;
+  /** Libreria immagini: elenco (con i luoghi d'uso), upload, modifica, eliminazione e riuso. */
+  listImages(): Promise<ImageAssetView[]>;
+  uploadImageAsset(file: File): Promise<ImageAssetView>;
+  updateImageAsset(id: string, patch: UpdateImageAsset): Promise<ImageAssetView>;
+  deleteImageAsset(id: string): Promise<void>;
+  attachImageAsset(id: string, target: AttachImageAsset): Promise<{ attached: true }>;
   setVideoThumbnail(id: string, file: Blob): Promise<VideoAssetView>;
   clearVideoThumbnail(id: string): Promise<VideoAssetView>;
   /** Collega un video della libreria a un block video_checkpoint di una lezione. */
@@ -919,6 +929,10 @@ export type {
   CreateFolder,
   UpdateFolder,
   VideoAssetView,
+  ImageAssetView,
+  MediaUsage,
+  AttachImageAsset,
+  UpdateImageAsset,
   CreateExternalVideo,
   UpdateVideoAsset,
   TranscriptCue,

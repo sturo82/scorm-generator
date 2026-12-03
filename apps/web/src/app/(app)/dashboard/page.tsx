@@ -112,7 +112,7 @@ export default function DashboardPage() {
               ? `${fmt(data.media.lessonVideos)} nelle lezioni · ${fmt(data.media.library.uploaded)} caricati · ${fmt(data.media.library.fromSlides)} da slide · ${fmt(data.media.library.external)} esterni`
               : ''
           }
-          href="/videos"
+          href="/media"
         />
         <Stat loading={loading} icon={ImageIcon} label="Immagini" value={data?.media.images} hint="nelle lezioni" href="/courses" />
         <Stat loading={loading} icon={Mic} label="Narrazioni" value={data?.media.narrations} hint="voce generata" href="/courses" />
@@ -195,7 +195,7 @@ export default function DashboardPage() {
 
       <h2 className="mb-3 mt-8 text-lg font-semibold">Scorciatoie</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Quick href="/videos" icon={Video} title="Video" text="Carica e gestisci i video" />
+        <Quick href="/media" icon={Video} title="Media" text="Video e immagini, da riusare nei corsi" />
         <Quick href="/settings/avatars" icon={UserSquare2} title="Avatar" text="Avatar per le video-lezioni" />
         <Quick href="/knowledge" icon={Database} title="Knowledge" text="Documenti per i corsi" />
         <Quick href="/brands" icon={Palette} title="Brand" text="Colori e logo" />
@@ -336,13 +336,13 @@ function RecentVideos() {
         <h2 id="dashboard-videos" className="text-lg font-semibold">
           Ultimi video
         </h2>
-        <Link href="/videos" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+        <Link href="/media" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
           Tutti i video <ArrowRight className="size-3.5" />
         </Link>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {list.map((v) => (
-          <Link key={v.id} href={v.slideImportId ? `/videos/studio/?import=${encodeURIComponent(v.slideImportId)}` : '/videos'}>
+          <Link key={v.id} href={v.slideImportId ? `/videos/studio/?import=${encodeURIComponent(v.slideImportId)}` : '/media'}>
             <Card className="group h-full overflow-hidden transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevate motion-reduce:transform-none">
               <div className="relative aspect-video w-full bg-gradient-to-br from-primary/15 to-accent/40">
                 {v.thumbnailUrl ? (
@@ -522,7 +522,7 @@ function EmptyVideos() {
         </div>
         <div className="flex gap-2">
           <Button asChild variant="outline" size="sm">
-            <Link href="/videos">Carica un video</Link>
+            <Link href="/media">Carica un video</Link>
           </Button>
           <Button asChild size="sm">
             <Link href="/settings/avatars">Crea un avatar</Link>

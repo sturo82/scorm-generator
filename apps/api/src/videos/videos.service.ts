@@ -1,4 +1,5 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { MediaUsageService, type MediaScan } from '../media-library/media-usage.service.js';
 import { randomUUID } from 'node:crypto';
 import type { ObjectStorage, TranscriptionProvider } from '@scorm/domain';
 import type {
@@ -31,6 +32,7 @@ export class VideosService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly usage: MediaUsageService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(TRANSCRIPTION_PROVIDER) private readonly transcription: TranscriptionProvider,
     private readonly wallet: WalletService,
@@ -42,8 +44,8 @@ export class VideosService {
     };
     if (filter.source) where.source = filter.source.toUpperCase() as typeof where.source;
     if (filter.channel) where.channel = filter.channel;
-    const rows = await this.prisma.videoAsset.findMany({ where, orderBy: { createdAt: 'desc' } });
-    return Promise.all(rows.map((r) => this.toView(r)));
+    const [rows, scan] = await Promise.all([this.prisma.videoAsset.findMany({ where, orderBy: { createdAt: 'desc' } }), this.usage.scan(tenantId)]);
+    return Promise.all(rows.map((r) => this.toView(r, usagesOf(r, scan))));
   }
 
   /** Elenco dei canali distinti (per raggruppare la libreria). */
@@ -217,6 +219,11 @@ export class VideosService {
   async delete(tenantId: string, id: string): Promise<void> {
     const row = await this.prisma.videoAsset.findFirst({ where: { id, tenantId } });
     if (!row) throw new NotFoundException('Video non trovato');
+    // Un video ancora usato in un corso non si elimina: la lezione resterebbe senza file.
+    const used = usagesOf(row, await this.usage.scan(tenantId));
+    if (used.length > 0) {
+      throw new ConflictException(`Video usato in ${used.length} ${used.length === 1 ? 'lezione' : 'lezioni'}: toglilo prima dai corsi (${used.slice(0, 3).map((u) => `${u.courseTitle} · ${u.place}`).join('; ')}).`);
+    }
     // Best-effort: rimuove anche il file dallo storage (se caricato).
     if (row.storageKey) {
       try {
@@ -269,8 +276,9 @@ export class VideosService {
     transcript: unknown;
     transcriptStatus: string;
     slideImportId?: string | null;
+    sizeBytes?: number | null;
     createdAt: Date;
-  }): Promise<VideoAssetView> {
+  }, usages: VideoAssetView['usages'] = []): Promise<VideoAssetView> {
     const sign = async (key: string | null, downloadFilename?: string): Promise<string | null> => {
       if (!key) return null;
       try {
@@ -299,9 +307,25 @@ export class VideosService {
       transcriptStatus: row.transcriptStatus.toLowerCase() as VideoAssetView['transcriptStatus'],
       slideImportId: row.slideImportId ?? null,
       generationCost: await this.generationCost(row.tenantId, row.slideImportId),
+      sizeBytes: row.sizeBytes ?? null,
+      mimeType: row.mimeType ?? null,
+      usages,
       createdAt: row.createdAt.toISOString(),
     };
   }
+}
+
+/** Dove è usato un video della libreria: per chiave del file o per id/indirizzo del video esterno. */
+function usagesOf(
+  row: { source: string; storageKey: string | null; externalId: string | null; externalUrl: string | null },
+  scan: MediaScan,
+): VideoAssetView['usages'] {
+  const out = [
+    ...(row.storageKey ? (scan.byKey.get(row.storageKey) ?? []) : []),
+    ...(row.externalId ? (scan.byExternal.get(`${row.source.toLowerCase()}:${row.externalId}`) ?? []) : []),
+    ...(row.externalUrl ? (scan.byExternal.get(`url:${row.externalUrl.trim()}`) ?? []) : []),
+  ];
+  return out.filter((u, i) => out.findIndex((x) => x.courseId === u.courseId && x.place === u.place) === i);
 }
 
 /** Estrae l'id del video dalla piattaforma esterna a partire dall'URL. */

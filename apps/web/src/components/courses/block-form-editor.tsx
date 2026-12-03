@@ -186,7 +186,7 @@ function MediaField({ value, onChange, label = 'Immagine' }: { value?: MediaLike
           <Input className="h-8 text-sm" aria-label={`${label}: cosa deve mostrare`} value={value.placeholderPrompt ?? ''} placeholder="Cosa deve mostrare (per «Genera immagini»)" onChange={(e) => onChange({ ...value, placeholderPrompt: e.target.value })} />
         )}
         <p className="text-xs text-muted-foreground">
-          {value.storageKey ? 'Per sostituirla usa «Immagini stock» o l’icona immagine sulla riga del blocco.' : 'Si crea con «Genera immagini» o «Immagini stock» della lezione.'}
+          {value.storageKey ? 'Per sostituirla usa l’icona immagine sulla riga del blocco: libreria, foto stock o file dal PC.' : 'Si crea con «Genera immagini», oppure si sceglie dalla libreria con l’icona immagine sulla riga del blocco.'}
         </p>
       </div>
       <Button type="button" size="icon" variant="ghost" aria-label={`Togli ${label.toLowerCase()}`} onClick={() => onChange(undefined)}>

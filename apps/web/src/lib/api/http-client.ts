@@ -35,6 +35,9 @@ import type {
   CreateFolder,
   UpdateFolder,
   VideoAssetView,
+  ImageAssetView,
+  AttachImageAsset,
+  UpdateImageAsset,
   CreateExternalVideo,
   UpdateVideoAsset,
   TranscriptCue,
@@ -516,6 +519,29 @@ export class HttpApiClient implements ApiClient {
   }
   updateVideoAsset(id: string, input: UpdateVideoAsset) {
     return this.request<VideoAssetView>(`/videos/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+  }
+  listImages() {
+    return this.request<ImageAssetView[]>('/media/images');
+  }
+  async uploadImageAsset(file: File) {
+    const session = getSession();
+    const form = new FormData();
+    form.append('file', file);
+    const headers = new Headers();
+    if (session) headers.set('Authorization', `Bearer ${session.token}`);
+    const res = await fetch(`${this.baseUrl}/media/images/upload`, { method: 'POST', headers, body: form });
+    if (res.status === 401) void handleSessionExpired();
+    if (!res.ok) throw new Error(`API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return (await res.json()) as ImageAssetView;
+  }
+  updateImageAsset(id: string, patch: UpdateImageAsset) {
+    return this.request<ImageAssetView>(`/media/images/${id}`, { method: 'PUT', body: JSON.stringify(patch) });
+  }
+  async deleteImageAsset(id: string) {
+    await this.request(`/media/images/${id}`, { method: 'DELETE' });
+  }
+  attachImageAsset(id: string, target: AttachImageAsset) {
+    return this.request<{ attached: true }>(`/media/images/${id}/attach`, { method: 'POST', body: JSON.stringify(target) });
   }
   async deleteVideoAsset(id: string) {
     await this.request<{ deleted: boolean }>(`/videos/${id}`, { method: 'DELETE' });

@@ -32,6 +32,10 @@ import type {
   UpdateFolder,
   UsageView,
   VideoAssetView,
+  ImageAssetView,
+  AttachImageAsset,
+  UpdateImageAsset,
+  MediaUsage,
   CreateExternalVideo,
   UpdateVideoAsset,
   TranscriptCue,
@@ -878,6 +882,100 @@ export class MockApiClient implements ApiClient {
   }
   /** Libreria video in-memory. */
   private videos: VideoAssetView[] = [];
+  private images: ImageAssetView[] = [];
+  /** Dove compare una chiave/URL immagine nei corsi del mock. */
+  private imageUsages(url: string): MediaUsage[] {
+    const out: MediaUsage[] = [];
+    for (const c of this.courses) {
+      if (c.coverImageUrl === url) out.push({ courseId: c.id, courseTitle: c.title, place: 'Copertina del corso' });
+      for (const m of this.modules[c.id] ?? []) {
+        for (const l of m.lessons) {
+          if (JSON.stringify(l.blocks).includes(JSON.stringify(url))) out.push({ courseId: c.id, courseTitle: c.title, place: l.title, lessonId: l.id });
+        }
+      }
+    }
+    return out;
+  }
+  async listImages(): Promise<ImageAssetView[]> {
+    await delay(80);
+    return this.images.map((i) => ({ ...i, usages: i.url ? this.imageUsages(i.url) : [] }));
+  }
+  async uploadImageAsset(file: File): Promise<ImageAssetView> {
+    await delay();
+    const url = await new Promise<string>((res) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result));
+      r.readAsDataURL(file);
+    });
+    const dims = await new Promise<{ w: number; h: number } | null>((res) => {
+      const img = new Image();
+      img.onload = () => res({ w: img.naturalWidth, h: img.naturalHeight });
+      img.onerror = () => res(null);
+      img.src = url;
+    });
+    const v: ImageAssetView = {
+      id: id('img'),
+      title: file.name.replace(/\.[^.]+$/, ''),
+      alt: '',
+      source: 'upload',
+      url,
+      downloadUrl: url,
+      mimeType: file.type || null,
+      sizeBytes: file.size,
+      width: dims?.w ?? null,
+      height: dims?.h ?? null,
+      prompt: null,
+      attribution: null,
+      originCourseTitle: null,
+      usages: [],
+      createdAt: new Date().toISOString(),
+    };
+    this.images.unshift(v);
+    return v;
+  }
+  async updateImageAsset(imgId: string, patch: UpdateImageAsset): Promise<ImageAssetView> {
+    await delay(60);
+    const i = this.images.find((x) => x.id === imgId);
+    if (!i) throw new Error('Immagine non trovata');
+    Object.assign(i, patch);
+    return { ...i, usages: i.url ? this.imageUsages(i.url) : [] };
+  }
+  async deleteImageAsset(imgId: string): Promise<void> {
+    await delay(60);
+    const i = this.images.find((x) => x.id === imgId);
+    if (i?.url && this.imageUsages(i.url).length > 0) throw new Error('API 409: Immagine usata nei corsi: toglila prima.');
+    this.images = this.images.filter((x) => x.id !== imgId);
+  }
+  async attachImageAsset(imgId: string, target: AttachImageAsset): Promise<{ attached: true }> {
+    await delay();
+    const i = this.images.find((x) => x.id === imgId);
+    if (!i?.url) throw new Error('Immagine non trovata');
+    if (target.target === 'course-cover') {
+      const c = this.courses.find((x) => x.id === target.courseId);
+      if (c) c.coverImageUrl = i.url;
+      return { attached: true };
+    }
+    if (target.target === 'module-cover') return { attached: true };
+    const l = this.findLesson(target.courseId, target.lessonId);
+    const b = l.blocks.find((x) => x.id === target.blockId);
+    if (!b) throw new Error('Blocco non trovato');
+    const found: Array<Record<string, unknown>> = [];
+    const visit = (n: unknown): void => {
+      if (Array.isArray(n)) return n.forEach(visit);
+      if (!n || typeof n !== 'object') return;
+      const o = n as Record<string, unknown>;
+      if (o.kind === 'image') found.push(o);
+      Object.values(o).forEach(visit);
+    };
+    visit(b);
+    const ref = found[target.mediaIndex ?? 0] ?? found[0];
+    if (!ref) throw new Error('Nel blocco non c\u2019è un posto per un\u2019immagine');
+    ref.storageKey = i.url;
+    if (!ref.alt) ref.alt = i.alt;
+    delete ref.placeholderPrompt;
+    l.updatedAt = new Date().toISOString();
+    return { attached: true };
+  }
   async listVideos(filter?: { source?: string; channel?: string }): Promise<VideoAssetView[]> {
     await delay(80);
     return this.videos.filter(
@@ -906,6 +1004,9 @@ export class MockApiClient implements ApiClient {
       transcriptStatus: 'none',
       slideImportId: null,
       generationCost: null,
+      sizeBytes: null,
+      mimeType: null,
+      usages: [],
       createdAt: new Date().toISOString(),
     };
     this.videos.unshift(v);
@@ -929,6 +1030,9 @@ export class MockApiClient implements ApiClient {
       transcriptStatus: 'ready',
       slideImportId: null,
       generationCost: null,
+      sizeBytes: null,
+      mimeType: null,
+      usages: [],
       createdAt: new Date().toISOString(),
     };
     this.videos.unshift(v);

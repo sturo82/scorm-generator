@@ -108,7 +108,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           ['**Crea**', 'Il pulsante in alto nel menu: da qui parte ogni creazione (corso, video con avatar, podcast), sempre con gli stessi passi.'],
           ['**Corsi**', 'Tutti i tuoi corsi. Rientri in quelli esistenti per modificarli, organizzati in cartelle.'],
           ['**Knowledge**', 'I tuoi documenti (PDF, Word, PowerPoint…) che l’AI usa come fonte per scrivere corsi e copioni.'],
-          ['**Video**', 'La libreria dei video: file caricati, link esterni (YouTube, Vimeo, Twitch) e i video con avatar creati da slide o da video.'],
+          ['**Media**', 'La libreria di video e immagini del team. **Video**: file caricati, link esterni (YouTube, Vimeo, Twitch) e i video con avatar. **Immagini**: quelle caricate e quelle nate nei corsi (generate con l’AI o foto stock), con dimensioni, peso e dove sono usate. Si eliminano solo se nessun corso le usa.'],
           ['**Podcast**', 'Serie di podcast con voci generate, puntate e feed per Spotify e Apple Podcasts.'],
           ['**Brand**', 'Colori e logo da applicare ai corsi e ai pacchetti.'],
           ['**Utilizzo**', 'I consumi e le funzionalità del tuo piano.'],
@@ -425,7 +425,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'table',
         head: ['Scelta al passo «Dove»', 'Cosa ottieni'],
         rows: [
-          ['**Nella libreria video**', 'Un video da guardare e scaricare in MP4. Lo ritrovi in **Video**, con il pulsante **Modifica**, e lo puoi collegare a una lezione.'],
+          ['**Nella libreria video**', 'Un video da guardare e scaricare in MP4. Lo ritrovi in **Media** → **Video**, con il pulsante **Modifica**, e lo puoi collegare a una lezione.'],
           ['**In un nuovo corso**', 'Una video-lezione con riepilogo e quiz, pronta da esportare in SCORM. Lo ritrovi in **Corsi**.'],
         ],
       },
@@ -460,7 +460,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'callout',
         tone: 'tip',
         title: 'Per ritrovarlo',
-        text: 'Nell’elenco **Video** ogni video con avatar ha il pulsante **Modifica**, sempre visibile: apre lo Studio a pagina intera.',
+        text: 'In **Media** → **Video** ogni video con avatar ha il pulsante **Modifica**, sempre visibile: apre lo Studio a pagina intera.',
       },
     ],
     action: { label: 'Crea un video con avatar', href: '/videos/new/' },
@@ -580,7 +580,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'steps',
         title: 'Rientrare',
         items: [
-          { text: 'Corsi: apri **Corsi** e clicca il corso. Video: apri **Video** e premi **Modifica** sul video. Podcast: apri **Podcast** e clicca la serie.' },
+          { text: 'Corsi: apri **Corsi** e clicca il corso. Video: apri **Media** → **Video** e premi **Modifica** sul video. Podcast: apri **Podcast** e clicca la serie.' },
           { text: 'Per cambiare una lezione, in **Panoramica** premi **Modifica** sulla riga: si apre nella scheda **Contenuti**.' },
           { text: 'Per cambiare struttura o test, usa la scheda **Contenuti**; per copertina, brand e docente la scheda **Aspetto**.' },
         ],
@@ -624,7 +624,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           ['Dare un’indicazione alla rigenerazione', 'Scrivi nel campo **Istruzione opzionale (es. tono più formale)**, poi **Rigenera**.'],
           ['Cambiare il formato della lezione', 'Cambia il formato nel selettore della lezione: diventa **Da aggiornare**; premi **Rigenera** per applicarlo.'],
           ['Generare tutte le lezioni mancanti', 'Premi **Genera tutti i contenuti (N)** in cima ai moduli.'],
-          ['Aggiungere o cambiare immagini', '**Genera immagini**, **Immagini stock** (foto gratuite), oppure **Inserisci immagine** / **Sostituisci immagine** sul singolo blocco.'],
+          ['Aggiungere o cambiare immagini', '**Genera immagini**, **Immagini stock**, oppure l’icona immagine sul singolo blocco: lì scegli da **La mia libreria** (immagini già caricate o generate), dalle **Foto stock** o carichi un file dal PC.'],
           ['Aggiungere la voce narrante', '**Genera narrazione** (voce impostata per il corso) oppure **Voce HD** (qualità superiore, più cara).'],
           ['Aggiungere un video alla lezione', '**Aggiungi contenuto** → **Video**; poi dal menu **⋮** del blocco **Carica video** (MP4/WebM), **Dalla libreria** o **Genera video avatar**. Per YouTube o Vimeo incolla l’indirizzo in **Modifica** → **Video**.'],
           ['Sistemare i sottotitoli del video', 'Dal menu **⋮** del blocco video: **Rigenera trascrizione** o **Modifica trascrizione**. Le singole righe si correggono anche in **Modifica** → **Trascrizione**.'],
@@ -739,7 +739,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         kind: 'steps',
         items: [
-          { text: 'Apri lo **Studio video** (dal corso, oppure **Video** → **Modifica**) e vai alla scheda **Contenuti**.' },
+          { text: 'Apri lo **Studio video** (dal corso, oppure **Media** → **Video** → **Modifica**) e vai alla scheda **Contenuti**.' },
           { text: 'Per ogni capitolo vedi miniatura, copione e stato della clip: **In attesa**, **Clip aggiornata**, **Da rigenerare**, **Clip con errore**, **Esclusa dal video**.' },
           { text: 'Modifica il testo che l’avatar pronuncia. Nei video la barra delle parole ti dice se sta nella durata.' },
           { text: 'Premi **Salva i copioni**. Le clip dei copioni cambiati diventano **Da rigenerare**.', detail: 'Salva sempre prima di usare **Adatta alla durata** su un capitolo: il pulsante non parte con modifiche non salvate.' },

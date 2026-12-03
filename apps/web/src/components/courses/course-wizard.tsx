@@ -24,6 +24,7 @@ import {
   useModules,
   useSaveBrief,
   useGenerateCover,
+  useAttachImageAsset,
   useAttachStockCover,
   useUploadCover,
   useUpdateCourseSettings,
@@ -54,6 +55,7 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
   const saveBrief = useSaveBrief(courseId);
   const confirmBudget = useConfirmCourseBudget(courseId);
   const genCover = useGenerateCover(courseId);
+  const attachLibrary = useAttachImageAsset(courseId);
   const attachStockCover = useAttachStockCover(courseId);
   const uploadCover = useUploadCover(courseId);
   const updateSettings = useUpdateCourseSettings(courseId);
@@ -365,7 +367,7 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
           <StockPhotoPicker
             open={coverStockOpen}
             courseId={courseId}
-            title="Scegli la copertina (Unsplash o dal tuo PC)"
+            title="Scegli la copertina"
             saving={attachStockCover.isPending || uploadCover.isPending}
             onClose={() => setCoverStockOpen(false)}
             onUpload={async (file) => {
@@ -380,6 +382,15 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
                     : 'Caricamento copertina non riuscito',
                   'error',
                 );
+              }
+            }}
+            onLibrary={async (img) => {
+              try {
+                await attachLibrary.mutateAsync({ id: img.id, target: { target: 'course-cover', courseId } });
+                toast.show('Copertina presa dalla libreria', 'success');
+                setCoverStockOpen(false);
+              } catch {
+                toast.show('Impostazione copertina non riuscita', 'error');
               }
             }}
             onSelect={async (photo) => {

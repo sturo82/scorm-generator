@@ -39,6 +39,7 @@ import {
   useAddLesson,
   useDeleteModule,
   useReorderStructure,
+  useAttachImageAsset,
   useDeleteLesson,
   useGenerateOutline,
   useGenerateLessonContent,
@@ -1052,6 +1053,7 @@ function LessonCard({
   const toast = useToast();
   const confirm = useConfirm();
   const courseLanguage = useCourse(courseId).data?.language;
+  const attachLibrary = useAttachImageAsset(courseId);
   // Blocco nuovo in creazione: si salva nella lezione solo quando l'autore preme «Salva».
   const [adding, setAdding] = React.useState<{ block: Block; at: number } | null>(null);
   const [tone, setTone] = React.useState('');
@@ -1188,6 +1190,16 @@ function LessonCard({
           : 'Caricamento immagine non riuscito',
         'error',
       );
+      return false;
+    }
+  }
+  async function attachLibraryToBlock(img: { id: string }, blockId: string): Promise<boolean> {
+    try {
+      await attachLibrary.mutateAsync({ id: img.id, target: { target: 'block', courseId, lessonId: lesson.id, blockId } });
+      toast.show('Immagine della libreria inserita', 'success');
+      return true;
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '').slice(0, 160) : 'Inserimento non riuscito', 'error');
       return false;
     }
   }
@@ -1870,6 +1882,10 @@ function LessonCard({
           if (!blockId) return;
           if (await attachStockToBlock(photo, blockId)) setStockOpen(false);
         }}
+        onLibrary={async (img, blockId) => {
+          if (!blockId) return;
+          if (await attachLibraryToBlock(img, blockId)) setStockOpen(false);
+        }}
       />
 
       {/* Picker MIRATO (dal pulsante immagine della singola riga block): nessun
@@ -1890,6 +1906,10 @@ function LessonCard({
         onSelect={async (photo) => {
           if (!imageTarget) return;
           if (await attachStockToBlock(photo, imageTarget.blockId)) setImageTarget(null);
+        }}
+        onLibrary={async (img) => {
+          if (!imageTarget) return;
+          if (await attachLibraryToBlock(img, imageTarget.blockId)) setImageTarget(null);
         }}
       />
 
@@ -2542,7 +2562,7 @@ function VideoLibraryDialog({
         <p className="text-sm text-muted-foreground">Carico la libreria…</p>
       ) : (videos.data?.length ?? 0) === 0 ? (
         <p className="text-sm text-muted-foreground">
-          La libreria è vuota. Aggiungi video dalla sezione «Video» del menu.
+          La libreria è vuota. Aggiungi video dalla pagina «Media» del menu.
         </p>
       ) : (
         <div className="grid max-h-[420px] gap-2 overflow-y-auto sm:grid-cols-2">

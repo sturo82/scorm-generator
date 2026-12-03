@@ -137,6 +137,7 @@ model Tenant {
   auditEvents AuditEvent[]
   usage       UsageRecord[]
   videoAssets VideoAsset[]
+  imageAssets ImageAsset[]
   podcasts    Podcast[]
   integrationClients IntegrationClient[]
   ssoTickets  SsoTicket[]
@@ -525,6 +526,33 @@ enum VideoTranscriptStatus {
   PROCESSING
   READY
   FAILED
+}
+
+// Libreria immagini riutilizzabile del tenant: immagini caricate nella libreria e quelle nate nei
+// corsi (caricate, generate con l'AI, foto stock), registrate alla prima lettura della libreria.
+// La stessa chiave storage può stare in più blocchi e corsi: l'export la scarica e basta. Un'immagine
+// si elimina solo se nessun corso la usa.
+model ImageAsset {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title       String
+  alt         String   @default("")
+  // upload | ai | stock
+  source      String   @default("upload")
+  storageKey  String
+  mimeType    String?
+  sizeBytes   Int?
+  width       Int?
+  height      Int?
+  prompt      String?
+  attribution Json?
+  // Corso in cui è nata (null se caricata dalla libreria).
+  originCourseId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@unique([tenantId, storageKey])
+  @@index([tenantId, createdAt])
 }
 
 // Libreria video riutilizzabile del tenant: video caricati (su storage) e
