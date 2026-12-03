@@ -94,21 +94,30 @@ export class PollySpeechProvider implements SpeechProvider {
     const voice = input.voice ?? this.voiceForLanguage(input.language) ?? this.defaultVoice;
     // Engine per-richiesta (scelta del corso/generazione) con fallback al default
     // del provider: 'standard' | 'neural' | 'generative' (voce iper-realistica).
-    const engine: Engine = (input.engine as Engine) ?? this.engine;
+    let engine: Engine = (input.engine as Engine) ?? this.engine;
 
-    let response;
-    try {
-      response = await this.client.send(
+    const send = (eng: Engine) =>
+      this.client.send(
         new SynthesizeSpeechCommand({
           Text: input.text,
           TextType: input.ssml ? 'ssml' : undefined,
           OutputFormat: 'mp3',
           VoiceId: voice as never,
-          Engine: engine,
+          Engine: eng,
         }),
       );
+    let response;
+    try {
+      response = await send(engine);
     } catch (err) {
-      throw new ProviderUnavailableError('polly', err);
+      // Voce senza motore generativo (dipende da lingua e regione): si ripiega su neural.
+      if (engine !== ('generative' as Engine)) throw new ProviderUnavailableError('polly', err);
+      engine = 'neural' as Engine;
+      try {
+        response = await send(engine);
+      } catch (err2) {
+        throw new ProviderUnavailableError('polly', err2);
+      }
     }
 
     const stream = response.AudioStream;
@@ -180,6 +189,9 @@ export class PollySpeechProvider implements SpeechProvider {
     for (let i = 0; i < allMarks.length - 1; i++) {
       allMarks[i]!.endMs = allMarks[i + 1]!.startMs;
     }
+    // L'ultima parola finisce dove finisce davvero l'audio (non al suo inizio): così il video
+    // dura quanto la voce e l'ultima parola non viene tagliata.
+    if (allMarks.length > 0) allMarks[allMarks.length - 1]!.endMs = Math.max(allMarks[allMarks.length - 1]!.startMs, offsetMs);
 
     return {
       bytes: Buffer.concat(audioParts),
@@ -259,15 +271,24 @@ export class PollySpeechProvider implements SpeechProvider {
 
     // Generative: riscala i marks (ricavati da neural) sulla durata REALE
     // dell'audio generative, così l'ultima parola cade alla fine dell'audio vero.
+    const audioMs = mp3DurationMs(audio);
     if (isGenerative && marks.length > 0) {
-      const genMs = mp3DurationMs(audio);
-      const neuralEndMs = marks[marks.length - 1]!.startMs;
-      if (genMs > 0 && neuralEndMs > 0) {
-        const k = genMs / neuralEndMs;
+      // L'INIZIO dell'ultima parola cade prima della fine dell'audio di circa la durata della
+      // parola stessa: si stima (circa 70 ms per carattere) per non schiacciarla sulla fine.
+      const last = marks[marks.length - 1]!;
+      const lastWordMs = Math.max(250, Math.min(900, last.word.length * 70));
+      const neuralEndMs = last.startMs;
+      if (audioMs > lastWordMs && neuralEndMs > 0) {
+        const k = (audioMs - lastWordMs) / neuralEndMs;
         marks = marks.map((m) => ({ word: m.word, startMs: Math.round(m.startMs * k), endMs: Math.round(m.endMs * k) }));
       }
     }
-
+    // L'ultima parola finisce alla fine reale dell'audio (prima era uguale al suo inizio e la
+    // clip si chiudeva a metà parola).
+    if (marks.length > 0 && audioMs > 0) {
+      const last = marks[marks.length - 1]!;
+      marks[marks.length - 1] = { ...last, endMs: Math.max(last.startMs, audioMs) };
+    }
     return { audio, marks, reportedEngine: reportEngine(effectiveEngine) };
   }
 

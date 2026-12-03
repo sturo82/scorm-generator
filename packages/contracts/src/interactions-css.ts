@@ -333,60 +333,73 @@ export const INTERACTIONS_CSS = `/* interactions.css — micro-interazioni condi
 .dnd-chip.is-correct { border-color: #16a34a; background: color-mix(in srgb, #16a34a 14%, transparent); color: #15803d; }
 .dnd-chip.is-wrong { border-color: #dc2626; background: color-mix(in srgb, #dc2626 12%, transparent); color: #b91c1c; }
 
-/* Libro-game "pillole": PLAYER unico. Il video riempie il "palco" e gli overlay
-   (testo, scelte, esito) sono sovrapposti, così l'interazione è tutta nel player.
-   FULLSCREEN: va a schermo intero lo STAGE (contenitore), non il <video>: così
-   gli overlay (scelte/esito) restano sovrapposti anche in fullscreen. */
-.scenario-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
-/* In fullscreen lo stage riempie tutto il viewport (niente aspect-ratio 16:9
-   forzato, altrimenti su monitor non-16:9 restano bande nere enormi). Il video,
-   in position:absolute inset:0, riempie lo stage con object-fit:contain. */
-.scenario-stage:fullscreen { width: 100vw; height: 100vh; max-width: none; max-height: none; aspect-ratio: auto; border-radius: 0; }
+/* Libro-game "pillole": PLAYER unico, a due piani. In alto lo SCHERMO 16:9 con il video
+   della scena; sotto il PANNELLO della decisione (che cosa è appena successo, situazione,
+   domanda, scelte; nel finale l'esito e il riepilogo). Il pannello sta sotto e non sopra il
+   video, così resta leggibile anche su telefono. FULLSCREEN: va a schermo intero lo STAGE,
+   così video e pannello restano insieme. */
+.scenario-stage { position: relative; width: 100%; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: #0b1220; color: #fff; }
+.scenario-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.scenario-stage:fullscreen { width: 100vw; height: 100vh; max-width: none; max-height: none; border-radius: 0; }
 .scenario-stage:-webkit-full-screen { width: 100vw; height: 100vh; max-width: none; max-height: none; border-radius: 0; }
-/* Vista normale: lo stage e il video sono entrambi 16:9, quindi 'cover' riempie
-   il box senza tagliare nulla e senza bande nere. In fullscreen si passa a
-   'contain' (vedi sotto) perché lo schermo può non essere 16:9. */
+.scenario-stage:fullscreen .scenario-screen { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+.scenario-stage:-webkit-full-screen .scenario-screen { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+.scenario-stage:fullscreen .scenario-panel { max-height: 45vh; overflow-y: auto; }
 .scenario-video, .scenario-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
-/* Nasconde il pulsante fullscreen NATIVO del video (WebKit/Blink): usiamo il
-   nostro, che fa fullscreen dello stage con gli overlay. */
+.scenario-stage:fullscreen .scenario-video, .scenario-stage:fullscreen .scenario-image { object-fit: contain; }
+.scenario-stage:-webkit-full-screen .scenario-video, .scenario-stage:-webkit-full-screen .scenario-image { object-fit: contain; }
+/* Nasconde il pulsante fullscreen NATIVO del video: usiamo il nostro (stage intero). */
 .scenario-video::-webkit-media-controls-fullscreen-button { display: none; }
 .scenario-preload { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; left: -9999px; }
 .scenario-video-placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; background: color-mix(in srgb, var(--ix-accent) 10%, #111); color: #fff; font-size: 0.9rem; text-align: center; }
-/* Strato overlay a tutta area: non cattura i click dove non serve. Un'unica
-   colonna in basso; il blocco scelte ha un tetto d'altezza e scrolla da solo. */
-.scenario-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.75rem; padding: 1rem clamp(1rem, 4%, 2rem) clamp(1rem, 4%, 1.75rem); pointer-events: none; background: linear-gradient(to bottom, rgba(0,0,0,0) 45%, rgba(0,0,0,0.6) 100%); }
-.scenario-overlay .scenario-text { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.55); font-size: clamp(1rem, 2.4vw, 1.4rem); line-height: 1.35; max-width: 70ch; }
-/* Scelte in overlay: cliccabili (riattiva pointer-events), impilate in basso.
-   Non devono MAI sforare il player: tetto d'altezza + scroll interno elegante,
-   così con molte scelte compare uno scroll invece di essere tagliate. */
-.scenario-choices--overlay { pointer-events: auto; display: flex; flex-direction: column; gap: 0.5rem; max-height: min(60%, 18rem); overflow-y: auto; padding-right: 0.25rem; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.35) transparent; -webkit-overflow-scrolling: touch; }
-.scenario-choices--overlay::-webkit-scrollbar { width: 6px; }
-.scenario-choices--overlay::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.35); border-radius: 999px; }
-/* In fullscreen il video riempie l'intero viewport mantenendo il rapporto
-   (contain, così non si taglia su schermi non-16:9): dimensioni ancorate a
-   100vw/100vh, non alla box 16:9 dello stage. */
-.scenario-stage:fullscreen .scenario-video, .scenario-stage:fullscreen .scenario-image { width: 100vw; height: 100vh; object-fit: contain; }
-.scenario-stage:-webkit-full-screen .scenario-video, .scenario-stage:-webkit-full-screen .scenario-image { width: 100vw; height: 100vh; object-fit: contain; }
-.scenario-stage:fullscreen .scenario-overlay { padding: clamp(1rem, 3vh, 2rem) clamp(1rem, 6vw, 4rem); }
-.scenario-stage:fullscreen .scenario-choices--overlay { max-height: min(50vh, 22rem); }
-.scenario-choice { display: block; width: 100%; flex: 0 0 auto; text-align: left; padding: 0.6rem 0.9rem; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px; background: rgba(17,24,39,0.72); color: #fff; backdrop-filter: blur(4px); font-size: clamp(0.9rem, 1.6vw, 1.05rem); line-height: 1.3; cursor: pointer; transition: border-color var(--mo-dur) var(--mo-ease), background var(--mo-dur) var(--mo-ease), transform var(--mo-dur) var(--mo-ease); }
-.scenario-choice:hover { border-color: var(--ix-accent); background: color-mix(in srgb, var(--ix-accent) 55%, rgba(17,24,39,0.72)); transform: translateY(var(--mo-lift)); }
-.scenario-choices.is-gated[hidden] { display: none; }
-.scenario-outcome.is-gated[hidden] { display: none; }
-/* Pulsante FULLSCREEN custom: in alto a destra, va a schermo intero lo stage. */
-.scenario-fs-btn { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 2; pointer-events: auto; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid rgba(255,255,255,0.35); border-radius: 10px; background: rgba(17,24,39,0.6); color: #fff; backdrop-filter: blur(4px); font-size: 1.05rem; line-height: 1; cursor: pointer; transition: background var(--mo-dur) var(--mo-ease), border-color var(--mo-dur) var(--mo-ease); }
+.scenario-fs-btn { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 2; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid rgba(255,255,255,0.35); border-radius: 10px; background: rgba(17,24,39,0.6); color: #fff; backdrop-filter: blur(4px); font-size: 1.05rem; line-height: 1; cursor: pointer; transition: background var(--mo-dur) var(--mo-ease), border-color var(--mo-dur) var(--mo-ease); }
+.scenario-fs-btn svg { width: 1.1rem; height: 1.1rem; }
 .scenario-fs-btn:hover { border-color: var(--ix-accent); background: rgba(17,24,39,0.82); }
-/* Esito finale: pannello centrale sopra il video. */
-.scenario-consequence { pointer-events: auto; align-self: stretch; margin-top: auto; margin-bottom: auto; display: grid; gap: 0.6rem; padding: 1.1rem 1.25rem; border-radius: 14px; border-left: 6px solid #9ca3af; background: rgba(17,24,39,0.88); color: #fff; backdrop-filter: blur(6px); max-height: 85%; overflow-y: auto; }
-.scenario-consequence--good { border-left-color: #22c55e; }
-.scenario-consequence--partial { border-left-color: #f59e0b; }
-.scenario-consequence--bad { border-left-color: #ef4444; }
-.scenario-consequence-choice { margin: 0; font-size: 0.85rem; opacity: 0.8; }
-.scenario-consequence-text { margin: 0; font-size: clamp(1rem, 2.2vw, 1.25rem); line-height: 1.4; }
-.scenario-next { width: auto; justify-self: start; background: var(--ix-accent); border-color: transparent; font-weight: 600; }
-.scenario-outcome { pointer-events: auto; align-self: center; margin-top: auto; margin-bottom: auto; display: grid; gap: 0.75rem; justify-items: center; text-align: center; padding: 1.25rem 1.5rem; border-radius: 14px; background: rgba(17,24,39,0.82); color: #fff; backdrop-filter: blur(6px); max-height: 80%; overflow-y: auto; }
-.scenario-outcome .scenario-end { margin: 0; font-size: clamp(1.05rem, 2.6vw, 1.5rem); font-weight: 700; }
-.scenario-restart { pointer-events: auto; padding: 0.6rem 1.1rem; border: 1px solid rgba(255,255,255,0.4); border-radius: 999px; background: var(--ix-accent); color: var(--ix-on-primary, #fff); font-weight: 600; cursor: pointer; }
+/* Pannello della decisione. */
+.scenario-panel { display: grid; gap: 0.85rem; padding: clamp(0.9rem, 2.5vw, 1.4rem) clamp(0.9rem, 3vw, 1.75rem) clamp(1rem, 3vw, 1.5rem); }
+.scenario-panel:empty { display: none; }
+.scenario-last { display: grid; gap: 0.25rem; padding: 0.65rem 0.85rem; border-radius: 10px; border-left: 4px solid #9ca3af; background: rgba(255,255,255,0.06); }
+.scenario-last--good { border-left-color: #22c55e; }
+.scenario-last--partial { border-left-color: #f59e0b; }
+.scenario-last--bad { border-left-color: #ef4444; }
+.scenario-last-choice { margin: 0; font-size: 0.85rem; font-weight: 600; opacity: 0.9; display: flex; gap: 0.4rem; align-items: baseline; }
+.scenario-last-text { margin: 0; font-size: 0.95rem; line-height: 1.4; opacity: 0.92; }
+.scenario-last-mark { display: inline-grid; place-items: center; min-width: 1.1rem; font-weight: 700; }
+.scenario-last--good .scenario-last-mark, .scenario-path-step--good .scenario-last-mark { color: #4ade80; }
+.scenario-last--partial .scenario-last-mark, .scenario-path-step--partial .scenario-last-mark { color: #fbbf24; }
+.scenario-last--bad .scenario-last-mark, .scenario-path-step--bad .scenario-last-mark { color: #f87171; }
+.scenario-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.scenario-wait[hidden] { display: none; }
+.scenario-wait-text { margin: 0; font-size: 0.9rem; opacity: 0.8; }
+.scenario-skip { padding: 0.4rem 0.85rem; border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; background: transparent; color: #fff; font-size: 0.85rem; cursor: pointer; }
+.scenario-skip:hover { border-color: var(--ix-accent); }
+.scenario-decision { display: grid; gap: 0.7rem; }
+.scenario-decision.is-gated[hidden] { display: none; }
+.scenario-decision:not([hidden]) { animation: scenario-in 320ms var(--mo-ease, ease-out); }
+@keyframes scenario-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .scenario-decision:not([hidden]) { animation: none; } }
+.scenario-kicker { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--ix-accent) 70%, #fff); }
+.scenario-situation { margin: 0; font-size: clamp(0.98rem, 2vw, 1.1rem); line-height: 1.45; opacity: 0.95; }
+.scenario-situation p { margin: 0 0 0.4rem; }
+.scenario-question { margin: 0; font-size: clamp(1.05rem, 2.4vw, 1.3rem); font-weight: 700; line-height: 1.3; }
+.scenario-choices { display: grid; gap: 0.5rem; }
+.scenario-choices--single { justify-items: start; }
+.scenario-choice { display: block; width: 100%; text-align: left; padding: 0.7rem 0.95rem; border: 1px solid rgba(255,255,255,0.25); border-radius: 12px; background: rgba(255,255,255,0.06); color: #fff; font-size: clamp(0.92rem, 1.7vw, 1.05rem); line-height: 1.3; cursor: pointer; transition: border-color var(--mo-dur) var(--mo-ease), background var(--mo-dur) var(--mo-ease), transform var(--mo-dur) var(--mo-ease); }
+.scenario-choice:hover, .scenario-choice:focus-visible { border-color: var(--ix-accent); background: color-mix(in srgb, var(--ix-accent) 35%, rgba(255,255,255,0.06)); transform: translateY(var(--mo-lift)); outline: none; }
+.scenario-choices--single .scenario-choice { width: auto; background: var(--ix-primary); border-color: transparent; color: var(--ix-on-primary, #fff); font-weight: 600; }
+/* Finale. */
+.scenario-outcome-badge { margin: 0; justify-self: start; padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700; }
+.scenario-outcome-badge--positive { background: rgba(34,197,94,0.18); color: #86efac; }
+.scenario-outcome-badge--partial { background: rgba(245,158,11,0.18); color: #fcd34d; }
+.scenario-outcome-badge--negative { background: rgba(239,68,68,0.18); color: #fca5a5; }
+.scenario-outcome .scenario-end { margin: 0; font-size: clamp(1.05rem, 2.4vw, 1.3rem); font-weight: 700; }
+.scenario-path { display: grid; gap: 0.4rem; padding-top: 0.25rem; border-top: 1px solid rgba(255,255,255,0.12); }
+.scenario-path-title { margin: 0.4rem 0 0; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.75; }
+.scenario-path-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; }
+.scenario-path-step { display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.95rem; line-height: 1.35; }
+.scenario-path-label { display: grid; gap: 0.1rem; }
+.scenario-path-best { font-size: 0.85rem; opacity: 0.75; }
+.scenario-restart { justify-self: start; padding: 0.6rem 1.1rem; border: 1px solid rgba(255,255,255,0.4); border-radius: 999px; background: var(--ix-primary); color: var(--ix-on-primary, #fff); font-weight: 600; cursor: pointer; }
 .scenario-restart:hover { transform: scale(var(--mo-pop)); }
 
 /* ============================================================================

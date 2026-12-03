@@ -212,7 +212,7 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
   }
 
   async function handleSetSpeechEngine(engine: 'standard' | 'neural' | 'generative') {
-    if ((course.data?.speechEngine ?? 'neural') === engine) return;
+    if ((course.data?.speechEngine ?? 'generative') === engine) return;
     try {
       await updateSettings.mutateAsync({ speechEngine: engine });
       toast.show(
@@ -444,7 +444,7 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
           />
 
           <SpeechEnginePicker
-            value={course.data?.speechEngine ?? 'neural'}
+            value={course.data?.speechEngine ?? 'generative'}
             onChange={handleSetSpeechEngine}
             saving={updateSettings.isPending}
           />
@@ -856,8 +856,8 @@ function SpeechEnginePicker({
 }) {
   const options: Array<{ id: 'standard' | 'neural' | 'generative'; title: string; desc: string }> = [
     { id: 'standard', title: 'Standard', desc: 'Voce sintetica più semplice. Costo contenuto: ideale per bozze o grandi volumi.' },
-    { id: 'neural', title: 'Neurale', desc: 'Voce molto più naturale e fluida. Costa circa 4× la standard. Consigliata per la pubblicazione.' },
-    { id: 'generative', title: 'Generativa', desc: 'Voce iper-realistica, quasi umana (massima qualità). Per i video-lezione i sottotitoli restano sincronizzati.' },
+    { id: 'neural', title: 'Neurale', desc: 'Voce naturale e fluida. Costa circa 4× la standard.' },
+    { id: 'generative', title: 'Generativa', desc: 'Voce iper-realistica, quasi umana. È la voce predefinita: anche dei video delle pillole interattive.' },
   ];
   return (
     <SettingsCard title="Voce della narrazione" saving={saving} description={<>Qualità della voce per l&apos;audio generato dal testo delle lezioni. Puoi comunque scegliere un&apos;altra voce al momento di generare la singola narrazione.</>}>

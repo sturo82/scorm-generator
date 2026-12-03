@@ -36,6 +36,11 @@ export interface GenerateCartoonInput {
    * false/assente, produce un clip breve mono-scena (comportamento classico).
    */
   multiScene?: boolean;
+  /**
+   * Testo ESATTO della voce fuoricampo (es. il copione di una scena di libro-game). Se presente,
+   * il generatore lo usa tale e quale invece di scriverne uno dallo storyboard.
+   */
+  voiceoverText?: string;
 }
 
 /** Esito del recupero di un job di generazione cartoon asincrono. */

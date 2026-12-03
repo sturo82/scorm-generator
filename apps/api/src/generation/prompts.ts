@@ -358,8 +358,8 @@ export function lessonPillolaInterattivaPrompt(input: {
   const lang = languageName(input.language);
   const parts = [
     languageDirective(input.language),
-    `Genera UNA "pillola INTERATTIVA" (libro-game) a mini-video in ${lang}: una SITUAZIONE concreta in cui le scelte ` +
-      'dell\'utente portano, per vie diverse, a RISOLVERE o NON risolvere la situazione.',
+    `Genera UNA "pillola INTERATTIVA" in ${lang}: un LIBRO-GAME a mini-video su una situazione concreta di lavoro, ` +
+      'in cui OGNI scelta dell\'utente cambia davvero come prosegue la storia e come finisce.',
     `Corso: ${input.courseTitle}`,
     `Modulo: ${input.moduleTitle}`,
     `Pillola (lezione): ${input.lessonTitle}`,
@@ -369,54 +369,58 @@ export function lessonPillolaInterattivaPrompt(input: {
       : '',
     input.toneInstruction ? `Indicazione aggiuntiva: ${input.toneInstruction}` : '',
     '',
-    'COS\'È: un percorso a decisioni su una SITUAZIONE REALE del lavoro (un cliente arrabbiato, un incidente, ' +
-      'una richiesta sospetta, un collega in difficoltà…). L\'utente interpreta sé stesso, sceglie cosa FARE e vede ' +
-      'subito le CONSEGUENZE di ogni scelta. Non è una lezione teorica con un pulsante "Continua".',
+    'COS\'È: l\'utente è il protagonista di una situazione reale (un cliente arrabbiato, un incidente, una richiesta ' +
+      'sospetta, un collega in difficoltà…). A ogni bivio sceglie cosa FARE; la scena successiva gli mostra la ' +
+      'CONSEGUENZA di quella scelta e lo mette davanti alla decisione seguente. Scelte diverse portano in situazioni ' +
+      'diverse e a finali diversi. Non è una lezione con pulsanti «Continua».',
     '',
-    'STRUTTURA (un grafo di scene):',
-    '1) SCENA INIZIALE (role="teach"): presenta la situazione concreta (chi, dove, cosa sta succedendo) in 2-3 frasi. ' +
-      'È l\'UNICA scena con una sola scelta, con label "Continua" (o equivalente nella lingua).',
-    '2) DECISIONI (role="quiz"): 2-3 scene in sequenza, ciascuna un bivio con 3 scelte (mai meno di 2). Ogni scelta è ' +
-      'un\'AZIONE concreta in prima persona ("Chiamo subito il responsabile", "Rispondo al cliente senza verificare"), ' +
-      'plausibile: nessuna scelta ovvia o ridicola. Una scelta è la migliore, una è accettabile ma parziale, una è ' +
-      'sbagliata. Ogni scelta porta a una scena diversa: la scelta giusta avanza verso la risoluzione, quella ' +
-      'parziale verso una decisione di recupero o un esito intermedio, quella sbagliata aggrava la situazione.',
-    '3) CONSEGUENZE: OGNI scelta ha "feedback": 1-2 frasi su COSA SUCCEDE a seguito di quella scelta (la conseguenza ' +
-      'nel mondo reale, non un giudizio astratto) e perché. Il feedback viene mostrato subito dopo la scelta.',
-    '4) ESITI (scene terminali, choices: []): almeno un esito POSITIVO (situazione risolta) e almeno uno NEGATIVO ' +
-      '(situazione compromessa), ciascuno con il testo di cosa è successo, perché, e la lezione da portarsi a casa.',
+    'GRAFO DELLE SCENE (8-11 scene in tutto, MAI più di 12):',
+    '1) La PRIMA scena presenta la situazione (chi, dove, che cosa sta succedendo) e pone SUBITO la prima decisione ' +
+      'con 3 scelte. Nessuna scena di sola introduzione con «Continua».',
+    '2) Ogni scelta porta a una scena DIVERSA che racconta che cosa è successo per effetto di quella scelta:',
+    '   - la scelta migliore porta avanti verso la soluzione, con una nuova decisione più fine;',
+    '   - la scelta parziale porta a un problema nuovo e a una decisione di recupero;',
+    '   - la scelta sbagliata peggiora la situazione (crisi) e la decisione dopo è più difficile.',
+    '3) Ogni percorso ha 2-3 decisioni prima del finale. I rami possono ricongiungersi SOLO verso la fine e solo se la ' +
+      'storia resta coerente (es. un buon recupero riporta sulla strada giusta).',
+    '4) Almeno 3 FINALI (scene con "choices": []): uno "positive" (situazione risolta bene), uno "partial" (salvata in ' +
+      'extremis o risolta a metà) e uno "negative" (situazione compromessa). Si arriva al positivo solo scegliendo bene.',
+    '5) MEMORIA DELLE SCELTE: almeno UNA scelta lascia un segno ("sets": ["<segno>"], es. "verificato", ' +
+      '"cliente-rassicurato") e almeno UNA scelta più avanti dipende da quel segno ("requires" la fa comparire solo se ' +
+      'il segno c\'è, "forbids" la nasconde se c\'è). Esempio: se all\'inizio non hai verificato, più tardi non puoi ' +
+      '«mostrare il documento verificato». La situazione della scena deve rendere chiaro perché quell\'opzione c\'è o manca.',
     '',
-    'Produci ESATTAMENTE UN block "branching_scenario" con questo payload:',
-    '{ ',
-    '  "startNodeId": "<id della prima scena>", ',
-    '  "scored": true, ',
-    '  "pillole": true, ',
-    '  "gateChoicesOnMedia": true, ',
-    '  "nodes": [ ',
-    '    { ',
-    '      "id": "<slug-scena>", ',
-    '      "role": "teach" | "quiz", ',
-    '      "content": { "format": "html", "html": "<p>Testo breve (1-3 frasi): la situazione o la domanda \\"Cosa fai?\\".</p>" }, ',
-    `      "media": { "kind": "video", "alt": "<descrizione breve della scena in ${lang}>", "placeholderPrompt": "<STORYBOARD del mini-cartoon: personaggio coerente, azione, ambientazione, 1 sola idea, stile explainer illustrato, in ${lang}>" }, `,
-    '      "choices": [ ',
-    '        { "id": "<slug-scelta>", "label": "<azione in prima persona>", "nextNodeId": "<id scena successiva; ASSENTE solo se la scelta chiude il percorso>", "score": <numero: 10 scelta migliore, 5 parziale, 0 sbagliata; solo scene quiz>, "feedback": "<conseguenza 1-2 frasi; solo scene quiz>" } ',
-    '      ] ',
-    '    } ',
-    '  ] ',
-    '}',
+    'OGNI SCENA ha:',
+    '- "title": titolo breve (2-4 parole).',
+    '- "situation": 1-2 frasi SEMPRE visibili sotto il video: dove sei e che cosa sta succedendo ADESSO (nei finali: ' +
+      'com\'è andata a finire e perché, e la lezione da portarsi a casa).',
+    '- "question": solo nelle scene con decisione, la domanda concreta della decisione (es. «Il cliente minaccia di ' +
+      'andarsene. Cosa fai?»). Mai generica.',
+    '- "narration": il COPIONE della voce del video, 40-70 parole, parlato e naturale (seconda persona, frasi brevi). ' +
+      'Nelle scene raggiunte con una scelta APRE con la conseguenza di quella scelta («Hai risposto senza verificare: ' +
+      'ora il cliente è furioso…»), poi descrive la situazione nuova e CHIUDE con la domanda della decisione. Nei finali ' +
+      'racconta com\'è finita, perché, e la lezione da ricordare. Se più scelte portano alla stessa scena, la narration ' +
+      'parte dalla situazione comune senza citare una scelta precisa.',
+    '- "content": { "format": "html", "html": "<p>…stessa situazione…</p>" } (copia di situation, per compatibilità).',
+    `- "media": { "kind": "video", "alt": "<descrizione breve della scena in ${lang}>", "placeholderPrompt": "<STORYBOARD ` +
+      `del mini-cartoon: stesso protagonista, azione, ambientazione, emozione; 1 sola idea; in ${lang}>" }.`,
+    '- "choices": 2-3 scelte (nelle decisioni) oppure [] (nei finali). Ogni scelta: "id", "label" (AZIONE concreta in ' +
+      'prima persona, plausibile, mai ovvia o ridicola), "nextNodeId" (la scena della conseguenza), "score" (10 migliore, ' +
+      '5 parziale, 0 sbagliata), "feedback" (UNA frase: che cosa provoca questa scelta), e se serve "sets"/"requires"/"forbids".',
+    '- Nei finali: "outcome": "positive" | "partial" | "negative".',
+    '',
+    'Produci ESATTAMENTE UN block "branching_scenario" con payload:',
+    '{ "startNodeId": "<id prima scena>", "scored": true, "pillole": true, "gateChoicesOnMedia": true, "nodes": [ … ] }',
     '',
     'REGOLE:',
-    `- Scrivi TUTTO in ${lang} (testi scena, label scelte, feedback, alt e placeholderPrompt).`,
-    '- 6-9 scene totali: 1 iniziale, 2-3 decisioni (più eventuali scene di recupero), 2-3 esiti terminali.',
-    '- Le label delle scelte sono azioni concrete e diverse tra loro: MAI "Continua", "Avanti", "Prosegui" nelle scene quiz.',
-    '- Le scelte di una stessa scena devono avere punteggi DIVERSI e portare a scene DIVERSE.',
-    '- Le vie diverse DEVONO poter condurre sia all\'esito positivo sia al negativo; ogni scena è raggiungibile dalla prima.',
-    '- Gli esiti terminali hanno "choices": [] e un media video segnaposto con testo che spiega l\'esito.',
-    '- Ogni nextNodeId DEVE puntare a un id di nodo esistente; startNodeId DEVE essere la scena iniziale.',
-    '- Il media di OGNI scena è un VIDEO SEGNAPOSTO (cartoon): NON inventare storageKey/URL; lo storyboard va in placeholderPrompt.',
-    '- Personaggio/ambientazione COERENTI tra le scene (stesso protagonista), così il percorso sembra un\'unica storia.',
-    '- Gli id dei nodi/scelte sono slug brevi univoci (es. "intro", "bivio-1", "recupero-1", "esito-ok", "esito-ko").',
-    '- Resta fedele alle fonti: la situazione e le conseguenze devono riflettere ciò che il materiale insegna (procedure, norme, buone pratiche).',
+    `- Scrivi TUTTO in ${lang}.`,
+    '- Le scelte di una stessa scena hanno punteggi DIVERSI e portano a scene DIVERSE.',
+    '- MAI "Continua", "Avanti", "Prosegui" come scelta.',
+    '- Ogni nextNodeId punta a una scena esistente; ogni scena è raggiungibile dalla prima; startNodeId è la prima scena.',
+    '- Il media di ogni scena è un VIDEO SEGNAPOSTO: NON inventare storageKey/URL.',
+    '- Protagonista e ambientazione COERENTI in tutte le scene: è un\'unica storia.',
+    '- Id brevi univoci (es. "inizio", "verifica-ok", "crisi", "recupero", "finale-ok", "finale-meta", "finale-ko"); i segni sono slug brevi.',
+    '- Resta fedele alle fonti: situazioni e conseguenze riflettono ciò che il materiale insegna (procedure, norme, buone pratiche).',
     '',
     input.context,
   ];
@@ -583,8 +587,11 @@ export function videoSpecPrompt(input: {
   bg?: string;
   /** Video-lezione multi-scena (il video È la lezione, qualche minuto). */
   multiScene?: boolean;
+  /** Voce fuoricampo già scritta: va copiata ESATTAMENTE in voiceover.text. */
+  voiceoverText?: string;
 }): string {
   if (input.multiScene) return videoSpecLongFormPrompt(input);
+  const fixedVoice = input.voiceoverText?.trim();
   const lang = languageName(input.language);
   const palette = input.palette && input.palette.length > 0 ? input.palette : ['#0ea5e9', '#22c55e', '#f59e0b', '#111827'];
   const bg = input.bg ?? '#f8fafc';
@@ -592,6 +599,10 @@ export function videoSpecPrompt(input: {
     languageDirective(input.language),
     `Progetta UNA SOLA scena breve di un VIDEO esplicativo ILLUSTRATO stile "explainer animato" (tipo Brain Bites), in ${lang}.`,
     `SCENA (storyboard): ${input.scenePrompt}`,
+    fixedVoice
+      ? 'VOICEOVER GIÀ SCRITTO: copia ESATTAMENTE il testo indicato in "voiceover.text" (non cambiarlo, non accorciarlo). ' +
+        'L\'illustrazione e il titolo devono raccontare proprio quello che dice la voce.'
+      : '',
     '',
     'IMPORTANTE: l\'array "scenes" deve contenere ESATTAMENTE UN elemento (una sola scena). Il clip è breve e ' +
       'con un UNICO voiceover: NON spezzare in più scene.',
@@ -602,7 +613,9 @@ export function videoSpecPrompt(input: {
     '  "version": 1,',
     '  "canvas": { "width": 1920, "height": 1080, "fps": 30 },',
     `  "theme": { "palette": ${JSON.stringify(palette)}, "bg": ${JSON.stringify(bg)}, "fontFamily": "Inter" },`,
-    `  "voiceover": { "text": "<testo COMPLETO della voce fuoricampo in ${lang}, 2-4 frasi che spiegano la scena>", "lang": "${input.language}" },`,
+    fixedVoice
+      ? `  "voiceover": { "text": ${JSON.stringify(fixedVoice)}, "lang": "${input.language}" },`
+      : `  "voiceover": { "text": "<testo COMPLETO della voce fuoricampo in ${lang}, 2-4 frasi che spiegano la scena>", "lang": "${input.language}" },`,
     '  "scenes": [ {',
     '     "id": "<slug>",',
     '     "durationHint": "auto",',

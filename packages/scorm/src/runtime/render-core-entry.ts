@@ -108,10 +108,14 @@ function applyStateful(root: HTMLElement, spec: StatefulSpec): void {
   let state: StatefulState = initialState(spec);
   const labels = runtimeLabels();
 
+  // Al primo montaggio il markup c'è già (render del server) ma la scena va avviata da capo.
+  let mounted = false;
   function rerender(): void {
+    const prev = mounted ? scenarioSnapshot(host!) : undefined;
+    mounted = true;
     host!.innerHTML = '';
     host!.appendChild(mount(renderStateful(spec, state, resolve, labels)));
-    applyScenarioVideoGate(host!);
+    applyScenarioVideoGate(host!, prev);
   }
   function dispatch(ev: string, arg?: string, arg2?: string): void {
     state = reduce(spec, state, { ev, arg, arg2 });
@@ -148,49 +152,65 @@ function applyStateful(root: HTMLElement, spec: StatefulSpec): void {
   rerender();
 }
 
+/** Stato della scena prima di una re-render: serve a non far ripartire il video della stessa scena. */
+interface ScenarioSnapshot {
+  node: string | null;
+  time: number;
+  revealed: boolean;
+}
+
+function scenarioSnapshot(host: HTMLElement): ScenarioSnapshot | undefined {
+  const view = host.querySelector<HTMLElement>('[data-scenario-node]');
+  if (!view) return undefined;
+  const video = host.querySelector<HTMLVideoElement>('video.scenario-video');
+  const decision = host.querySelector<HTMLElement>('.scenario-decision');
+  return {
+    node: view.getAttribute('data-scenario-node'),
+    time: video ? video.currentTime || 0 : 0,
+    revealed: !!decision && !decision.hasAttribute('hidden'),
+  };
+}
+
 /**
- * Libro-game "pillole": in una scena con video "gated" (data-scenario-video=
- * "gate"), nascondi le scelte finché il video non termina, poi rivelale. Se il
- * video non è riproducibile o l'utente usa i controlli, resta un fallback:
- * le scelte compaiono comunque al primo 'ended'. Idempotente per render.
+ * Libro-game "pillole". All'ingresso in una scena NUOVA il video parte dall'inizio in
+ * autoplay; se si resta sulla STESSA scena (es. scelta finale senza scena successiva) il
+ * video NON riparte: riprende dal punto in cui era, fermo. Con il video "gated" la decisione
+ * (situazione, domanda, scelte; o l'esito) compare a fine video, oppure subito con «Vai alle
+ * scelte». Idempotente per render.
  */
-function applyScenarioVideoGate(host: HTMLElement): void {
-  // Qualsiasi video di scena (gate o free): all'ingresso nella scena riparte
-  // dall'inizio e va in autoplay, così navigando tra le scene parte SEMPRE il
-  // video (con audio) della scena corrente, non quello lasciato in pausa prima.
+function applyScenarioVideoGate(host: HTMLElement, prev?: ScenarioSnapshot): void {
+  const view = host.querySelector<HTMLElement>('[data-scenario-node]');
+  const same = !!prev && !!view && prev.node === view.getAttribute('data-scenario-node');
   const sceneVideo = host.querySelector<HTMLVideoElement>('video.scenario-video');
   if (sceneVideo) {
     try {
-      sceneVideo.currentTime = 0;
-      const pr = sceneVideo.play();
-      if (pr && typeof (pr as Promise<void>).catch === 'function') {
-        // L'autoplay con audio può essere bloccato dal browser al primo caricamento
-        // (prima di un'interazione utente): in tal caso restano i controlli manuali.
-        (pr as Promise<void>).catch(() => undefined);
+      if (same) {
+        // Stessa scena: niente riavvio. Torna al punto (o alla fine) e resta fermo.
+        sceneVideo.currentTime = prev!.time;
+      } else {
+        sceneVideo.currentTime = 0;
+        const pr = sceneVideo.play();
+        // L'autoplay con audio può essere bloccato prima di un'interazione: restano i controlli.
+        if (pr && typeof (pr as Promise<void>).catch === 'function') (pr as Promise<void>).catch(() => undefined);
       }
     } catch {
       /* play() non disponibile (es. jsdom): ininfluente */
     }
   }
 
-  // FULLSCREEN premium: il pulsante custom manda a schermo intero lo STAGE
-  // (contenitore video + overlay), NON il <video>, così le scelte restano
-  // sovrapposte e visibili anche in fullscreen. Idempotente per render.
+  // FULLSCREEN: il pulsante manda a schermo intero lo STAGE (video + pannello), non il <video>.
   const stage = host.querySelector<HTMLElement>('.scenario-stage');
   const fsBtn = host.querySelector<HTMLButtonElement>('[data-scenario-fullscreen]');
   if (stage && fsBtn && !fsBtn.getAttribute('data-fs-bound')) {
     fsBtn.setAttribute('data-fs-bound', '1');
     fsBtn.addEventListener('click', () => {
-      const doc = document as Document & { webkitFullscreenElement?: Element | null };
-      const el = stage as HTMLElement & {
-        webkitRequestFullscreen?: () => void;
-      };
-      const d = document as Document & { webkitExitFullscreen?: () => void };
+      const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+      const el = stage as HTMLElement & { webkitRequestFullscreen?: () => void };
       const inFs = !!(document.fullscreenElement || doc.webkitFullscreenElement);
       try {
         if (inFs) {
           if (document.exitFullscreen) void document.exitFullscreen();
-          else if (d.webkitExitFullscreen) d.webkitExitFullscreen();
+          else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
         } else if (el.requestFullscreen) {
           void el.requestFullscreen();
         } else if (el.webkitRequestFullscreen) {
@@ -202,20 +222,34 @@ function applyScenarioVideoGate(host: HTMLElement): void {
     });
   }
 
-  // Gate del VIDEO di scena: nasconde finché il video non finisce sia le scelte
-  // (nodi intermedi) sia l'esito finale (nodo terminale), così prima si guarda
-  // la clip e poi compare il contenuto sovrapposto.
   const gateVideo = host.querySelector<HTMLVideoElement>('video[data-scenario-video="gate"]');
-  const gatedEls = Array.prototype.slice.call(
-    host.querySelectorAll<HTMLElement>(
-      '.scenario-choices[data-choices-gated="1"], .scenario-outcome[data-outcome-gated="1"]',
-    ),
-  ) as HTMLElement[];
-  if (!gateVideo || gatedEls.length === 0) return;
-  // Stato iniziale: elementi nascosti finché il video non finisce.
-  gatedEls.forEach((elm) => elm.setAttribute('hidden', 'hidden'));
-  const reveal = (): void => gatedEls.forEach((elm) => elm.removeAttribute('hidden'));
+  const decision = host.querySelector<HTMLElement>('.scenario-decision[data-scenario-gated="1"]');
+  if (!gateVideo || !decision) return;
+  const wait = host.querySelector<HTMLElement>('[data-scenario-wait]');
+  const reveal = (): void => {
+    decision.removeAttribute('hidden');
+    if (wait) wait.setAttribute('hidden', 'hidden');
+  };
+  if (same && prev!.revealed) {
+    reveal();
+    return;
+  }
+  decision.setAttribute('hidden', 'hidden');
+  if (wait) wait.removeAttribute('hidden');
   gateVideo.addEventListener('ended', reveal, { once: true });
+  const skip = host.querySelector<HTMLButtonElement>('[data-scenario-skip]');
+  if (skip) {
+    skip.addEventListener('click', () => {
+      try {
+        gateVideo.pause();
+      } catch {
+        /* ininfluente */
+      }
+      reveal();
+      const first = decision.querySelector<HTMLElement>('button');
+      if (first) first.focus();
+    });
+  }
 }
 
 /** video-karaoke: tab + evidenziazione cue su timeupdate + click-to-seek. */

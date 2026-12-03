@@ -26,7 +26,7 @@ export interface DndSortState {
 export interface DndOrderState {
   order: string[]; // itemId nell'ordine corrente
 }
-/** Conseguenza di una scelta, mostrata prima di passare alla scena successiva. */
+/** Conseguenza di una scelta (stato storico: le versioni precedenti la mostravano con «Continua»). */
 export interface ScenarioConsequence {
   /** Testo della scelta fatta. */
   choice: string;
@@ -37,11 +37,29 @@ export interface ScenarioConsequence {
   /** 'good' = scelta migliore, 'partial' = accettabile, 'bad' = sbagliata. */
   tone: 'good' | 'partial' | 'bad';
 }
+/** Una decisione presa nel percorso: serve al riquadro «hai scelto» e al riepilogo finale. */
+export interface ScenarioStep {
+  nodeId: string;
+  choiceId: string;
+  label: string;
+  /** 'good' migliore, 'partial' accettabile, 'bad' sbagliata, 'neutral' scena senza valutazione. */
+  tone: 'good' | 'partial' | 'bad' | 'neutral';
+  /** Conseguenza scritta della scelta, se c'è. */
+  feedback?: string;
+  /** Etichetta della scelta migliore della stessa scena, se non è quella fatta. */
+  best?: string;
+}
 export interface ScenarioState {
   currentId: string;
   score: number;
   ended: boolean;
   consequence?: ScenarioConsequence;
+  /** Segni raccolti con le scelte (memoria del percorso). */
+  flags?: string[];
+  /** Decisioni prese, in ordine. */
+  path?: ScenarioStep[];
+  /** L'ultima scelta fatta, mostrata nella scena a cui ha portato. */
+  last?: ScenarioStep;
 }
 export type StatefulState = DndMatchState | DndSortState | DndOrderState | ScenarioState;
 
@@ -128,30 +146,42 @@ function reduceOrder(spec: StatefulSpec, s: DndOrderState, e: StatefulEvent): Dn
 }
 
 function reduceScenario(spec: StatefulSpec, s: ScenarioState, e: StatefulEvent): ScenarioState {
+  const flags = s.flags ?? [];
+  const path = s.path ?? [];
   if (e.ev === 'choose') {
     const node = nodeById(spec, s.currentId);
-    const choice = (node?.choices || []).find((c) => c.id === e.arg);
-    const delta = choice && typeof choice.score === 'number' ? choice.score : 0;
-    const nextScore = s.score + delta;
-    // Più scelte e una conseguenza scritta: prima si mostra cosa succede, poi si prosegue.
-    const feedback = choice?.feedback?.trim();
-    if (choice && feedback && (node?.choices || []).length > 1) {
-      const best = Math.max(...(node?.choices || []).map((c) => (typeof c.score === 'number' ? c.score : 0)));
-      const tone: ScenarioConsequence['tone'] = delta <= 0 ? 'bad' : delta >= best ? 'good' : 'partial';
-      return {
-        currentId: s.currentId,
-        score: nextScore,
-        ended: false,
-        consequence: { choice: choice.label, text: feedback, nextId: choice.nextNodeId, tone },
-      };
+    const visible = visibleChoices(node, flags);
+    const choice = visible.find((c) => c.id === e.arg) ?? (node?.choices || []).find((c) => c.id === e.arg);
+    if (!choice) return s;
+    const delta = typeof choice.score === 'number' ? choice.score : 0;
+    // Valutata solo una vera decisione: più scelte possibili, con punteggi.
+    const decision = visible.length > 1;
+    const scores = visible.map((c) => (typeof c.score === 'number' ? c.score : 0));
+    const best = Math.max(0, ...scores);
+    const tone: ScenarioStep['tone'] = !decision || best <= 0 ? 'neutral' : delta >= best ? 'good' : delta <= 0 ? 'bad' : 'partial';
+    const bestChoice = visible.find((c) => (typeof c.score === 'number' ? c.score : 0) === best);
+    const step: ScenarioStep = {
+      nodeId: s.currentId,
+      choiceId: choice.id,
+      label: choice.label,
+      tone,
+      feedback: choice.feedback?.trim() || undefined,
+      best: decision && tone !== 'good' && tone !== 'neutral' && bestChoice && bestChoice.id !== choice.id ? bestChoice.label : undefined,
+    };
+    const nextFlags = choice.sets?.length ? Array.from(new Set([...flags, ...choice.sets])) : flags;
+    const nextPath = decision ? [...path, step] : path;
+    // La conseguenza È la scena successiva: si passa subito lì (niente «Continua» intermedio).
+    const next = choice.nextNodeId ? nodeById(spec, choice.nextNodeId) : undefined;
+    if (next) {
+      return { currentId: next.id, score: s.score + delta, ended: false, flags: nextFlags, path: nextPath, last: decision ? step : undefined };
     }
-    if (choice?.nextNodeId) return { currentId: choice.nextNodeId, score: nextScore, ended: false };
-    return { ...s, score: nextScore, ended: true };
+    return { currentId: s.currentId, score: s.score + delta, ended: true, flags: nextFlags, path: nextPath, last: decision ? step : s.last };
   }
+  // Stato salvato con la vecchia schermata di conseguenza: si prosegue.
   if (e.ev === 'next' && s.consequence) {
     const nextId = s.consequence.nextId;
-    if (nextId) return { currentId: nextId, score: s.score, ended: false };
-    return { currentId: s.currentId, score: s.score, ended: true };
+    if (nextId) return { currentId: nextId, score: s.score, ended: false, flags, path };
+    return { currentId: s.currentId, score: s.score, ended: true, flags, path };
   }
   if (e.ev === 'restart') return { currentId: String(spec.payload.startNodeId || ''), score: 0, ended: false };
   return s;
@@ -363,6 +393,9 @@ interface Choice {
   nextNodeId?: string;
   score?: number;
   feedback?: string;
+  sets?: string[];
+  requires?: string[];
+  forbids?: string[];
 }
 interface ScenarioNode {
   id: string;
@@ -371,77 +404,90 @@ interface ScenarioNode {
   media?: Record<string, unknown>;
   /** Ruolo didattico: 'teach' (spiega) o 'quiz' (verifica). Opzionale. */
   role?: 'teach' | 'quiz';
+  title?: string;
+  situation?: string;
+  question?: string;
+  outcome?: 'positive' | 'partial' | 'negative';
 }
 function nodeById(spec: StatefulSpec, id: string): ScenarioNode | undefined {
   return ((spec.payload.nodes as ScenarioNode[]) || []).find((n) => n.id === id);
 }
 
 /**
- * Punteggio massimo teorico dello scenario: per ogni nodo che ha scelte con
- * punteggio, somma il MASSIMO tra le sue scelte. Approssimazione robusta del
- * "percorso migliore", indipendente dalla topologia dei branch. Serve a
- * normalizzare lo score finale in un rapporto 0..1 per l'esito qualitativo.
+ * Scelte disponibili in una scena dati i segni raccolti (memoria del percorso). Se i vincoli
+ * le escludessero tutte, le mostra tutte: lo scenario non deve mai bloccarsi.
+ */
+function visibleChoices(node: ScenarioNode | undefined, flags: string[]): Choice[] {
+  const all = node?.choices || [];
+  const has = (f: string): boolean => flags.indexOf(f) >= 0;
+  const ok = all.filter((c) => (c.requires || []).every(has) && !(c.forbids || []).some(has));
+  return ok.length > 0 ? ok : all;
+}
+
+/**
+ * Punteggio massimo raggiungibile: il miglior PERCORSO dalla scena iniziale (non la somma di
+ * tutte le scene, che su rami diversi gonfierebbe il massimo e abbasserebbe ogni esito).
  */
 function scenarioMaxScore(spec: StatefulSpec): number {
-  const nodes = (spec.payload.nodes as ScenarioNode[]) || [];
-  let max = 0;
-  for (const n of nodes) {
-    const scores = (n.choices || [])
-      .map((c) => (typeof c.score === 'number' ? c.score : 0))
-      .filter((v) => v > 0);
-    if (scores.length) max += Math.max(...scores);
-  }
-  return max;
+  const memo: Record<string, number> = {};
+  const visiting: Record<string, boolean> = {};
+  const walk = (id: string | undefined): number => {
+    if (!id) return 0;
+    if (memo[id] !== undefined) return memo[id]!;
+    if (visiting[id]) return 0; // ciclo: non conta due volte
+    const node = nodeById(spec, id);
+    if (!node) return 0;
+    visiting[id] = true;
+    let best = 0;
+    for (const c of node.choices || []) {
+      const v = (typeof c.score === 'number' ? Math.max(0, c.score) : 0) + walk(c.nextNodeId);
+      if (v > best) best = v;
+    }
+    visiting[id] = false;
+    memo[id] = best;
+    return best;
+  };
+  return walk(String(spec.payload.startNodeId || ''));
 }
+
+const TONE_MARK: Record<ScenarioStep['tone'], string> = { good: '\u2713', partial: '\u223C', bad: '\u2717', neutral: '\u2022' };
+
+/** Riquadro «Hai scelto…»: la scelta che ha portato a questa scena, con la sua conseguenza scritta. */
+function lastChoiceCard(step: ScenarioStep, L: CourseLabels): VNode {
+  return h('div', { class: 'scenario-last scenario-last--' + step.tone, role: 'status' }, [
+    h('p', { class: 'scenario-last-choice' }, [h('span', { class: 'scenario-last-mark', 'aria-hidden': 'true' }, [TONE_MARK[step.tone]]), `${L.scenarioYouChose}: ${step.label}`]),
+    step.feedback ? h('p', { class: 'scenario-last-text' }, [step.feedback]) : null,
+  ]);
+}
+
 function renderScenario(spec: StatefulSpec, s: ScenarioState, resolveMedia: MediaResolver, L: CourseLabels): VNode {
   const node = nodeById(spec, s.currentId);
-  const children: VChild[] = [];
   if (!node) {
-    children.push(h('p', { class: 'scenario-end' }, [L.scenarioNoStart]));
-    return h('div', { class: 'scenario-view', 'aria-live': 'polite' }, children);
+    return h('div', { class: 'scenario-view', 'aria-live': 'polite' }, [h('p', { class: 'scenario-end' }, [L.scenarioNoStart])]);
   }
-  // Ruolo didattico della scena (pillole): 'teach' spiega, 'quiz' verifica.
-  // Se assente, lo deduciamo: più di una scelta ⇒ quiz, altrimenti teach.
-  const role =
-    node.role === 'teach' || node.role === 'quiz'
-      ? node.role
-      : (node.choices || []).length > 1
-        ? 'quiz'
-        : 'teach';
-  // Libro-game "pillole": le scelte compaiono dopo il video della scena.
+  const flags = s.flags ?? [];
+  const choices = visibleChoices(node, flags);
+  // Ruolo didattico della scena: più di una scelta ⇒ decisione, altrimenti racconto.
+  const role = node.role === 'teach' || node.role === 'quiz' ? node.role : choices.length > 1 ? 'quiz' : 'teach';
+  const decision = choices.length > 1;
   const gateOnMedia = spec.payload.gateChoicesOnMedia === true;
   const media = node.media;
   const isVideo = !!media && String(media.kind) === 'video';
   const mediaSrc = media ? resolveMedia(media) : null;
-  // Il gating è attivo solo se c'è un video RIPRODUCIBILE (src risolto): su un
-  // segnaposto senza file non si può aspettare la fine, quindi le scelte restano
-  // visibili per non bloccare la fruizione in anteprima.
-  const gated = gateOnMedia && isVideo && !!mediaSrc;
+  const hasPlayableVideo = isVideo && !!mediaSrc;
+  // Le scelte aspettano la fine del video solo se c'è un video vero da guardare.
+  const gated = gateOnMedia && hasPlayableVideo;
+  const ended = s.ended || (node.choices || []).length === 0;
 
-  const noChoices = (node.choices || []).length === 0;
-  const ended = s.ended || noChoices;
-
-  // --- PLAYER: un "palco" (stage) con il video a tutto riquadro e, SOPRA, gli
-  // overlay (testo della scena + scelte + esito). Così l'esperienza è tutta
-  // dentro il player: l'utente guarda, poi le scelte compaiono sovrapposte al
-  // video e, al click, parte la clip della scena successiva (stesso player). ---
-  const stageChildren: VChild[] = [];
-
-  if (isVideo && mediaSrc) {
-    stageChildren.push(
+  // --- SCHERMO: il video della scena (16:9), il pulsante schermo intero e il preload. ---
+  const screen: VChild[] = [];
+  if (hasPlayableVideo) {
+    screen.push(
       h('video', {
-        // NB: niente class 'block-media': quella regola globale (per immagini
-        // inline nel testo) impone height:auto + max-width/height e impedirebbe
-        // al video di riempire lo stage (apparirebbe piccolo). Lo .scenario-video
-        // ha il suo CSS (absolute inset:0, 100%).
         class: 'scenario-video',
         src: mediaSrc,
-        // Controlli nativi (play/pause/seek/volume): standard e accessibili.
-        // Il pulsante fullscreen NATIVO è nascosto via CSS (controlsList +
-        // ::-webkit-media-controls-fullscreen-button) perché manderebbe a schermo
-        // intero SOLO il <video>, senza gli overlay. Il fullscreen "buono" è il
-        // pulsante custom .scenario-fs-btn che fa FS dello STAGE (video+overlay).
         controls: 'true',
+        // Il fullscreen nativo porterebbe a schermo intero solo il <video>, senza il pannello.
         controlslist: 'nofullscreen nodownload',
         disablepictureinpicture: 'true',
         playsinline: 'true',
@@ -449,114 +495,120 @@ function renderScenario(spec: StatefulSpec, s: ScenarioState, resolveMedia: Medi
         'data-scenario-video': gated ? 'gate' : 'free',
       }),
     );
-    // Pulsante fullscreen custom (il behavior runtime aggancia il click allo
-    // stage). Rendering sul server; se JS è assente resta un pulsante inerte.
-    stageChildren.push(
-      h(
+  } else if (isVideo) {
+    // Clip non ancora prodotta: mai mostrare lo storyboard (è un'istruzione per chi crea il corso).
+    screen.push(h('div', { class: 'scenario-video-placeholder', 'aria-label': String(media?.alt || '') }, [L.scenarioVideoSoon]));
+  } else if (mediaSrc) {
+    screen.push(h('img', { class: 'scenario-image', src: mediaSrc, alt: String(media?.alt || ''), loading: 'lazy' }));
+  }
+  if (screen.length > 0) {
+    screen.push(
+      // Icona disegnata (il glifo ⛶ manca in molti font e compariva come un quadratino).
+      hHtml(
         'button',
-        {
-          class: 'scenario-fs-btn',
-          type: 'button',
-          'data-scenario-fullscreen': '1',
-          'aria-label': L.scenarioFullscreen,
-          title: L.scenarioFullscreen,
-        },
-        ['\u26F6'],
+        { class: 'scenario-fs-btn', type: 'button', 'data-scenario-fullscreen': '1', 'aria-label': L.scenarioFullscreen, title: L.scenarioFullscreen },
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
       ),
     );
-  } else if (isVideo && !mediaSrc) {
-    stageChildren.push(
-      // Clip non ancora prodotta: mai mostrare lo storyboard (è un'istruzione per chi crea il corso).
-      h('div', { class: 'scenario-video-placeholder', 'aria-label': String(media?.alt || '') }, [L.scenarioVideoSoon]),
-    );
-  } else if (mediaSrc) {
-    stageChildren.push(
-      h('img', { class: 'scenario-image', src: mediaSrc, alt: String(media?.alt || ''), loading: 'lazy' }),
-    );
   }
-
-  // Preload nascosto delle clip delle scene raggiungibili (nextNodeId): così al
-  // click la scena successiva parte senza stacco percepibile. Idempotente.
+  // Preload delle clip raggiungibili: al click la scena successiva parte senza stacco.
   if (!ended) {
-    for (const ch of node.choices || []) {
-      if (!ch.nextNodeId) continue;
-      const nx = nodeById(spec, ch.nextNodeId);
+    for (const ch of choices) {
+      const nx = ch.nextNodeId ? nodeById(spec, ch.nextNodeId) : undefined;
       const nm = nx?.media;
       const nsrc = nm ? resolveMedia(nm as Record<string, unknown>) : null;
       if (nsrc && String((nm as Record<string, unknown>).kind) === 'video') {
-        stageChildren.push(
-          h('video', { class: 'scenario-preload', src: nsrc, preload: 'auto', muted: 'true', 'aria-hidden': 'true' }),
-        );
+        screen.push(h('video', { class: 'scenario-preload', src: nsrc, preload: 'auto', muted: 'true', 'aria-hidden': 'true' }));
       }
     }
   }
 
-  // Overlay di CONTENUTO: testo della scena. UX premium: se la scena ha un
-  // VIDEO riproducibile, il parlato è GIÀ nel video (con sottotitoli karaoke
-  // incisi), quindi un velo di testo permanente sopra il player è ridondante e
-  // copre l'immagine. Lo mostriamo SOLO come fallback testuale quando NON c'è un
-  // video riproducibile (segnaposto o media immagine). Le scelte/esiti restano
-  // in overlay come prima.
-  const overlayChildren: VChild[] = [];
+  // --- PANNELLO sotto lo schermo: cosa è appena successo, la situazione, la domanda, le scelte. ---
+  const panel: VChild[] = [];
+  if (s.last && !ended) panel.push(lastChoiceCard(s.last, L));
+  // Situazione: il campo dedicato o, per i contenuti precedenti, il testo della scena.
+  const situation = node.situation?.trim();
   const html = node.content?.html || '';
-  const hasPlayableVideo = isVideo && !!mediaSrc;
-  if (html && !hasPlayableVideo && !s.consequence) {
-    overlayChildren.push(hHtml('div', { class: 'block-rich scenario-text' }, html));
-  }
+  const situationNode: VChild = situation ? h('p', { class: 'scenario-situation' }, [situation]) : html ? hHtml('div', { class: 'block-rich scenario-situation' }, html) : null;
 
-  // Overlay di SCELTE (sovrapposte al video). Se "gated" parte nascosto e il
-  // behavior lo rivela a fine video (data-choices-gated="1").
-  if (s.consequence) {
-    const c = s.consequence;
-    overlayChildren.push(
-      h('div', { class: 'scenario-consequence scenario-consequence--' + c.tone, role: 'status' }, [
-        h('p', { class: 'scenario-consequence-choice' }, [`${L.scenarioYouChose}: ${c.choice}`]),
-        h('p', { class: 'scenario-consequence-text' }, [c.text]),
-        h('button', { class: 'scenario-choice scenario-next', type: 'button', 'data-ev': 'next' }, [L.scenarioContinue]),
-      ]),
-    );
-  } else if (!ended) {
-    const choiceButtons: VChild[] = (node.choices || []).map((ch) =>
-      h('button', { class: 'scenario-choice', type: 'button', 'data-ev': 'choose', 'data-arg': ch.id }, [ch.label]),
-    );
-    overlayChildren.push(
+  const reveal: VChild[] = [];
+  if (!ended) {
+    const n = (s.path?.length ?? 0) + 1;
+    if (decision) reveal.push(h('p', { class: 'scenario-kicker' }, [node.title ? `${L.scenarioDecision(n)} · ${node.title}` : L.scenarioDecision(n)]));
+    else if (node.title) reveal.push(h('p', { class: 'scenario-kicker' }, [node.title]));
+    if (situationNode) reveal.push(situationNode);
+    if (decision) reveal.push(h('p', { class: 'scenario-question' }, [node.question?.trim() || L.scenarioWhatDoYouDo]));
+    reveal.push(
       h(
         'div',
-        {
-          class: 'scenario-choices scenario-choices--overlay' + (gated ? ' is-gated' : ''),
-          'data-choices-gated': gated ? '1' : '0',
-        },
-        choiceButtons,
+        { class: 'scenario-choices' + (decision ? '' : ' scenario-choices--single') },
+        choices.map((ch) => h('button', { class: 'scenario-choice', type: 'button', 'data-ev': 'choose', 'data-arg': ch.id }, [ch.label])),
       ),
     );
   } else {
-    // Esito finale QUALITATIVO: una frase esplicativa (non un numero), derivata
-    // dal rapporto punteggio/massimo teorico. Se il nodo finale ha un video
-    // riproducibile, l'esito è "gated": compare DOPO la fine del video (come le
-    // scelte), così prima si guarda la scena conclusiva e poi arriva il verdetto.
+    // FINALE: com'è andata, il testo vero della scena finale e il riepilogo delle scelte.
     const maxScore = scenarioMaxScore(spec);
     const ratio = maxScore > 0 ? Math.max(0, Math.min(1, s.score / maxScore)) : s.score > 0 ? 1 : 0;
-    const outcomeGated = gateOnMedia && hasPlayableVideo;
-    overlayChildren.push(
-      h(
-        'div',
-        {
-          class: 'scenario-outcome' + (outcomeGated ? ' is-gated' : ''),
-          'data-outcome-gated': outcomeGated ? '1' : '0',
-        },
-        [
-          h('p', { class: 'scenario-end' }, [L.scenarioOutcome(ratio)]),
-          h('button', { class: 'scenario-restart', type: 'button', 'data-ev': 'restart' }, [L.scenarioRestart]),
-        ],
-      ),
-    );
+    const kind: 'positive' | 'partial' | 'negative' = node.outcome ?? (ratio >= 0.8 ? 'positive' : ratio >= 0.4 ? 'partial' : 'negative');
+    reveal.push(h('p', { class: 'scenario-outcome-badge scenario-outcome-badge--' + kind }, [L.scenarioOutcomeTitle(kind)]));
+    if (node.title) reveal.push(h('p', { class: 'scenario-kicker' }, [node.title]));
+    if (situationNode) reveal.push(situationNode);
+    // La frase segue l'esito dichiarato del finale; il punteggio decide solo tra «ben fatto» e
+    // «potevi fare meglio» quando la situazione è risolta.
+    const phraseRatio = !node.outcome ? ratio : kind === 'positive' ? Math.max(0.4, ratio) : kind === 'partial' ? 0.5 : 0;
+    reveal.push(h('p', { class: 'scenario-end' }, [L.scenarioOutcome(phraseRatio)]));
+    const path = s.path ?? [];
+    if (path.length > 0) {
+      reveal.push(
+        h('div', { class: 'scenario-path' }, [
+          h('p', { class: 'scenario-path-title' }, [L.scenarioYourPath]),
+          h(
+            'ol',
+            { class: 'scenario-path-list' },
+            path.map((st) =>
+              h('li', { class: 'scenario-path-step scenario-path-step--' + st.tone }, [
+                h('span', { class: 'scenario-last-mark', 'aria-hidden': 'true' }, [TONE_MARK[st.tone]]),
+                h('span', { class: 'scenario-path-label' }, [
+                  st.label,
+                  st.best ? h('span', { class: 'scenario-path-best' }, [`${L.scenarioBetter}: ${st.best}`]) : null,
+                ]),
+              ]),
+            ),
+          ),
+        ]),
+      );
+    }
+    reveal.push(h('button', { class: 'scenario-restart', type: 'button', 'data-ev': 'restart' }, [L.scenarioRestart]));
   }
 
-  stageChildren.push(h('div', { class: 'scenario-overlay' }, overlayChildren));
+  if (gated) {
+    // Mentre la scena scorre: una riga e la scorciatoia per decidere subito.
+    panel.push(
+      h('div', { class: 'scenario-wait', 'data-scenario-wait': '1' }, [
+        h('p', { class: 'scenario-wait-text' }, [L.scenarioWatchFirst]),
+        h('button', { class: 'scenario-skip', type: 'button', 'data-scenario-skip': '1' }, [L.scenarioSkipToChoices]),
+      ]),
+    );
+  }
+  panel.push(
+    h(
+      'div',
+      {
+        class: 'scenario-decision' + (ended ? ' scenario-outcome' : '') + (gated ? ' is-gated' : ''),
+        'data-scenario-gated': gated ? '1' : '0',
+      },
+      reveal,
+    ),
+  );
 
   return h(
     'div',
-    { class: 'scenario-view scenario-' + role, 'data-scenario-role': role, 'aria-live': 'polite' },
-    [h('div', { class: 'scenario-stage' }, stageChildren)],
+    { class: 'scenario-view scenario-' + role + (ended ? ' is-ended' : ''), 'data-scenario-role': role, 'data-scenario-node': node.id, 'aria-live': 'polite' },
+    [
+      h('div', { class: 'scenario-stage' }, [
+        screen.length > 0 ? h('div', { class: 'scenario-screen' }, screen) : null,
+        h('div', { class: 'scenario-panel' }, panel),
+      ]),
+    ],
   );
 }

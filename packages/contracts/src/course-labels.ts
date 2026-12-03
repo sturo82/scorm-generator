@@ -107,6 +107,20 @@ export interface CourseLabels {
   scenarioVideoSoon: string;
   /** Tooltip/aria del pulsante schermo intero del player libro-game. */
   scenarioFullscreen: string;
+  /** Domanda di ripiego di una decisione senza domanda scritta. */
+  scenarioWhatDoYouDo: string;
+  /** Riga sotto il video mentre la scena è in riproduzione. */
+  scenarioWatchFirst: string;
+  /** Pulsante per andare subito alle scelte senza aspettare la fine del video. */
+  scenarioSkipToChoices: string;
+  /** Intestazione «Decisione N». */
+  scenarioDecision: (n: number) => string;
+  /** Titolo del riepilogo delle scelte nel finale. */
+  scenarioYourPath: string;
+  /** Etichetta della scelta migliore, nel riepilogo, quando non è quella fatta. */
+  scenarioBetter: string;
+  /** Titolo del finale secondo l'esito. */
+  scenarioOutcomeTitle: (kind: 'positive' | 'partial' | 'negative') => string;
   transcript: string;
   /** Etichetta e lingua (BCP-47) della traccia sottotitoli attivabile dal pulsante CC del player. */
   captions: string;
@@ -198,6 +212,13 @@ const EN: CourseLabels = {
   scenarioYouChose: 'You chose',
   scenarioVideoSoon: 'Video coming soon',
   scenarioFullscreen: 'Full screen',
+  scenarioWhatDoYouDo: 'What do you do?',
+  scenarioWatchFirst: 'Watch the scene: then it is your call.',
+  scenarioSkipToChoices: 'Go to the choices',
+  scenarioDecision: (n) => `Decision ${n}`,
+  scenarioYourPath: 'Your choices',
+  scenarioBetter: 'Best choice',
+  scenarioOutcomeTitle: (k) => (k === 'positive' ? 'Situation resolved' : k === 'partial' ? 'Only partly resolved' : 'Situation compromised'),
   transcript: 'Transcript',
   captions: 'Captions',
   captionsLang: 'en',
@@ -286,6 +307,13 @@ const IT: CourseLabels = {
   scenarioYouChose: 'Hai scelto',
   scenarioVideoSoon: 'Video in arrivo',
   scenarioFullscreen: 'Schermo intero',
+  scenarioWhatDoYouDo: 'Cosa fai?',
+  scenarioWatchFirst: 'Guarda la scena: poi tocca a te decidere.',
+  scenarioSkipToChoices: 'Vai alle scelte',
+  scenarioDecision: (n) => `Decisione ${n}`,
+  scenarioYourPath: 'Le tue scelte',
+  scenarioBetter: 'Scelta migliore',
+  scenarioOutcomeTitle: (k) => (k === 'positive' ? 'Situazione risolta' : k === 'partial' ? 'Risolta solo in parte' : 'Situazione compromessa'),
   transcript: 'Trascrizione',
   captions: 'Sottotitoli',
   captionsLang: 'it',

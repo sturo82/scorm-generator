@@ -1926,7 +1926,7 @@ export class MediaService implements OnModuleInit {
     }
     const toStart = candidates
       .slice(0, Math.min(room, MEDIA_CAPS.interactiveMaxScenes))
-      .map((s) => ({ blockId: s.blockId, sceneId: s.sceneId, prompt: s.prompt, multiScene: s.multiScene === true }))
+      .map((s) => ({ blockId: s.blockId, sceneId: s.sceneId, prompt: s.prompt, multiScene: s.multiScene === true, voiceover: s.voiceover }))
       .filter((s) => s.prompt.length > 0);
 
     if (toStart.length === 0) {
@@ -1991,7 +1991,7 @@ export class MediaService implements OnModuleInit {
       durationSec: number;
       speechEngine?: 'standard' | 'neural' | 'generative';
     },
-    scenes: Array<{ blockId: string; sceneId: string; prompt: string; multiScene?: boolean }>,
+    scenes: Array<{ blockId: string; sceneId: string; prompt: string; multiScene?: boolean; voiceover?: string }>,
     billing?: { reservation: Reservation; feature: string },
   ): Promise<void> {
     if (!this.cartoonGen) {
@@ -2002,7 +2002,7 @@ export class MediaService implements OnModuleInit {
     try {
     for (const s of scenes) {
       const ctx = { ...base, blockId: s.blockId, sceneId: s.sceneId };
-      const jobRef = await this.startCartoonJobWithRetry(s.prompt, base, s.multiScene === true).catch((err) => {
+      const jobRef = await this.startCartoonJobWithRetry(s.prompt, base, s.multiScene === true, s.voiceover).catch((err) => {
         this.logger.warn(`Avvio cartoon scena ${s.sceneId} fallito: ${rawVideoGenError(err)}`);
         return null;
       });
@@ -2032,6 +2032,7 @@ export class MediaService implements OnModuleInit {
     prompt: string,
     opts: { language?: string; durationSec: number; speechEngine?: 'standard' | 'neural' | 'generative' },
     multiScene = false,
+    voiceoverText?: string,
   ): Promise<string> {
     let lastErr: unknown;
     for (let attempt = 0; attempt < CARTOON_START_MAX_ATTEMPTS; attempt++) {
@@ -2043,6 +2044,7 @@ export class MediaService implements OnModuleInit {
           aspectRatio: '16:9',
           speechEngine: opts.speechEngine,
           multiScene,
+          ...(voiceoverText ? { voiceoverText } : {}),
         });
         return jobRef;
       } catch (err) {

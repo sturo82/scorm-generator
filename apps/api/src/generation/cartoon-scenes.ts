@@ -14,6 +14,7 @@
  * modifiche. Type-light per lavorare sul JSON non tipizzato dei block.
  */
 
+import { MEDIA_CAPS } from '@scorm/contracts';
 /** MediaRef "vivo" dentro il JSON dei block (mutabile in place). */
 export type CartoonMedia = Record<string, unknown>;
 
@@ -34,6 +35,8 @@ export interface CartoonScene {
    * un singolo clip breve. False/assente = clip mono-scena (scenari, hook).
    */
   multiScene?: boolean;
+  /** Copione parlato già scritto (scene di libro-game con `narration`). */
+  voiceover?: string;
 }
 
 type BlockLike = { id?: unknown; type?: string; payload?: unknown };
@@ -82,7 +85,9 @@ export function collectCartoonScenes(
         if (String(media.kind) !== 'video') continue;
         // Garantisce che la media esista come oggetto vivo sul node.
         n.media = media;
-        out.push({ blockId: bid, sceneId: nid, prompt: scenePrompt(media), media });
+        // Copione della scena: entro il tetto di parole di una clip (la riserva di crediti copre quella durata).
+        const narration = typeof n.narration === 'string' ? n.narration.trim().split(/\s+/).slice(0, MEDIA_CAPS.sceneMaxWords).join(' ') : '';
+        out.push({ blockId: bid, sceneId: nid, prompt: scenePrompt(media), media, ...(narration ? { voiceover: narration } : {}) });
       }
     } else if (b.type === 'video_checkpoint') {
       // Il video_checkpoint ha UNA scena: la sceneId coincide col block id.

@@ -121,6 +121,16 @@ export const BranchingChoice = z.object({
   /** Punteggio attribuito alla scelta (per scenari valutati). */
   score: z.number().optional(),
   feedback: z.string().optional(),
+  /**
+   * Memoria delle scelte (libro-game): «segni» che questa scelta lascia (es. "verificato",
+   * "cliente-irritato"). Le scelte successive possono richiederli o escluderli, così una
+   * decisione presa prima cambia le opzioni disponibili dopo.
+   */
+  sets: z.array(Id).optional(),
+  /** La scelta compare solo se TUTTI questi segni sono stati raccolti. */
+  requires: z.array(Id).optional(),
+  /** La scelta NON compare se anche uno di questi segni è stato raccolto. */
+  forbids: z.array(Id).optional(),
 });
 /**
  * Ruolo didattico della scena nel formato "pillole":
@@ -146,6 +156,22 @@ export const BranchingNode = z.object({
   media: MediaRef.optional(),
   /** Ruolo didattico della scena (spiegazione vs verifica). Opzionale. */
   role: BranchingNodeRole.optional(),
+  /** Titolo breve della scena (es. «La telefonata»). */
+  title: z.string().optional(),
+  /**
+   * Situazione in 1-2 frasi, sempre visibile accanto alle scelte: dice a chi guarda dove si
+   * trova e che cosa sta succedendo (nelle scene finali: com'è andata a finire e perché).
+   */
+  situation: z.string().optional(),
+  /** La domanda della decisione (es. «Il cliente minaccia di andarsene. Cosa fai?»). */
+  question: z.string().optional(),
+  /**
+   * Copione parlato della clip: apre con la conseguenza della scelta che porta qui, racconta
+   * la situazione e chiude con la domanda. È il testo della voce del video della scena.
+   */
+  narration: z.string().optional(),
+  /** Solo scene finali: com'è andata (risolta, risolta in parte, compromessa). */
+  outcome: z.enum(['positive', 'partial', 'negative']).optional(),
   choices: z.array(BranchingChoice).default([]),
 });
 export const BranchingScenarioPayload = Scorable.partial().extend({

@@ -128,8 +128,8 @@ describe('video-spec-timing', () => {
       layers: [{ id: 'l', component: 'Caption', props: {}, enter: { at: { word: 0 }, anim: 'none', ms: 1 } }],
     } as unknown as Scene;
     const b = computeSceneBounds(scene, WORDS, 0, 30);
-    // ultima parola endMs=2000 + coda 600 = 2600ms @30fps = 78 frame
-    expect(b.endFrame).toBe(78);
+    // ultima parola endMs=2000 + coda 1200 = 3200ms @30fps = 96 frame
+    expect(b.endFrame).toBe(96);
   });
 
   it('computeSceneBounds: auto senza word-timings → fallback', () => {
@@ -163,9 +163,9 @@ describe('video-spec-timing', () => {
     // Scena A: da start parola 0 (0ms=frame 0) a fine parola 1 (1000ms=frame 30).
     expect(all[0]!.startFrame).toBe(0);
     expect(all[0]!.endFrame).toBe(30);
-    // Scena B (ultima): da 1000ms (frame 30) estesa a fine audio 2000ms + coda 600 = 2600ms = 78 frame.
+    // Scena B (ultima): da 1000ms (frame 30) estesa a fine audio 2000ms + coda 1200 = 3200ms = 96 frame.
     expect(all[1]!.startFrame).toBe(30);
-    expect(all[1]!.endFrame).toBe(78);
+    expect(all[1]!.endFrame).toBe(96);
     // Le scene NON si sommano: la fine della B coincide con la fine reale del voiceover.
   });
 });

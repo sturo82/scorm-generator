@@ -30,6 +30,8 @@ export type GenerateSpecFn = (input: {
   language: string;
   /** true = video-lezione multi-scena (voiceover esteso); false = clip breve. */
   multiScene?: boolean;
+  /** Voce fuoricampo già scritta: va usata tale e quale. */
+  voiceoverText?: string;
 }) => Promise<{ spec: VideoSpec; usage?: { inputTokens: number; outputTokens: number }; model?: string }>;
 
 /**
@@ -132,7 +134,11 @@ export class RemotionCartoonProvider implements TextToVideoProvider {
         scenePrompt: input.prompt,
         language,
         multiScene: input.multiScene,
+        voiceoverText: input.voiceoverText,
       });
+      // Copione già scritto (scena di libro-game): la voce dice esattamente quel testo.
+      const fixedVoice = input.voiceoverText?.trim();
+      if (fixedVoice && !input.multiScene) spec.voiceover = { ...spec.voiceover, text: fixedVoice };
       // Stile B: genera le illustrazioni delle scene (Bedrock) e popola src.
       await this.resolveIllustrations(spec);
       // Video-lezione multi-scena: costruisci l'SSML del voiceover con pause

@@ -160,29 +160,26 @@ function StatefulView({ node, spec }: { node: VNode; spec: StatefulSpec }): Reac
     setState((s) => reduce(spec, s, { ev, arg, arg2 }));
   }
 
-  // Parità col player SCORM per lo scenario "pillole": a ogni scena il video
-  // parte dall'inizio in autoplay e, se "gated", le scelte in overlay restano
-  // nascoste finché il video non finisce (poi compaiono). Il preload della clip
-  // successiva è già nel markup (<video class="scenario-preload">).
+  // Parità col player SCORM per lo scenario "pillole": entrando in una scena NUOVA il video
+  // parte dall'inizio; restando sulla STESSA scena non riparte. Se "gated", la decisione
+  // compare a fine video oppure con «Vai alle scelte».
+  const sceneRef = React.useRef<{ node: string | null; revealed: boolean }>({ node: null, revealed: false });
   React.useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    // Fullscreen premium: il pulsante custom manda a schermo intero lo STAGE
-    // (video + overlay), non il <video>, così le scelte restano visibili.
+    const cleanups: Array<() => void> = [];
     const stage = root.querySelector<HTMLElement>('.scenario-stage');
     const fsBtn = root.querySelector<HTMLButtonElement>('[data-scenario-fullscreen]');
-    let onFsClick: (() => void) | null = null;
     if (stage && fsBtn && !fsBtn.getAttribute('data-fs-bound')) {
       fsBtn.setAttribute('data-fs-bound', '1');
-      onFsClick = (): void => {
-        const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      const onFsClick = (): void => {
+        const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
         const el = stage as HTMLElement & { webkitRequestFullscreen?: () => void };
-        const d = document as Document & { webkitExitFullscreen?: () => void };
         const inFs = !!(document.fullscreenElement || doc.webkitFullscreenElement);
         try {
           if (inFs) {
             if (document.exitFullscreen) void document.exitFullscreen();
-            else if (d.webkitExitFullscreen) d.webkitExitFullscreen();
+            else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
           } else if (el.requestFullscreen) {
             void el.requestFullscreen();
           } else if (el.webkitRequestFullscreen) {
@@ -193,35 +190,53 @@ function StatefulView({ node, spec }: { node: VNode; spec: StatefulSpec }): Reac
         }
       };
       fsBtn.addEventListener('click', onFsClick);
+      cleanups.push(() => {
+        fsBtn.removeEventListener('click', onFsClick);
+        fsBtn.removeAttribute('data-fs-bound');
+      });
     }
-
+    const nodeId = root.querySelector<HTMLElement>('[data-scenario-node]')?.getAttribute('data-scenario-node') ?? null;
+    const same = nodeId !== null && sceneRef.current.node === nodeId;
+    if (!same) sceneRef.current = { node: nodeId, revealed: false };
     const video = root.querySelector<HTMLVideoElement>('video.scenario-video');
-    if (!video) {
-      return () => {
-        if (onFsClick && fsBtn) fsBtn.removeEventListener('click', onFsClick);
+    if (video && !same) {
+      try {
+        video.currentTime = 0;
+        const pr = video.play();
+        if (pr && typeof pr.catch === 'function') pr.catch(() => undefined);
+      } catch {
+        /* play() non disponibile */
+      }
+    }
+    const gateVideo = root.querySelector<HTMLVideoElement>('video[data-scenario-video="gate"]');
+    const decision = root.querySelector<HTMLElement>('.scenario-decision[data-scenario-gated="1"]');
+    const wait = root.querySelector<HTMLElement>('[data-scenario-wait]');
+    if (gateVideo && decision) {
+      const reveal = (): void => {
+        decision.removeAttribute('hidden');
+        wait?.setAttribute('hidden', 'hidden');
+        sceneRef.current.revealed = true;
       };
+      if (same && sceneRef.current.revealed) {
+        reveal();
+      } else {
+        decision.setAttribute('hidden', 'hidden');
+        wait?.removeAttribute('hidden');
+        gateVideo.addEventListener('ended', reveal);
+        cleanups.push(() => gateVideo.removeEventListener('ended', reveal));
+        const skip = root.querySelector<HTMLButtonElement>('[data-scenario-skip]');
+        if (skip) {
+          const onSkip = (): void => {
+            gateVideo.pause();
+            reveal();
+            decision.querySelector<HTMLElement>('button')?.focus();
+          };
+          skip.addEventListener('click', onSkip);
+          cleanups.push(() => skip.removeEventListener('click', onSkip));
+        }
+      }
     }
-    try {
-      video.currentTime = 0;
-      const pr = video.play();
-      if (pr && typeof pr.catch === 'function') pr.catch(() => undefined);
-    } catch {
-      /* play() non disponibile */
-    }
-    const gatedEls = Array.from(
-      root.querySelectorAll<HTMLElement>(
-        '.scenario-choices[data-choices-gated="1"], .scenario-outcome[data-outcome-gated="1"]',
-      ),
-    );
-    const reveal = (): void => gatedEls.forEach((elm) => elm.removeAttribute('hidden'));
-    if (gatedEls.length) {
-      gatedEls.forEach((elm) => elm.setAttribute('hidden', 'hidden'));
-      video.addEventListener('ended', reveal, { once: true });
-    }
-    return () => {
-      video.removeEventListener('ended', reveal);
-      if (onFsClick && fsBtn) fsBtn.removeEventListener('click', onFsClick);
-    };
+    return () => cleanups.forEach((f) => f());
   }, [state]);
   function onClick(e: React.MouseEvent<HTMLDivElement>): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-ev]');

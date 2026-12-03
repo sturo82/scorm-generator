@@ -61,8 +61,8 @@ export function resolveFrame(
  * `startFrame` è il frame assoluto dove la scena inizia (= fine della scena
  * precedente, 0 per la prima).
  */
-/** Coda (ms) aggiunta dopo l'ultima parola, così l'ultima sillaba non è tagliata. */
-const TAIL_MS = 600;
+/** Coda (ms) dopo la fine reale della voce: un respiro prima che compaiano le scelte, senza tagli. */
+const TAIL_MS = 1200;
 
 export function computeSceneBounds(
   scene: Scene,

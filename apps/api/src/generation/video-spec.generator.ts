@@ -47,6 +47,8 @@ export interface GenerateVideoSpecInput {
    * classico di scenari e hook).
    */
   multiScene?: boolean;
+  /** Voce fuoricampo già scritta (copione della scena): da usare tale e quale. */
+  voiceoverText?: string;
 }
 
 export interface GenerateVideoSpecResult {

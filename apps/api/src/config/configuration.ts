@@ -165,7 +165,7 @@ export interface AppConfig {
     imageWidth: number;
     imageHeight: number;
     /** Engine Polly e voce di default (override per lingua nell'adapter). */
-    speechEngine: 'neural' | 'standard';
+    speechEngine: 'standard' | 'neural' | 'generative';
     speechDefaultVoice: string;
   };
   /** Podcast: voce (regione e motore) e indirizzo pubblico di feed e audio. */
@@ -406,7 +406,8 @@ export function loadConfiguration(): AppConfig {
       imageFormat: env('IMAGE_FORMAT', 'jpeg') as AppConfig['media']['imageFormat'],
       imageWidth: Number(env('IMAGE_WIDTH', '1024')),
       imageHeight: Number(env('IMAGE_HEIGHT', '768')),
-      speechEngine: env('SPEECH_ENGINE', 'neural') as AppConfig['media']['speechEngine'],
+      // Voce generativa (la più naturale) di default; il provider ripiega su neural se la voce non la supporta.
+      speechEngine: env('SPEECH_ENGINE', 'generative') as AppConfig['media']['speechEngine'],
       speechDefaultVoice: env('SPEECH_DEFAULT_VOICE', 'Bianca'),
     },
     podcast: {
