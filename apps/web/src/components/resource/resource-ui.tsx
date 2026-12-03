@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { Eye, FileText, Layers, Palette, Rocket } from 'lucide-react';
+import { Eye, FileText, Layers, Palette, Rocket, type LucideIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 
@@ -151,5 +151,71 @@ export function SettingsGroup({ title, hint, children }: { title: string; hint: 
       </div>
       <div className="space-y-4">{children}</div>
     </section>
+  );
+}
+
+export interface SubSection {
+  id: string;
+  label: string;
+  /** Una riga: cosa si fa qui. Compare sopra il contenuto. */
+  hint: string;
+  icon: LucideIcon;
+  /** Numero o testo breve accanto al nome (es. «2» cose da fare). */
+  badge?: React.ReactNode;
+  /** Contenuto: si crea solo quando la sezione è aperta. */
+  render: () => React.ReactNode;
+}
+
+/**
+ * Le parti di una scheda, una alla volta: elenco a sinistra (in alto su schermi stretti) e, a
+ * destra, il titolo della parte, a cosa serve e il suo contenuto. Così non si scorre una pagina
+ * lunghissima per scoprire cosa si può fare: si vede subito l'elenco e si apre ciò che serve.
+ */
+export function SubSections({
+  sections,
+  value,
+  onChange,
+  label,
+}: {
+  sections: SubSection[];
+  value: string;
+  onChange: (id: string) => void;
+  label: string;
+}) {
+  const current = sections.find((s) => s.id === value) ?? sections[0];
+  if (!current) return null;
+  return (
+    <div className="grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <nav aria-label={label} className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1.5 lg:flex-col lg:gap-0.5 lg:self-start lg:overflow-visible">
+        {sections.map((sec) => {
+          const active = sec.id === current.id;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => onChange(sec.id)}
+              aria-current={active ? 'true' : undefined}
+              className={cn(
+                'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:whitespace-normal',
+                active ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+              )}
+            >
+              <sec.icon className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1">{sec.label}</span>
+              {sec.badge !== undefined && sec.badge !== null && sec.badge !== '' && (
+                <span className="shrink-0 rounded-full bg-amber-500/90 px-1.5 text-[10px] font-semibold text-white">{sec.badge}</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+      <div role="region" aria-label={current.label} className="min-w-0 space-y-4">
+        <header className="border-b pb-3">
+          <h2 className="text-lg font-semibold">{current.label}</h2>
+          <p className="text-sm text-muted-foreground">{current.hint}</p>
+        </header>
+        {current.render()}
+      </div>
+    </div>
   );
 }

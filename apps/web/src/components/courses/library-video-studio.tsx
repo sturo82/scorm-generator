@@ -31,6 +31,7 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
   const videos = useVideos();
   const autopilot = useAutopilot(`library:${importId}`);
   const [tab, setTab] = React.useState<Tab>('overview');
+  const [contentSub, setContentSub] = React.useState('timeline');
   const view = lesson.data && 'step' in lesson.data ? lesson.data : null;
   const built = Boolean(view && (view.status === 'completed' || view.remaster));
   const produced = (videos.data ?? []).filter((v) => v.slideImportId === importId);
@@ -100,8 +101,15 @@ export function LibraryVideoStudio({ importId }: { importId: string }) {
             onChange={setTab}
           />
           <div role="tabpanel">
-            {tab === 'overview' && <AvatarOverview courseId={LIBRARY} importId={importId} onGo={setTab} />}
-            {tab === 'content' && <AvatarContentPanel courseId={LIBRARY} importId={importId} library />}
+            {tab === 'overview' && <AvatarOverview
+                courseId={LIBRARY}
+                importId={importId}
+                onGo={(t, section) => {
+                  setContentSub(section ?? 'timeline');
+                  setTab(t);
+                }}
+              />}
+            {tab === 'content' && <AvatarContentPanel key={contentSub} initial={contentSub} courseId={LIBRARY} importId={importId} library />}
             {tab === 'look' && <AvatarLookPanel courseId={LIBRARY} importId={importId} library />}
             {tab === 'preview' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} />}
             {tab === 'publish' && <Produced items={produced} loading={videos.isLoading} running={view?.status === 'running'} download />}

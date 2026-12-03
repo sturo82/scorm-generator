@@ -1,13 +1,13 @@
 'use client';
 import * as React from 'react';
-import { CheckCircle2, CircleDashed, Loader2 } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Clapperboard, FileText, Film, Loader2, Subtitles, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ChapterTimeline } from '@/components/courses/chapter-timeline';
 import { StudioScripts } from '@/components/courses/slide-studio';
 import { SlidePipeline } from '@/components/courses/slide-video-dialog';
 import { VideoDirector } from '@/components/courses/video-director';
-import type { ResourceTabId } from '@/components/resource/resource-ui';
+import { SubSections, type ResourceTabId, type SubSection } from '@/components/resource/resource-ui';
 import { useSlideChanges, useSlideClips, useSlideImport, useSlideLesson, useSlideScripts } from '@/lib/api/hooks';
 
 /**
@@ -15,31 +15,78 @@ import { useSlideChanges, useSlideClips, useSlideImport, useSlideLesson, useSlid
  * contenuti delle schede standard: «Contenuti» (copioni, clip e linea del tempo), «Aspetto» (regia,
  * copertina, schermata finale, sottotitoli e brand) e «Panoramica» (a che punto è il lavoro).
  */
-export function AvatarContentPanel({ courseId, importId, library = false }: { courseId: string; importId: string; library?: boolean }) {
-  const changes = useSlideChanges(courseId, importId);
-  return (
-    <div className="space-y-8">
-      <ChapterTimeline courseId={courseId} importId={importId} />
-      <StudioScripts courseId={courseId} importId={importId} changes={changes.data} />
-      <SlidePipeline courseId={courseId} importId={importId} show={['header', 'clips']} library={library} />
-    </div>
-  );
+interface AvatarSectionArgs {
+  courseId: string;
+  importId: string;
+  library?: boolean;
+  /** Clip da rifare (pallino sul nome della parte «Copioni»). */
+  staleClips?: number;
 }
 
+/** Le parti di «Contenuti» per un video con avatar: linea del tempo, copioni, clip. */
+export function avatarContentSections({ courseId, importId, library = false, staleClips }: AvatarSectionArgs): SubSection[] {
+  return [
+    {
+      id: 'timeline',
+      label: 'Linea del tempo',
+      hint: 'I capitoli del video: scegli il tratto di ognuno, dividili, duplicali, riordinali o eliminali.',
+      icon: Film,
+      render: () => <ChapterTimeline courseId={courseId} importId={importId} />,
+    },
+    {
+      id: 'scripts',
+      label: 'Copioni',
+      hint: 'Il testo che l’avatar pronuncia in ogni capitolo. Modificalo e salva: le clip da rifare si sommano nella barra «Modifiche da applicare».',
+      icon: FileText,
+      badge: staleClips || undefined,
+      render: () => <ScriptsPane courseId={courseId} importId={importId} />,
+    },
+    {
+      id: 'clips',
+      label: 'Clip e avatar',
+      hint: 'Le clip con l’avatar: generale, cambia avatar o voce e correggi la pronuncia di nomi e sigle.',
+      icon: UserRound,
+      render: () => <SlidePipeline courseId={courseId} importId={importId} show={['header', 'clips']} library={library} />,
+    },
+  ];
+}
+
+/** Le parti di «Aspetto» per un video con avatar: regia e copertina/finale. */
+export function avatarLookSections({ courseId, importId, library = false }: AvatarSectionArgs): SubSection[] {
+  return [
+    {
+      id: 'director',
+      label: 'Regia del video',
+      hint: 'Disposizione di slide e avatar, inquadratura e resa dell’immagine. Si rimonta senza rifare le clip.',
+      icon: Clapperboard,
+      render: () => <VideoDirector courseId={courseId} importId={importId} library={library} />,
+    },
+    {
+      id: 'cards',
+      label: 'Copertina e finale',
+      hint: 'Copertina iniziale, schermata finale, sottotitoli e brand del video.',
+      icon: Subtitles,
+      render: () => <SlidePipeline courseId={courseId} importId={importId} show={['lesson']} library={library} />,
+    },
+  ];
+}
+
+function ScriptsPane({ courseId, importId }: { courseId: string; importId: string }) {
+  const changes = useSlideChanges(courseId, importId);
+  return <StudioScripts courseId={courseId} importId={importId} changes={changes.data} />;
+}
+
+/** «Contenuti» di un video della libreria (stessi pannelli di un video in un corso). */
+export function AvatarContentPanel({ courseId, importId, library = false, initial = 'timeline' }: { courseId: string; importId: string; library?: boolean; initial?: string }) {
+  const [sub, setSub] = React.useState(initial);
+  const changes = useSlideChanges(courseId, importId);
+  return <SubSections label="Parti dei contenuti" sections={avatarContentSections({ courseId, importId, library, staleClips: changes.data?.clips.slides })} value={sub} onChange={setSub} />;
+}
+
+/** «Aspetto» di un video della libreria. */
 export function AvatarLookPanel({ courseId, importId, library = false }: { courseId: string; importId: string; library?: boolean }) {
-  return (
-    <div className="space-y-4">
-      <VideoDirector courseId={courseId} importId={importId} library={library} />
-      <details className="group rounded-lg border bg-muted/20">
-        <summary className="cursor-pointer list-none px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-          Copertina, schermata finale, sottotitoli e brand
-        </summary>
-        <div className="border-t p-4">
-          <SlidePipeline courseId={courseId} importId={importId} show={['lesson']} library={library} />
-        </div>
-      </details>
-    </div>
-  );
+  const [sub, setSub] = React.useState('director');
+  return <SubSections label="Parti dell’aspetto" sections={avatarLookSections({ courseId, importId, library })} value={sub} onChange={setSub} />;
 }
 
 /** A che punto è il video: copioni, clip e montaggio, con un tasto per andare dove serve. */
@@ -50,7 +97,7 @@ export function AvatarOverview({
 }: {
   courseId: string;
   importId: string;
-  onGo: (tab: ResourceTabId) => void;
+  onGo: (tab: ResourceTabId, section?: string) => void;
 }) {
   const imp = useSlideImport(courseId, importId);
   const scripts = useSlideScripts(courseId, importId);
@@ -65,12 +112,13 @@ export function AvatarOverview({
   const clipsDone = cdoc ? cdoc.progress.completed : 0;
   const clipsTotal = cdoc ? cdoc.progress.total : 0;
   const built = ldoc?.status === 'completed';
-  const rows: Array<{ label: string; state: 'done' | 'todo' | 'busy'; text: string; go: ResourceTabId; cta: string }> = [
+  const rows: Array<{ label: string; state: 'done' | 'todo' | 'busy'; text: string; go: ResourceTabId; section?: string; cta: string }> = [
     {
       label: 'Copioni',
       state: sdoc ? (sdoc.status === 'approved' ? 'done' : 'todo') : 'todo',
       text: sdoc ? `${active} ${active === 1 ? 'copione' : 'copioni'} · ${sdoc.status === 'approved' ? 'approvati' : 'da approvare'}` : 'Non ancora scritti',
       go: 'content',
+      section: 'scripts',
       cta: 'Rivedi i copioni',
     },
     {
@@ -78,6 +126,7 @@ export function AvatarOverview({
       state: cdoc && clipsTotal > 0 && clipsDone === clipsTotal ? 'done' : cdoc?.status === 'running' ? 'busy' : 'todo',
       text: cdoc ? `${clipsDone}/${clipsTotal} pronte${(changes.data?.clips.slides ?? 0) > 0 ? ` · ${changes.data!.clips.slides} da rifare` : ''}` : 'Non ancora generate',
       go: 'content',
+      section: 'clips',
       cta: 'Vai alle clip',
     },
     {
@@ -109,7 +158,7 @@ export function AvatarOverview({
                   <p className="text-sm font-medium">{r.label}</p>
                   <p className="text-xs text-muted-foreground">{r.text}</p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => onGo(r.go)}>
+                <Button size="sm" variant="outline" onClick={() => onGo(r.go, r.section)}>
                   {r.cta}
                 </Button>
               </li>

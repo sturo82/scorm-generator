@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { BookOpen, Check, ChevronRight, ChevronDown, Image as ImageIcon, Search } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Coins, Database, FileText, Image as ImageIcon, Layers, ListChecks, Package, Palette, Route, Search, Share2, SlidersHorizontal } from 'lucide-react';
 import type { Brief } from '@scorm/contracts';
 import { CreditCost } from '@/components/ui/credit-cost';
 import { Button } from '@/components/ui/button';
@@ -16,9 +16,9 @@ import { ExportDialog } from '@/components/courses/export-dialog';
 import { useToast } from '@/components/ui/toast';
 import { CourseKindBadge } from '@/components/courses/kind-badge';
 import { LessonOverview } from '@/components/courses/lesson-overview';
-import { AvatarContentPanel, AvatarLookPanel, AvatarOverview } from '@/components/courses/avatar-panels';
+import { AvatarOverview, avatarContentSections, avatarLookSections } from '@/components/courses/avatar-panels';
 import { ChangesBar } from '@/components/courses/slide-studio';
-import { ResourceSummary, ResourceTabs, SettingsCard, SettingsGroup, type ResourceTabId } from '@/components/resource/resource-ui';
+import { ResourceSummary, ResourceTabs, SettingsCard, SubSections, type ResourceTabId, type SubSection } from '@/components/resource/resource-ui';
 import {
   useCourse,
   useModules,
@@ -63,6 +63,8 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
   const [active, setActive] = React.useState<ResourceTabId>('overview');
   // Lezione da aprire e portare in vista nei Contenuti (da «Modifica» nella Panoramica).
   const [focusId, setFocusId] = React.useState<string | undefined>(undefined);
+  // Parte aperta in ogni scheda (es. «Copioni» dentro «Contenuti»).
+  const [subs, setSubs] = React.useState<Record<string, string>>({});
   const slideChanges = useSlideChanges(slidesImportId ? courseId : '', slidesImportId ?? null);
   // Il passo iniziale si calcola dallo stato reale del corso (una volta sola), così chi apre un corso
   // già avanzato, anche di un collega, non riparte dal brief. I flag locali (anteprima dopo la
@@ -98,6 +100,7 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
   // Porta l'utente alla sezione test: step Contenuti + scroll + evidenziazione.
   function goToTests() {
     setActive('content');
+    setSubs((cur) => ({ ...cur, content: 'tests' }));
     setHighlightTests(true);
     // Attende il render dello step prima di scrollare alla card dei test.
     setTimeout(() => {
@@ -143,7 +146,6 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
   // Avanzamento: struttura, contenuti, test, copertina, tutto approvato dall'utente (quando serve).
   const milestones = [hasStructure, allLessonsReady, pendingTests.pendingCount === 0 && hasStructure, hasCover];
   const progressPct = Math.round((milestones.filter(Boolean).length / milestones.length) * 100);
-  const [structureOpen, setStructureOpen] = React.useState(false);
   // Frase di stato e prossima azione: l'utente deve sapere sempre dove si trova.
   const next: { text: string; action?: { label: string; run: () => void } } = generationActive
     ? { text: batchActive ? 'Stiamo scrivendo le lezioni. Puoi chiudere la pagina: il lavoro prosegue sul server.' : 'Stiamo generando: il lavoro prosegue sul server anche se chiudi la pagina.' }
@@ -265,115 +267,55 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
   ];
   const openLesson = (id: string) => {
     setFocusId(id);
+    setSubs((cur) => ({ ...cur, content: 'lessons' }));
     setActive('content');
   };
-  return (
-    <div className="space-y-4">
-      {othersCourse && author && (
-        <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-          Corso creato da <span className="font-medium text-foreground">{author.name}</span>. Riprendi da dove era arrivato: le modifiche valgono per tutta l&apos;azienda.
-        </p>
-      )}
-      {/* Testata: stessa struttura di ogni risorsa (corso, video, podcast). */}
-      <ResourceSummary
-        lead={
-          <div className="aspect-[16/9] w-full shrink-0 overflow-hidden rounded-lg border bg-muted sm:w-44">
-            {course.data?.coverImageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
-              <img src={course.data.coverImageUrl} alt="" className="size-full object-cover" style={{ objectPosition: `50% ${coverPos}%` }} />
-            ) : (
-              <div className="grid size-full place-items-center bg-gradient-to-br from-primary/15 to-sky-200/30">
-                <BookOpen className="size-7 text-primary/60" aria-hidden />
-              </div>
-            )}
-          </div>
-        }
-        badge={<CourseKindBadge kind={slidesImportId ? 'avatar' : course.data?.kind} />}
-        status={
-          <span>
-            {mods.length} {mods.length === 1 ? 'modulo' : 'moduli'} · {lessonsCount} {lessonsCount === 1 ? 'lezione' : 'lezioni'}
-            {hasStructure ? ` · ${readyCount}/${lessonsCount} pronte` : ''}
-            {staleCount > 0 ? ` · ${staleCount} da rigenerare` : ''}
-          </span>
-        }
-        actions={
-          next.action ? (
-            <Button onClick={next.action.run} disabled={pendingTests.running}>
-              {next.action.label} <ChevronRight className="size-4" />
-            </Button>
-          ) : undefined
-        }
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          {generationActive && (
-            <span className="relative flex size-2.5 shrink-0">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
-            </span>
-          )}
-          <p className="text-sm font-medium">{next.text}</p>
-        </div>
-        <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Completamento del corso" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progressPct}%` }} />
-        </div>
-        <CourseBudget courseId={courseId} />
-      </ResourceSummary>
-      {slidesImportId && <ChangesBar courseId={courseId} importId={slidesImportId} view={slideChanges.data} loading={slideChanges.isLoading} />}
-      <ResourceTabs label="Sezioni del corso" tabs={tabs} value={active} onChange={setActive} />
-      {active === 'overview' && (
-        <section className="space-y-4">
-          {slidesImportId && <AvatarOverview courseId={courseId} importId={slidesImportId} onGo={setActive} />}
-          <LessonOverview modules={mods} onEdit={openLesson} onStructure={() => setActive('content')} />
-        </section>
-      )}
-      {active === 'content' && slidesImportId && (
-        <section className="space-y-6">
-          <AvatarContentPanel courseId={courseId} importId={slidesImportId} />
-          <details className="rounded-lg border bg-muted/20">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-              Moduli, lezioni e test del corso
-              <ChevronDown className="size-4" />
-            </summary>
-            <div className="space-y-4 border-t p-4">
-              {hasStructure ? <CourseBuilder courseId={courseId} mode="content" highlightTests={highlightTests} focusLessonId={focusId} /> : <CourseBuilder courseId={courseId} mode="structure" />}
-            </div>
-          </details>
-        </section>
-      )}
-      {active === 'content' && !slidesImportId && (
-        <section className="space-y-4">
-          {!hasStructure ? (
-            <>
-              <p className="text-sm text-muted-foreground">Genera moduli e lezioni dalle impostazioni del corso, oppure aggiungili a mano.</p>
-              <CourseBuilder courseId={courseId} mode="structure" />
-            </>
-          ) : (
-            <>
-              <CourseBuilder courseId={courseId} mode="content" highlightTests={highlightTests} focusLessonId={focusId} />
-              <details className="rounded-lg border bg-muted/20" onToggle={(e) => setStructureOpen((e.currentTarget as HTMLDetailsElement).open)}>
-                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-                  Modifica moduli e lezioni
-                  <ChevronDown className="size-4" />
-                </summary>
-                {structureOpen && (
-                  <div className="border-t p-4">
-                    <CourseBuilder courseId={courseId} mode="structure" />
-                  </div>
-                )}
-              </details>
-            </>
-          )}
-        </section>
-      )}
-
-      {active === 'look' && (
-        <section className="space-y-4">
-          {slidesImportId && (
-            <SettingsSection title="Video: regia, copertina e sottotitoli" hint="Disposizione di slide e avatar, inquadratura, schermata finale e brand del video." defaultOpen>
-              <AvatarLookPanel courseId={courseId} importId={slidesImportId} />
-            </SettingsSection>
-          )}
-          <SettingsGroup title="Identità del corso" hint="Come si presenta a chi lo segue: copertina, brand e docente.">
+  const subOf = (tab: string, fallback: string) => subs[tab] ?? fallback;
+  const setSub = (tab: string, id: string) => setSubs((cur) => ({ ...cur, [tab]: id }));
+  const lessonsSection: SubSection = {
+    id: 'lessons',
+    label: 'Lezioni',
+    hint: 'Apri una lezione per modificarla, rigenerarla o aggiungere immagini, voce e video.',
+    icon: BookOpen,
+    badge: staleCount || undefined,
+    render: () => <CourseBuilder courseId={courseId} mode="content" part="lessons" focusLessonId={focusId} />,
+  };
+  const testsSection: SubSection = {
+    id: 'tests',
+    label: 'Test',
+    hint: 'Un test per modulo e il test finale: generali, rifalli o eliminali.',
+    icon: ListChecks,
+    badge: hasStructure ? pendingTests.pendingCount || undefined : undefined,
+    render: () => <CourseBuilder courseId={courseId} mode="content" part="tests" highlightTests={highlightTests} />,
+  };
+  const structureSection: SubSection = {
+    id: 'structure',
+    label: 'Struttura',
+    hint: hasStructure ? 'Aggiungi, rinomina, riordina o elimina moduli e lezioni.' : 'Il corso è vuoto: genera moduli e lezioni dalle impostazioni oppure aggiungili a mano.',
+    icon: Layers,
+    render: () => <CourseBuilder courseId={courseId} mode="structure" />,
+  };
+  const pathSection: SubSection = {
+    id: 'path',
+    label: 'Percorso',
+    hint: 'I passi per completare il corso, in ordine: scrivi, genera i test, approva.',
+    icon: Route,
+    render: () => <CourseBuilder courseId={courseId} mode="content" part="path" />,
+  };
+  const contentSections: SubSection[] = slidesImportId
+    ? [...avatarContentSections({ courseId, importId: slidesImportId, staleClips: slideChanges.data?.clips.slides }), ...(hasStructure ? [lessonsSection, testsSection] : []), structureSection]
+    : hasStructure
+      ? [pathSection, lessonsSection, testsSection, structureSection]
+      : [structureSection];
+  const lookSections: SubSection[] = [
+    ...(slidesImportId ? avatarLookSections({ courseId, importId: slidesImportId }) : []),
+    {
+      id: 'cover',
+      label: 'Copertina del corso',
+      hint: 'Il banner che chi segue il corso vede in alto: generalo, scegline uno da Unsplash o caricalo.',
+      icon: ImageIcon,
+      render: () => (
+        <>
             <SettingsCard title="Copertina" description="Il banner del corso: generalo, scegline uno da Unsplash o caricalo dal tuo computer." status={hasCover ? 'Presente' : 'Manca'}>
           <div className="max-w-2xl overflow-hidden rounded-lg border bg-muted/20">
             {course.data?.coverImageUrl ? (
@@ -461,6 +403,16 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
             }}
           />
 
+        </>
+      ),
+    },
+    {
+      id: 'identity',
+      label: 'Brand e docente',
+      hint: 'Colori e logo del corso e la persona che lo presenta.',
+      icon: Palette,
+      render: () => (
+        <>
           <BrandPicker
             value={course.data?.primaryBrandId}
             onChange={handleSetPrimaryBrand}
@@ -474,8 +426,16 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
             saving={updateSettings.isPending}
           />
 
-          </SettingsGroup>
-          <SettingsGroup title="Esperienza di chi segue il corso" hint="Animazioni, posizione del menu e voce della narrazione.">
+        </>
+      ),
+    },
+    {
+      id: 'experience',
+      label: 'Esperienza del corso',
+      hint: 'Animazioni, posizione del menu e voce della narrazione, per chi segue il corso.',
+      icon: SlidersHorizontal,
+      render: () => (
+        <>
           <InteractionStylePicker
             value={course.data?.interactionStyle ?? 'sober'}
             onChange={handleSetInteractionStyle}
@@ -493,9 +453,16 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
             onChange={handleSetSpeechEngine}
             saving={updateSettings.isPending}
           />
-          </SettingsGroup>
-          <SettingsGroup title="Contenuto e fonti" hint="Titolo, obiettivi e documenti su cui si basa il corso.">
-          <SettingsSection title="Informazioni e obiettivi" hint="Titolo, pubblico, lingua, test richiesti e fonti usate per generare." defaultOpen={!hasBrief}>
+        </>
+      ),
+    },
+    {
+      id: 'info',
+      label: 'Informazioni e obiettivi',
+      hint: 'Titolo, pubblico, lingua, test richiesti e documenti usati per generare.',
+      icon: FileText,
+      render: () => (
+        <>
             <BriefWizard
               layout="page"
               courseId={courseId}
@@ -505,47 +472,129 @@ export function CourseWizard({ courseId, slidesImportId }: { courseId: string; /
               onSubmit={handleSaveBrief}
               saving={saveBrief.isPending}
             />
-          </SettingsSection>
-          <SettingsSection title="Fonti del corso" hint="I contenuti su cui è costruito il corso: scaricali o rimuovili.">
+        </>
+      ),
+    },
+    {
+      id: 'sources',
+      label: 'Fonti del corso',
+      hint: 'I contenuti su cui è costruito il corso: scaricali, riprocessali o rimuovili.',
+      icon: Database,
+      render: () => (
+        <>
             <CourseSourcesPanel courseId={courseId} />
-          </SettingsSection>
-          </SettingsGroup>
-        </section>
-      )}
-
-      {active === 'preview' && <CoursePreview courseId={courseId} />}
-      {active === 'publish' && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="text-sm text-muted-foreground">Controlla l&apos;anteprima, poi scarica il pacchetto SCORM.</p>
-            <ExportDialog courseId={courseId} />
+        </>
+      ),
+    },
+  ];
+  const publishSections: SubSection[] = [
+    {
+      id: 'export',
+      label: slidesImportId ? 'Esporta SCORM' : 'Esporta SCORM',
+      hint: 'Il pacchetto da caricare nel tuo LMS. Controlla prima l’anteprima.',
+      icon: Package,
+      render: () => (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5 shadow-sm">
+          <div>
+            <p className="font-medium">Pacchetto SCORM</p>
+            <p className="text-sm text-muted-foreground">Scegli brand e profilo, genera il pacchetto e scaricalo in .zip.</p>
           </div>
-          {/* Costo: lo vede chi paga il corso. */}
-          <details className="group rounded-lg border bg-card" open>
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium">
-              {creditsOn ? 'Crediti usati per questo corso' : 'Costo del corso'}
-              <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t p-4">
-              <CoursePricingPanel courseId={courseId} />
-            </div>
-          </details>
-          <details className="group rounded-lg border bg-muted/20">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-              Opzioni avanzate: condivisione con altre piattaforme
-              <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t p-4">
-              <ShareablePanel
+          <ExportDialog courseId={courseId} />
+        </div>
+      ),
+    },
+    {
+      id: 'costs',
+      label: creditsOn ? 'Crediti usati' : 'Costo del corso',
+      hint: 'Quanto è stato speso per generare questo corso, voce per voce.',
+      icon: Coins,
+      render: () => <CoursePricingPanel courseId={courseId} />,
+    },
+    {
+      id: 'share',
+      label: 'Condivisione',
+      hint: 'Rendi il corso scaricabile dalle altre piattaforme autorizzate dalla tua azienda.',
+      icon: Share2,
+      render: () => (
+        <ShareablePanel
                 shareable={course.data?.shareable ?? false}
                 approved={course.data?.status === 'APPROVED'}
                 saving={setShareable.isPending}
                 onToggle={handleToggleShareable}
               />
-            </div>
-          </details>
+      ),
+    },
+  ];
+  return (
+    <div className="space-y-4">
+      {othersCourse && author && (
+        <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+          Corso creato da <span className="font-medium text-foreground">{author.name}</span>. Riprendi da dove era arrivato: le modifiche valgono per tutta l&apos;azienda.
+        </p>
+      )}
+      {/* Testata: stessa struttura di ogni risorsa (corso, video, podcast). */}
+      <ResourceSummary
+        lead={
+          <div className="aspect-[16/9] w-full shrink-0 overflow-hidden rounded-lg border bg-muted sm:w-44">
+            {course.data?.coverImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
+              <img src={course.data.coverImageUrl} alt="" className="size-full object-cover" style={{ objectPosition: `50% ${coverPos}%` }} />
+            ) : (
+              <div className="grid size-full place-items-center bg-gradient-to-br from-primary/15 to-sky-200/30">
+                <BookOpen className="size-7 text-primary/60" aria-hidden />
+              </div>
+            )}
+          </div>
+        }
+        badge={<CourseKindBadge kind={slidesImportId ? 'avatar' : course.data?.kind} />}
+        status={
+          <span>
+            {mods.length} {mods.length === 1 ? 'modulo' : 'moduli'} · {lessonsCount} {lessonsCount === 1 ? 'lezione' : 'lezioni'}
+            {hasStructure ? ` · ${readyCount}/${lessonsCount} pronte` : ''}
+            {staleCount > 0 ? ` · ${staleCount} da rigenerare` : ''}
+          </span>
+        }
+        actions={
+          next.action ? (
+            <Button onClick={next.action.run} disabled={pendingTests.running}>
+              {next.action.label} <ChevronRight className="size-4" />
+            </Button>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {generationActive && (
+            <span className="relative flex size-2.5 shrink-0">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+            </span>
+          )}
+          <p className="text-sm font-medium">{next.text}</p>
+        </div>
+        <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Completamento del corso" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progressPct}%` }} />
+        </div>
+        <CourseBudget courseId={courseId} />
+      </ResourceSummary>
+      {slidesImportId && <ChangesBar courseId={courseId} importId={slidesImportId} view={slideChanges.data} loading={slideChanges.isLoading} />}
+      <ResourceTabs label="Sezioni del corso" tabs={tabs} value={active} onChange={setActive} />
+      {active === 'overview' && (
+        <section className="space-y-4">
+          {slidesImportId && <AvatarOverview
+              courseId={courseId}
+              importId={slidesImportId}
+              onGo={(tab, section) => {
+                if (section) setSub(tab, section);
+                setActive(tab);
+              }}
+            />}
+          <LessonOverview modules={mods} onEdit={openLesson} onStructure={() => setActive('content')} />
         </section>
       )}
+      {active === 'content' && <SubSections label="Parti dei contenuti" sections={contentSections} value={subOf('content', contentSections[0]?.id ?? '')} onChange={(id) => setSub('content', id)} />}
+      {active === 'look' && <SubSections label="Parti dell’aspetto" sections={lookSections} value={subOf('look', lookSections[0]?.id ?? '')} onChange={(id) => setSub('look', id)} />}
+      {active === 'preview' && <CoursePreview courseId={courseId} />}
+      {active === 'publish' && <SubSections label="Parti della pubblicazione" sections={publishSections} value={subOf('publish', 'export')} onChange={(id) => setSub('publish', id)} />}
     </div>
   );
 }
@@ -890,17 +939,3 @@ function ShareablePanel({
 }
 
 /** Sezione richiudibile della scheda Impostazioni. */
-function SettingsSection({ title, hint, defaultOpen, children }: { title: string; hint: string; defaultOpen?: boolean; children: React.ReactNode }) {
-  return (
-    <details className="group rounded-xl border bg-card" open={defaultOpen}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-        <span>
-          <span className="block text-sm font-semibold">{title}</span>
-          <span className="block text-xs text-muted-foreground">{hint}</span>
-        </span>
-        <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="border-t p-4">{children}</div>
-    </details>
-  );
-}

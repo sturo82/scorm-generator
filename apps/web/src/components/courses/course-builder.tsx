@@ -81,9 +81,12 @@ export function CourseBuilder({
   mode = 'content',
   highlightTests = false,
   focusLessonId,
+  part = 'all',
 }: {
   courseId: string;
   mode?: 'structure' | 'content';
+  /** Solo una parte dei contenuti: percorso, lezioni o test (default: tutto). */
+  part?: 'all' | 'path' | 'lessons' | 'tests';
   /** Apre e porta in vista questa lezione (arrivando dalla panoramica del corso con «Modifica»). */
   focusLessonId?: string;
   /** Evidenzia la card dei test (navigazione dal banner "test da generare"). */
@@ -225,14 +228,25 @@ export function CourseBuilder({
   }
 
   // --- Modalità CONTENUTI ---------------------------------------------------
-  return <ContentBuilder courseId={courseId} highlightTests={highlightTests} focusLessonId={focusLessonId} />;
+  return <ContentBuilder courseId={courseId} highlightTests={highlightTests} focusLessonId={focusLessonId} part={part} />;
 }
 
 /**
  * Step contenuti: genera i contenuti di tutte le lezioni in un colpo (job a
  * cascata) con avanzamento, oppure di una singola lezione come override.
  */
-function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { courseId: string; highlightTests?: boolean; focusLessonId?: string }) {
+function ContentBuilder({
+  courseId,
+  highlightTests = false,
+  focusLessonId,
+  part = 'all',
+}: {
+  courseId: string;
+  highlightTests?: boolean;
+  focusLessonId?: string;
+  part?: 'all' | 'path' | 'lessons' | 'tests';
+}) {
+  const show = (p: 'path' | 'lessons' | 'tests') => part === 'all' || part === p;
   const modules = useModules(courseId);
   const estimate = useExistingCourseEstimate(courseId);
   const genAll = useGenerateAllContent(courseId);
@@ -348,7 +362,8 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
 
   return (
     <div className="space-y-6">
-      {pendingCount > 0 && !batchActive && <CourseEstimate courseId={courseId} title="Per completare il corso" />}
+      {show('path') && pendingCount > 0 && !batchActive && <CourseEstimate courseId={courseId} title="Per completare il corso" />}
+      {show('path') && (
       <section aria-label="Cosa fare, in ordine" className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <header className="border-b bg-muted/30 px-5 py-3">
           <h3 className="text-sm font-semibold">Cosa fare, in ordine</h3>
@@ -399,14 +414,16 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
           />
         </ol>
       </section>
+      )}
 
-      {batchActive && (
+      {batchActive && (show('path') || show('lessons')) && (
         <AiWorking
           label={`Sto generando i contenuti del corso… ${withContent}/${total} lezioni pronte`}
           hint="La generazione gira sul server: puoi ricaricare la pagina o navigare altrove senza interromperla."
         />
       )}
 
+      {show('lessons') && (
       <div className="space-y-3">
         {modules.data.map((m, i) => (
           <ModuleCard
@@ -421,8 +438,9 @@ function ContentBuilder({ courseId, highlightTests = false, focusLessonId }: { c
           />
         ))}
       </div>
+      )}
 
-      <AssessmentManager courseId={courseId} modules={modules.data} highlight={highlightTests} />
+      {show('tests') && <AssessmentManager courseId={courseId} modules={modules.data} highlight={highlightTests} />}
 
     </div>
   );
