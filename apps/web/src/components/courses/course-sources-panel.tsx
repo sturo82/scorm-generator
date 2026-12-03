@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { KnowledgeDocCard } from '@/components/knowledge/knowledge-doc-card';
 import { useToast } from '@/components/ui/toast';
 import { useKnowledge, useDeleteKnowledge, useReprocessKnowledge, useCourse } from '@/lib/api/hooks';
+import { apiErrorText } from '@/lib/api/error-message';
 
 /**
  * Pannello "Fonti del corso": elenca la knowledge COURSE del corso (articoli
@@ -52,7 +53,7 @@ export function CourseSourcesPanel({ courseId }: { courseId: string }) {
       .mutateAsync(id)
       .then(() => toast.show('Riprocessamento avviato', 'success'))
       .catch((err) =>
-        toast.show(err instanceof Error ? err.message : 'Riprocessamento non riuscito', 'error'),
+        toast.show(apiErrorText(err, 'Riprocessamento non riuscito'), 'error'),
       );
   }
 

@@ -1,3 +1,4 @@
+import { apiErrorText } from '@/lib/api/error-message';
 import type { PodcastEpisodeState } from '@scorm/contracts';
 
 export const PODCAST_LANGUAGES: Array<{ code: string; label: string }> = [
@@ -18,14 +19,10 @@ export const EPISODE_STATE: Record<PodcastEpisodeState, { label: string; variant
   FAILED: { label: 'Errore', variant: 'destructive' },
 };
 
-/** Messaggio leggibile da un errore dell'API ("API 400: {...message...}"). */
+/** Messaggio leggibile da un errore dell'API, della rete o di un timeout. */
 export function errText(e: unknown, fallback = 'Operazione non riuscita'): string {
-  const raw = e instanceof Error ? e.message : '';
-  const m = /"message"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(raw);
-  const text = (m ? m[1]!.replace(/\\"/g, '"') : raw.replace(/^API \d+:\s*/, '')).trim();
-  return text.slice(0, 300) || fallback;
+  return apiErrorText(e, fallback);
 }
-
 /** 125 -> "2:05" ; 3725 -> "1:02:05". */
 export function fmtDuration(sec?: number): string {
   if (!sec || sec <= 0) return '–';

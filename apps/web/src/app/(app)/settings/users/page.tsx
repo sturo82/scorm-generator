@@ -65,7 +65,7 @@ export default function UsersSettingsPage() {
       setDisplayName('');
       setRole('VIEWER');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(
         /già esist|409/.test(msg)
           ? 'Esiste già un utente con questa email'

@@ -20,6 +20,7 @@ import {
 import { StructureKnowledgeDialog } from '@/components/knowledge/structure-knowledge-dialog';
 import { Button } from '@/components/ui/button';
 import { Wand2 } from 'lucide-react';
+import { apiErrorText } from '@/lib/api/error-message';
 
 const ACCEPT =
   '.pdf,.docx,.pptx,.xlsx,.txt,.md,.html,.csv,.srt,.vtt,.rtf,.json,application/pdf,text/plain,text/markdown,text/html,text/csv';
@@ -46,7 +47,7 @@ export default function KnowledgePage() {
         await upload.mutateAsync({ file, scope: 'GLOBAL' });
         toast.show(`"${file.name}" caricato`, 'success');
       } catch (err) {
-        toast.show(err instanceof Error ? err.message : 'Upload non riuscito', 'error');
+        toast.show(apiErrorText(err, 'Upload non riuscito'), 'error');
       }
     }
   }
@@ -69,7 +70,7 @@ export default function KnowledgePage() {
       .mutateAsync(id)
       .then(() => toast.show('Riprocessamento avviato', 'success'))
       .catch((err) =>
-        toast.show(err instanceof Error ? err.message : 'Riprocessamento non riuscito', 'error'),
+        toast.show(apiErrorText(err, 'Riprocessamento non riuscito'), 'error'),
       );
   }
 

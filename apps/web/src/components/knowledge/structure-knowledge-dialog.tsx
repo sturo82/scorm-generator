@@ -50,7 +50,7 @@ export function StructureKnowledgeDialog({
       toast.show('Elaborazione avviata: il documento comparirà tra le fonti quando è pronto', 'success');
       onClose();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(
         /non ancora pronti/i.test(msg)
           ? 'Alcuni documenti non sono ancora pronti'

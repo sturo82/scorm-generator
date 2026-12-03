@@ -43,6 +43,7 @@ import {
   useSlideLesson,
 } from '@/lib/api/hooks';
 import type { PipPosition, SlideLayout, SlideShot } from '@/lib/api/types';
+import { apiErrorText } from '@/lib/api/error-message';
 
 const STAGE_W = 1920;
 const STAGE_H = 1080;
@@ -333,7 +334,7 @@ export function VideoDirector({ courseId, importId, library = false }: { courseI
       });
       toast.show('Sto rimontando il video con la nuova regia: nessuna clip viene rigenerata', 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '').slice(0, 160) : 'Rimontaggio non avviato', 'error');
+      toast.show(apiErrorText(err, 'Rimontaggio non avviato'), 'error');
     }
   }
 

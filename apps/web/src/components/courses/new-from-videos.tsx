@@ -36,6 +36,7 @@ import { useKnowledge, useSlideImportEstimate, useWallet } from '@/lib/api/hooks
 import type { SlideImportView } from '@/lib/api/types';
 import { clearVideoDraft, saveVideoDraft } from '@/lib/video-draft';
 import { videoDuration, videoHasAudio, videoStills } from '@/lib/video-frames';
+import { apiErrorText } from '@/lib/api/error-message';
 
 const fmt = (n: number) => n.toLocaleString('it-IT');
 const fmtTime = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
@@ -205,7 +206,7 @@ export function NewFromVideos({
         if (parts > 1) toast.show(`${f.name}: dura più di ${MAX_SEC / 60} minuti, l’ho diviso in ${parts} capitoli (puoi cambiare i tratti)`, 'info');
         if (hasAudio === true) setSpeech((cur) => ({ ...cur, [src]: false }));
       } catch (err) {
-        toast.show(`${f.name}: ${err instanceof Error ? err.message : 'video non leggibile'}`, 'error');
+        toast.show(`${f.name}: ${apiErrorText(err, 'video non leggibile')}`, 'error');
       } finally {
         setReading((n) => n - 1);
       }
@@ -278,7 +279,7 @@ export function NewFromVideos({
       });
       setImported(view);
     } catch (err) {
-      const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(msg.slice(0, 200) || 'Caricamento non riuscito', 'error');
       setItems((cur) => cur.map((x) => ({ ...x, progress: undefined })));
     } finally {
@@ -316,8 +317,7 @@ export function NewFromVideos({
       }
       router.push(`/courses/${courseId}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-      toast.show(msg || 'Generazione non avviata', 'error');
+      toast.show(apiErrorText(err, 'Generazione non avviata'), 'error');
       setStarting(false);
     }
   }
@@ -884,7 +884,7 @@ function ChapterKnowledge({
       await qc.invalidateQueries({ queryKey: ['knowledge'] });
       await knowledge.refetch();
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.slice(0, 160) : 'Caricamento non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Caricamento non riuscito'), 'error');
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';

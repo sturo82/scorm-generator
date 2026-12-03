@@ -63,7 +63,7 @@ export function ChangesBar({ courseId, importId, view, loading }: { courseId: st
       await apply.mutateAsync();
       toast.show('Modifiche in applicazione', 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : 'Operazione non riuscita', 'error');
+      toast.show(apiErrorText(err, 'Operazione non riuscita'), 'error');
     }
   }
 
@@ -151,7 +151,7 @@ export function StudioScripts({
       await fit.mutateAsync(index);
       toast.show(review ? 'Copione adattato alla durata del video' : 'Copione adattato: la clip è tra le modifiche da applicare', 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '').slice(0, 160) : 'Adattamento non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Adattamento non riuscito'), 'error');
     }
   }
 

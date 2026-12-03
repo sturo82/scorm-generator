@@ -76,6 +76,7 @@ import { AiWorking, AiWorkingInline } from '@/components/courses/ai-working';
 import { usePendingAssessments } from '@/lib/use-pending-assessments';
 import type { EditorialStatus } from '@/lib/api/types';
 import { LESSON_FORMATS } from '@/lib/lesson-formats';
+import { apiErrorText } from '@/lib/api/error-message';
 
 /**
  * mode:
@@ -1199,7 +1200,7 @@ function LessonCard({
       toast.show('Immagine della libreria inserita', 'success');
       return true;
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '').slice(0, 160) : 'Inserimento non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Inserimento non riuscito'), 'error');
       return false;
     }
   }
@@ -1254,7 +1255,7 @@ function LessonCard({
       await uploadVideo.mutateAsync({ lessonId: lesson.id, blockId: videoTargetBlock, file });
       toast.show('Video caricato', 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message : 'Caricamento video non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Caricamento video non riuscito'), 'error');
     } finally {
       setVideoTargetBlock(null);
     }
@@ -1622,8 +1623,7 @@ function LessonCard({
                             'success',
                           );
                         } catch (err) {
-                          const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-                          toast.show(msg || 'Generazione cartoon non avviata', 'error');
+                          toast.show(apiErrorText(err, 'Generazione cartoon non avviata'), 'error');
                         }
                       }}
                     >
@@ -1656,8 +1656,7 @@ function LessonCard({
                             'success',
                           );
                         } catch (err) {
-                          const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-                          toast.show(msg || 'Generazione cartoon non avviata', 'error');
+                          toast.show(apiErrorText(err, 'Generazione cartoon non avviata'), 'error');
                         }
                       }}
                     >

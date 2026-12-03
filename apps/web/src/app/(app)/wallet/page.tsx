@@ -98,7 +98,7 @@ export default function WalletPage() {
       }
       window.location.assign(url);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(
         /invalid_amount/.test(msg)
           ? 'Importo di ricarica non valido'

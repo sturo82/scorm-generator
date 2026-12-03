@@ -12,6 +12,7 @@ import { getApiClient } from '@/lib/api/client';
 import { clearVideoDraft, saveVideoDraft } from '@/lib/video-draft';
 import { useImportSlides, useKnowledge, useSlideImportEstimate, useWallet } from '@/lib/api/hooks';
 import type { SlideImportView } from '@/lib/api/types';
+import { apiErrorText } from '@/lib/api/error-message';
 
 const fmt = (n: number) => n.toLocaleString('it-IT');
 
@@ -76,8 +77,7 @@ export function NewFromSlides({
     try {
       setImported(await importSlides.mutateAsync({ file, language }));
     } catch (err) {
-      const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-      toast.show(msg || 'Caricamento delle slide non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Caricamento delle slide non riuscito'), 'error');
     }
   }
 
@@ -121,8 +121,7 @@ export function NewFromSlides({
       }
       router.push(`/courses/${courseId}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-      toast.show(msg || 'Generazione non avviata', 'error');
+      toast.show(apiErrorText(err, 'Generazione non avviata'), 'error');
       setStarting(false);
     }
   }

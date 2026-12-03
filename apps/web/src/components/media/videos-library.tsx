@@ -24,6 +24,7 @@ import {
 import type { VideoAssetView } from '@/lib/api/types';
 import { RowMenu } from '@/components/ui/row-menu';
 import { VideoKindBadge } from '@/components/courses/kind-badge';
+import { apiErrorText } from '@/lib/api/error-message';
 
 type SourceFilter = 'all' | 'avatar' | 'upload' | 'youtube' | 'vimeo' | 'twitch';
 
@@ -66,7 +67,7 @@ export function VideosLibrary() {
       await uploadVideo.mutateAsync({ file });
       toast.show('Video caricato: trascrizione in corso', 'success');
     } catch (e) {
-      toast.show(e instanceof Error ? cleanErr(e.message) : 'Upload non riuscito (max 200MB, MP4/WebM)', 'error');
+      toast.show(apiErrorText(e, 'Upload non riuscito (max 200MB, MP4/WebM)'), 'error');
     }
   }
 
@@ -292,7 +293,7 @@ export function VideosLibrary() {
             toast.show('Video esterno aggiunto', 'success');
             setExternalOpen(false);
           } catch (e) {
-            toast.show(e instanceof Error ? cleanErr(e.message) : 'Operazione non riuscita', 'error');
+            toast.show(apiErrorText(e, 'Operazione non riuscita'), 'error');
           }
         }}
       />
@@ -343,7 +344,7 @@ function VideoPlayerDialog({ video, onClose }: { video: VideoAssetView | null; o
       await setThumb.mutateAsync({ id: video.id, file });
       toast.show('Anteprima aggiornata', 'success');
     } catch (e) {
-      toast.show(e instanceof Error ? cleanErr(e.message) : 'Impostazione dell\u2019anteprima non riuscita', 'error');
+      toast.show(apiErrorText(e, 'Impostazione dell\u2019anteprima non riuscita'), 'error');
     }
   }
 
@@ -510,9 +511,6 @@ function ExternalVideoDialog({
   );
 }
 
-function cleanErr(msg: string): string {
-  return msg.replace(/^API \d+:\s*/, '').slice(0, 160);
-}
 
 /** «Aggiungi video»: le tre strade, ognuna con una riga che spiega cosa succede. */
 function AddVideoDialog({ open, onClose, onUpload, onExternal }: { open: boolean; onClose: () => void; onUpload: () => void; onExternal: () => void }) {

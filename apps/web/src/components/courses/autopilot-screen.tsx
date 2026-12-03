@@ -16,6 +16,7 @@ import { CourseBudget } from '@/components/app/course-budget';
 import { CourseBuilder } from '@/components/courses/course-builder';
 import { cn } from '@/lib/cn';
 import { useAutopilotActions } from '@/lib/api/hooks';
+import { apiErrorText } from '@/lib/api/error-message';
 
 type StepState = 'done' | 'active' | 'todo';
 
@@ -249,7 +250,7 @@ export function AutopilotScreen({ courseId, view }: { courseId: string; view: Au
       await fn();
       if (ok) toast.show(ok, 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : 'Operazione non riuscita', 'error');
+      toast.show(apiErrorText(err, 'Operazione non riuscita'), 'error');
     }
   };
 

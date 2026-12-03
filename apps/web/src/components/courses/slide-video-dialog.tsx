@@ -15,6 +15,7 @@ import {
 } from '@scorm/contracts';
 import { cn } from '@/lib/cn';
 import { useUnsavedGuard } from '@/lib/unsaved';
+import { apiErrorText } from '@/lib/api/error-message';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
@@ -149,7 +150,7 @@ export function SlideVideoDialog({
       setImportId(res.importId);
       toast.show(`${res.slides.length} slide importate`, 'success');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(
         /413|troppo grand/i.test(msg)
           ? 'PDF troppo grande (max 50 MB)'
@@ -505,7 +506,7 @@ function StepScripts({
       await generate.mutateAsync([...kbIds]);
       toast.show('Generazione avviata: prosegue sul server, ci vuole circa un paio di minuti', 'success');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(
         /409/.test(msg)
           ? 'I copioni sono già approvati: riapri la revisione per rigenerarli'
@@ -1095,7 +1096,7 @@ const avatars = useVideoAvatars(courseId, !started, { source });
         toast.show('Generazione delle clip avviata: prosegue sul server', 'success');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(
         /501|non configurat/i.test(msg)
           ? 'Generazione video non attiva: contatta l\u2019assistenza Coach'
@@ -1451,7 +1452,7 @@ function StepLesson({
       });
       toast.show('Montaggio avviato: richiede alcuni minuti', 'success');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(
         /501|non configurat|CARTOON_LAMBDA/i.test(msg)
           ? 'Render video non configurato sul server'
@@ -2265,18 +2266,8 @@ function Heading({ n, title, done }: { n: number; title: string; done?: boolean 
 
 /** Messaggio leggibile da un errore dell'API ("API 400: {json}" oppure testo semplice). */
 function apiErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-  try {
-    const parsed = JSON.parse(raw) as { message?: string | string[] };
-    const m = Array.isArray(parsed.message) ? parsed.message.join(' ') : parsed.message;
-    if (m) return m;
-  } catch {
-    /* non JSON o troncato */
-  }
-  const m = /"message"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(raw);
-  return (m ? m[1]!.replace(/\\"/g, '"') : raw).slice(0, 400);
+  return apiErrorText(err, '');
 }
-
 const SLIDE_LINE_LABEL: Record<string, string> = {
   scripts: 'Copioni',
   transcription: 'Trascrizione del parlato',

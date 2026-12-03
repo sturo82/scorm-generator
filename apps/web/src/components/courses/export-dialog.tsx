@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/components/ui/toast';
 import { useBrands, useCourse, useExportCourse } from '@/lib/api/hooks';
 import { formatBytes } from '@/lib/format';
+import { apiErrorText } from '@/lib/api/error-message';
 
 /**
  * Dialog di export SCORM (Requisito 9.3). Selezione brand + profilo SCORM,
@@ -45,7 +46,7 @@ export function ExportDialog({ courseId }: { courseId: string }) {
       setResult({ url: res.downloadUrl, size: res.sizeBytes, warnings: res.warnings });
       toast.show('Pacchetto SCORM generato', 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message : 'Export non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Export non riuscito'), 'error');
     }
   }
 

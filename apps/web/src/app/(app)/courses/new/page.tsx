@@ -39,6 +39,7 @@ import {
   useUploadKnowledge,
   useCourseEstimate,
 } from '@/lib/api/hooks';
+import { apiErrorText } from '@/lib/api/error-message';
 
 const LANGUAGES = [
   { value: 'it', label: 'Italiano' },
@@ -138,7 +139,7 @@ export default function NewCoursePage() {
         setPendingUploads((prev) => [...new Set([...prev, doc.id])]);
         toast.show(`"${file.name}" caricato, elaborazione in corso…`, 'success');
       } catch (err) {
-        toast.show(err instanceof Error ? err.message : 'Upload non riuscito', 'error');
+        toast.show(apiErrorText(err, 'Upload non riuscito'), 'error');
       }
     }
   }
@@ -183,8 +184,7 @@ export default function NewCoursePage() {
       setLessonFormats({});
       return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-      toast.show(msg || 'Anteprima non riuscita', 'error');
+      toast.show(apiErrorText(err, 'Anteprima non riuscita'), 'error');
       return false;
     }
   }
@@ -271,13 +271,12 @@ export default function NewCoursePage() {
         await api.startAutopilot(courseId, { reviewStructure, options: { lessonVideos: true, ...extras } });
         toast.show('Corso creato: lo stiamo generando', 'success');
       } catch (err) {
-        const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
+        const msg = (err instanceof Error ? err.message : '');
         toast.show(`Corso creato, generazione non avviata${msg ? `: ${msg}` : ''}. Continua dal corso.`, 'info');
       }
       router.push(`/courses/${courseId}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message.replace(/^API \d+:\s*/, '') : '';
-      toast.show(msg || 'Creazione non riuscita', 'error');
+      toast.show(apiErrorText(err, 'Creazione non riuscita'), 'error');
     }
   }
 

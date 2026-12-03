@@ -14,6 +14,7 @@ import { useDeleteImageAsset, useImages, useUpdateImageAsset, useUploadImageAsse
 import type { ImageAssetView } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { fmtBytes, fmtDate, fmtFormat, InfoRows, UsageList, usageSummary } from '@/components/media/media-info';
+import { apiErrorText } from '@/lib/api/error-message';
 
 type Filter = 'all' | 'upload' | 'ai' | 'stock' | 'unused';
 const FILTERS: Array<{ id: Filter; label: string }> = [
@@ -25,7 +26,6 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 ];
 export const IMAGE_SOURCE_LABEL: Record<ImageAssetView['source'], string> = { upload: 'Caricata', ai: 'Generata con l’AI', stock: 'Foto stock' };
 
-const cleanErr = (msg: string) => msg.replace(/^API \d+:\s*/, '').replace(/^\{.*"message":"([^"]+)".*\}$/, '$1').slice(0, 240);
 
 /** Informazioni tecniche in una riga: «1280×720 · PNG · 245 KB». */
 export function imageFacts(i: ImageAssetView): string {
@@ -80,7 +80,7 @@ export function ImagesLibrary() {
         await upload.mutateAsync(f);
         ok++;
       } catch (e) {
-        toast.show(`${f.name}: ${e instanceof Error ? cleanErr(e.message) : 'caricamento non riuscito'}`, 'error');
+        toast.show(`${f.name}: ${apiErrorText(e, 'caricamento non riuscito')}`, 'error');
       }
       setUploading((u) => (u ? { ...u, done: u.done + 1 } : u));
     }
@@ -99,7 +99,7 @@ export function ImagesLibrary() {
       toast.show('Immagine eliminata', 'success');
       if (infoId === i.id) setInfoId(null);
     } catch (e) {
-      toast.show(e instanceof Error ? cleanErr(e.message) : 'Eliminazione non riuscita', 'error');
+      toast.show(apiErrorText(e, 'Eliminazione non riuscita'), 'error');
     }
   }
 

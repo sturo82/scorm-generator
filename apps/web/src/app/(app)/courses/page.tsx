@@ -28,6 +28,7 @@ import { RowMenu } from '@/components/ui/row-menu';
 import { MoveFolderDialog } from '@/components/courses/move-folder-dialog';
 import { CourseKindBadge } from '@/components/courses/kind-badge';
 import { FolderDialog, folderPath } from '@/components/courses/folder-dialog';
+import { apiErrorText } from '@/lib/api/error-message';
 
 type Selection = { kind: 'all' } | { kind: 'root' } | { kind: 'folder'; id: string };
 
@@ -365,7 +366,7 @@ export default function CoursesPage() {
             }
             setFolderDialog(null);
           } catch (e) {
-            toast.show(e instanceof Error ? cleanErr(e.message) : 'Operazione non riuscita', 'error');
+            toast.show(apiErrorText(e, 'Operazione non riuscita'), 'error');
           }
         }}
       />
@@ -387,7 +388,3 @@ function currentFolderId(sel: Selection): string | null {
   return sel.kind === 'folder' ? sel.id : null;
 }
 
-/** Rende leggibile un errore del backend (toglie prefissi tecnici). */
-function cleanErr(msg: string): string {
-  return msg.replace(/^API \d+:\s*/, '').slice(0, 160);
-}

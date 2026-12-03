@@ -46,6 +46,7 @@ import {
 } from '@/lib/api/hooks';
 import type { AvatarConsentRequest, AvatarGroupView } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
+import { apiErrorText } from '@/lib/api/error-message';
 
 const AVATAR_CREATION_PRICE_LABEL = `$${heygenAvatarCreationCustomerPriceUsd('photo').toFixed(2)}`;
 const TWIN_CREATION_PRICE_LABEL = `$${heygenAvatarCreationCustomerPriceUsd('digital_twin').toFixed(2)}`;
@@ -217,7 +218,7 @@ export default function AvatarsSettingsPage() {
       resetForm();
     } catch (err) {
       setUploadPct(null);
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(msg.replace(/^API \d+:\s*/, '') || 'Creazione avatar non riuscita', 'error');
     }
   }
@@ -239,7 +240,7 @@ export default function AvatarsSettingsPage() {
       const res = await requestConsent.mutateAsync(g.groupId);
       setConsentLink({ ...res, groupId: g.groupId });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+      const msg = (err instanceof Error ? err.message : '');
       toast.show(msg.replace(/^API \d+:\s*/, '') || 'Richiesta di consenso non riuscita', 'error');
     }
   }
@@ -833,7 +834,7 @@ function AccessPanel({ g }: { g: AvatarGroupView }) {
       toast.show('Accesso aggiornato', 'success');
       setEditing(false);
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Accesso non aggiornato', 'error');
+      toast.show(apiErrorText(e, 'Accesso non aggiornato'), 'error');
     }
   }
 

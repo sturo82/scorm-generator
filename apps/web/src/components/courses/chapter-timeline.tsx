@@ -9,6 +9,7 @@ import { WordMeter } from '@/components/courses/word-meter';
 import { cn } from '@/lib/cn';
 import { useArrangeChapters, useSlideChanges, useSlideClips, useSlideImport, useSlideScripts, useTrimImportVideo } from '@/lib/api/hooks';
 import type { ChapterArrangement } from '@/lib/api/types';
+import { apiErrorText } from '@/lib/api/error-message';
 
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const fmt1 = (sec: number) => `${fmt(sec)}.${Math.floor((sec % 1) * 10)}`;
@@ -83,7 +84,7 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
       setSel(nextSel);
       toast.show(ok, 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '').slice(0, 200) : 'Modifica non riuscita', 'error');
+      toast.show(apiErrorText(err, 'Modifica non riuscita'), 'error');
     }
   }
   const order = chapters.map((c) => ({ from: c.index }) as ChapterArrangement);
@@ -123,7 +124,7 @@ export function ChapterTimeline({ courseId, importId }: { courseId: string; impo
       await trim.mutateAsync({ index: sel, trim: next });
       toast.show('Tratto salvato: rimonta il video dalla barra delle modifiche', 'success');
     } catch (err) {
-      toast.show(err instanceof Error ? err.message.replace(/^API \d+:\s*/, '').slice(0, 180) : 'Salvataggio non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Salvataggio non riuscito'), 'error');
     }
   }
 

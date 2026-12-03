@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast';
 import { getApiClient } from '@/lib/api/client';
 import { formatBytes } from '@/lib/format';
 import type { KnowledgeDocView } from '@/lib/api/types';
+import { apiErrorText } from '@/lib/api/error-message';
 
 interface KnowledgeDocCardProps {
   doc: KnowledgeDocView;
@@ -50,7 +51,7 @@ export function KnowledgeDocCard({
       a.click();
       a.remove();
     } catch (err) {
-      toast.show(err instanceof Error ? err.message : 'Download non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Download non riuscito'), 'error');
     } finally {
       setDownloading(false);
     }

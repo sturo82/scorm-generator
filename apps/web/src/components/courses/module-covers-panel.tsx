@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { ImageIcon, Images, Loader2, Sparkles } from 'lucide-react';
+import { apiErrorText } from '@/lib/api/error-message';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CreditCost } from '@/components/ui/credit-cost';
@@ -9,14 +10,11 @@ import { StockPhotoPicker } from '@/components/courses/stock-photo-picker';
 import { useAttachImageAsset, useAttachStockModuleCover, useGenerateModuleCover, useModules, useUploadModuleCover } from '@/lib/api/hooks';
 
 const errText = (e: unknown, fallback: string) =>
-  e instanceof Error
-    ? /\b(413|troppo grand|too large)\b/i.test(e.message)
-      ? 'Immagine troppo grande (max 8MB)'
-      : /501|non configurata/i.test(e.message)
-        ? 'Foto stock non configurate sul server'
-        : e.message.replace(/^API \d+:\s*/, '').slice(0, 160) || fallback
-    : fallback;
-
+  e instanceof Error && /\b(413|troppo grand|too large)\b/i.test(e.message)
+    ? 'Immagine troppo grande (max 8MB)'
+    : e instanceof Error && /501|non configurata/i.test(e.message)
+      ? 'Foto stock non configurate sul server'
+      : apiErrorText(e, fallback);
 /**
  * Copertine dei moduli: per ogni modulo l'immagine che apre la sua panoramica nel corso. Si
  * genera con l'AI oppure si sceglie dalla libreria, dalle foto stock o dal PC.

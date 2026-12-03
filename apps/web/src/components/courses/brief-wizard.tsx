@@ -19,6 +19,7 @@ import { cn } from '@/lib/cn';
 import { useUnsavedGuard } from '@/lib/unsaved';
 import { SaveState } from '@/components/ui/save-state';
 import type { KnowledgeDocView } from '@/lib/api/types';
+import { apiErrorText } from '@/lib/api/error-message';
 
 interface BriefWizardProps {
   courseId?: string;
@@ -139,7 +140,7 @@ export function BriefWizard({ courseId, initial, defaultTitle, defaultLanguage, 
         setPendingAutoSelect((prev) => [...new Set([...prev, doc.id])]);
         toast.show(`"${file.name}" caricato, elaborazione in corso…`, 'success');
       } catch (err) {
-        toast.show(err instanceof Error ? err.message : 'Upload non riuscito', 'error');
+        toast.show(apiErrorText(err, 'Upload non riuscito'), 'error');
       }
     }
   }
@@ -540,7 +541,7 @@ function KnowledgeDocRow({
       a.click();
       a.remove();
     } catch (err) {
-      toast.show(err instanceof Error ? err.message : 'Download non riuscito', 'error');
+      toast.show(apiErrorText(err, 'Download non riuscito'), 'error');
     } finally {
       setDownloading(false);
     }

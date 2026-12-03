@@ -18,6 +18,7 @@ import { RowMenu } from '@/components/ui/row-menu';
 import { MoveFolderDialog } from '@/components/courses/move-folder-dialog';
 import { PODCAST_LANGUAGES } from '@/components/podcasts/podcast-labels';
 import { useCreateFolder, useDeleteFolder, useFolders, useMovePodcast, usePodcastVoiceCapabilities, usePodcasts, useUpdateFolder } from '@/lib/api/hooks';
+import { apiErrorText } from '@/lib/api/error-message';
 
 type Selection = { kind: 'all' } | { kind: 'root' } | { kind: 'folder'; id: string };
 
@@ -349,7 +350,7 @@ export default function PodcastsPage() {
             }
             setFolderDialog(null);
           } catch (e) {
-            toast.show(e instanceof Error ? e.message.replace(/^API \d+:\s*/, '').slice(0, 160) : 'Operazione non riuscita', 'error');
+            toast.show(apiErrorText(e, 'Operazione non riuscita'), 'error');
           }
         }}
       />

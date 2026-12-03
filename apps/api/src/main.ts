@@ -5,6 +5,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { JobQueue } from '@scorm/domain';
 import { AppModule } from './app.module.js';
+import { DomainExceptionFilter } from './common/domain-exception.filter.js';
 import type { AppConfig } from './config/configuration.js';
 import { JOB_QUEUE } from './providers/provider.constants.js';
 
@@ -22,6 +23,8 @@ async function bootstrap(): Promise<void> {
     allowedHeaders: ['Content-Type', 'Authorization', 'x-correlation-id', 'x-credit-confirm'],
   });
 
+  // Errori dei provider e di dominio: messaggio per l'utente e codice HTTP corretto, invece di un 500 muto.
+  app.useGlobalFilters(new DomainExceptionFilter());
   // Validazione input globale (Requisito 12.2).
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),

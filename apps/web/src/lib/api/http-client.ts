@@ -79,6 +79,9 @@ import type {
  * Client HTTP reale verso apps/api. Allega il Bearer token della sessione dev e
  * un correlation id. Si attiva con NEXT_PUBLIC_API_MODE=real.
  */
+/** Tempo massimo di attesa di una richiesta (il servizio ne ammette al più 120 s). */
+const REQUEST_TIMEOUT_MS = 125_000;
+
 export class HttpApiClient implements ApiClient {
   constructor(private readonly baseUrl: string) {}
 
@@ -91,7 +94,15 @@ export class HttpApiClient implements ApiClient {
     if (session) headers.set('Authorization', `Bearer ${session.token}`);
     headers.set('x-correlation-id', crypto.randomUUID());
 
-    const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    let res: Response;
+    try {
+      // Nessuna richiesta resta appesa per sempre: oltre il tempo massimo del servizio si smette di aspettare.
+      res = await fetch(`${this.baseUrl}${path}`, { ...init, headers, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      // Il testo viene reso comprensibile da apiErrorText: 0 = rete assente, 408 = tempo scaduto.
+      throw new Error(name === 'TimeoutError' || name === 'AbortError' ? 'API 408: timeout' : 'API 0: network');
+    }
     if (!res.ok) {
       // Sessione scaduta/non valida: logout automatico + redirect al login,
       // invece di propagare errori fuorvianti (es. "corso non trovato").
