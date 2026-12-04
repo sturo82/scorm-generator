@@ -251,6 +251,8 @@ export const SocialPostView = z.object({
   audio: z.object({ url: z.string().nullable(), durationSec: z.number().nullable(), stale: z.boolean() }).nullable(),
   srtUrl: z.string().nullable(),
   videos: z.record(SocialFormat, SocialVideoState),
+  /** Immagine (o spezzone) già pronta di ogni battuta, per id della scena: è quella che finirà nel video. */
+  sceneMedia: z.record(z.string(), z.object({ kind: z.enum(['image', 'video']), url: z.string() })).default({}),
   covers: z.record(SocialChannel, z.object({ url: z.string().nullable() })),
   deliveries: z.record(SocialChannel, SocialDelivery),
   approvedAt: z.string().nullable(),

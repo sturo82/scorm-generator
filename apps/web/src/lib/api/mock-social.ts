@@ -40,7 +40,7 @@ export function createMockSocial() {
     Object.fromEntries(formatsForChannels(s.channels).map((f) => [f, { status: 'none', url: null, durationSec: null, error: null, stale: false }]));
   const blank = (s: SocialSeriesView, title: string, angle: string): SocialPostView => ({
     id: uid('post'), seriesId: s.id, title, angle, status: 'draft', work: 'idle', workError: null, master: null, copies: {}, audio: null, srtUrl: null,
-    videos: fmts(s) as SocialPostView['videos'], covers: {}, deliveries: {}, approvedAt: null, createdAt: now(), updatedAt: now(),
+    videos: fmts(s) as SocialPostView['videos'], sceneMedia: {}, covers: {}, deliveries: {}, approvedAt: null, createdAt: now(), updatedAt: now(),
   });
   const refresh = (p: SocialPostView): SocialPostView => {
     const s = series.find((x) => x.id === p.seriesId)!;
@@ -150,13 +150,25 @@ export function createMockSocial() {
       for (const f of todo) p.videos[f] = { status: 'rendering', url: null, durationSec: null, error: null, stale: false };
       setTimeout(() => {
         for (const f of todo) p.videos[f] = { status: 'ready', url: '', durationSec: 38, error: null, stale: false };
-        for (const c of series.find((x) => x.id === p.seriesId)!.channels) p.covers[c] = { url: null };
+        for (const c of series.find((x) => x.id === p.seriesId)!.channels) p.covers[c] = { url: `https://picsum.photos/seed/cover${p.id}/540/960` };
+        for (const sc of p.master?.scenes ?? []) p.sceneMedia[sc.id] = { kind: 'image', url: `https://picsum.photos/seed/${sc.id}${p.id}/400/600` };
         p.srtUrl = '#';
         p.work = 'idle';
       }, 2500);
       return refresh(p);
     },
     async socialEstimate() { return { items: [{ feature: 'audio_narration', units: 0.6 }, { feature: 'image_generation', units: 4 }, { feature: 'video_cartoon', units: 1.4 }] }; },
+    async regenerateSocialSceneImage(id: string, sceneId: string) {
+      await wait(900);
+      const p = get(id);
+      p.sceneMedia = { ...p.sceneMedia, [sceneId]: { kind: 'image', url: `https://picsum.photos/seed/${sceneId}${Date.now()}/400/600` } };
+      return refresh(p);
+    },
+    async uploadSocialSceneImage(id: string, sceneId: string, file: File) {
+      const p = get(id);
+      p.sceneMedia = { ...p.sceneMedia, [sceneId]: { kind: 'image', url: URL.createObjectURL(file) } };
+      return refresh(p);
+    },
     async socialKit() { await wait(600); return { url: '#', files: 12 }; },
     async sendSocialPost(id: string, channels?: SocialChannel[]) {
       await wait(600);

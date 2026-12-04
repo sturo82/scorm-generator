@@ -68,6 +68,11 @@ export function masterHash(master: unknown): string {
   return createHash('sha1').update(JSON.stringify(master ?? null)).digest('hex').slice(0, 16);
 }
 
+/** Chiave dell'immagine di una battuta: cambia se cambia ciò che deve mostrare. */
+export function mediaKey(s: { media?: string; stockQuery?: string; visual?: string; text: string }): string {
+  return createHash('sha1').update(s.media === 'stock' && s.stockQuery ? `stock:${s.stockQuery}` : s.visual || s.text).digest('hex').slice(0, 12);
+}
+
 export const channelsOf = (s: Pick<SeriesRow, 'channels'>): SocialChannel[] => z.array(SocialChannel).catch([]).parse(s.channels);
 
 /**
@@ -467,6 +472,7 @@ export class SocialService {
       copies,
       audio: r.audioKey ? { url: await this.sign(r.audioKey), durationSec: r.audioSec, stale: Boolean(hash && r.audioOf !== hash) } : null,
       srtUrl: await this.sign(r.srtKey, 'sottotitoli.srt'),
+      sceneMedia: await this.sceneMediaOf(r),
       videos,
       covers,
       deliveries,
@@ -474,6 +480,20 @@ export class SocialService {
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     };
+  }
+
+  /** Immagine o spezzone già pronto di ogni battuta del copione (indirizzi firmati). */
+  private async sceneMediaOf(r: PostRow): Promise<SocialPostView['sceneMedia']> {
+    const master = r.master ? SocialMaster.safeParse(r.master) : null;
+    if (!master?.success) return {};
+    const media = (r.illustrations ?? {}) as Record<string, string>;
+    const out: SocialPostView['sceneMedia'] = {};
+    for (const sc of master.data.scenes) {
+      const key = media[mediaKey(sc)];
+      const url = key ? await this.sign(key) : null;
+      if (url) out[sc.id] = { kind: key!.endsWith('.mp4') ? 'video' : 'image', url };
+    }
+    return out;
   }
 
   private async seriesView(r: SeriesRow): Promise<SocialSeriesView> {

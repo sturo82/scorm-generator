@@ -11,13 +11,15 @@ import { useConfirm } from '@/components/ui/use-confirm';
 import { errText } from '@/components/podcasts/podcast-labels';
 import { useSocialPostActions } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
+import { PlatformMock } from './platform-mock';
+import { ChannelChip, StepIntro } from './social-ui';
 
 const EMPTY: SocialCopy = { title: '', text: '', hashtags: [], firstComment: '' };
 const tagsToText = (t: string[]) => t.map((h) => (h.startsWith('#') ? h : `#${h}`)).join(' ');
 const textToTags = (t: string) => t.split(/[\s,]+/).map((h) => h.replace(/^#+/, '')).filter(Boolean);
 
 /** Testi nativi per canale: ognuno con le regole della sua piattaforma, contatori e anteprima del taglio «…altro». */
-export function PostCopies({ post, channels, busy }: { post: SocialPostView; channels: SocialChannel[]; busy: boolean }) {
+export function PostCopies({ post, channels, busy, author }: { post: SocialPostView; channels: SocialChannel[]; busy: boolean; author: string }) {
   const toast = useToast();
   const confirm = useConfirm();
   const act = useSocialPostActions(post.id);
@@ -60,6 +62,9 @@ export function PostCopies({ post, channels, busy }: { post: SocialPostView; cha
 
   return (
     <div className="space-y-4">
+      <StepIntro title="2 · Un testo su misura per ogni piattaforma">
+        Ogni social ha le sue regole (lunghezza, hashtag, link nel primo commento). Scegli la piattaforma, correggi il testo e guarda a destra <strong>come apparirà il post</strong>. Le modifiche valgono solo per quella piattaforma.
+      </StepIntro>
       <div role="tablist" aria-label="Canali" className="flex flex-wrap gap-1">
         {channels.map((c) => {
           const w = post.copies[c] ? copyWarnings(c, post.copies[c]!).length : 0;
@@ -71,7 +76,7 @@ export function PostCopies({ post, channels, busy }: { post: SocialPostView; cha
               onClick={() => setCurrent(c)}
               className={cn('rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', c === current ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground')}
             >
-              {SOCIAL_CHANNELS[c].label}
+              <ChannelChip channel={c} className="mr-1.5 inline-grid align-middle" />{SOCIAL_CHANNELS[c].label}
               {!post.copies[c] ? <span className="ml-1.5 text-xs text-muted-foreground">· da scrivere</span> : w > 0 ? <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-white">{w}</span> : null}
             </button>
           );
@@ -100,6 +105,7 @@ export function PostCopies({ post, channels, busy }: { post: SocialPostView; cha
               </CardContent>
             </Card>
           ) : (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <Card>
               <CardContent className="space-y-4 p-4">
                 {rule.titleMax !== undefined && (
@@ -153,6 +159,11 @@ export function PostCopies({ post, channels, busy }: { post: SocialPostView; cha
                 </div>
               </CardContent>
             </Card>
+            <aside aria-label={`Anteprima ${rule.label}`} className="space-y-2 lg:sticky lg:top-4 lg:self-start">
+              <p className="text-xs font-medium text-muted-foreground">Anteprima su {rule.label} (con le tue modifiche)</p>
+              <PlatformMock channel={current} copy={draft} mediaUrl={post.covers[current]?.url ?? Object.values(post.sceneMedia).find((m) => m.kind === 'image')?.url ?? null} author={author} />
+            </aside>
+            </div>
           )}
           {any && channels.some((c) => !post.copies[c]) && (
             <Button variant="ghost" size="sm" onClick={() => rewrite(channels.filter((c) => !post.copies[c]))} disabled={busy || act.copies.isPending}>

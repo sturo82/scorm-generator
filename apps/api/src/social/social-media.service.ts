@@ -28,7 +28,7 @@ import { languageName } from '../generation/prompts.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { IMAGE_PROVIDER, LLM_PROVIDER, OBJECT_STORAGE, SPEECH_PROVIDER } from '../providers/provider.constants.js';
-import { SocialService, channelsOf, masterHash, type PostRow } from './social.service.js';
+import { SocialService, channelsOf, masterHash, mediaKey, type PostRow } from './social.service.js';
 import { SOCIAL_HEYGEN_SPEECH, SOCIAL_DEFAULT_VOICE } from './social.constants.js';
 import { buildSrt, sceneWordRanges } from './social-timing.js';
 
@@ -330,6 +330,46 @@ export class SocialMediaService implements OnModuleInit {
     }
   }
 
+  /**
+   * Cambia l'immagine di una battuta: la rigenera con l'AI (a pagamento, un'immagine) oppure usa un file caricato.
+   * I video già fatti risultano da rifare (l'immagine nel video cambia).
+   */
+  async setSceneImage(tenantId: string, postId: string, sceneId: string, upload?: { bytes: Buffer; contentType: string }): Promise<SocialPostView> {
+    const post = await this.social.requirePost(tenantId, postId);
+    this.social.assertIdle(post);
+    const series = await this.social.requireSeries(tenantId, post.seriesId);
+    const master = post.master ? SocialMaster.safeParse(post.master) : null;
+    const scene = master?.success ? master.data.scenes.find((s) => s.id === sceneId) : undefined;
+    if (!scene) throw new BadRequestException('Battuta non trovata: salva prima il copione.');
+    const k = mediaKey(scene);
+    let key: string;
+    if (upload) {
+      const ext = upload.contentType === 'image/png' ? 'png' : upload.contentType === 'image/jpeg' ? 'jpg' : upload.contentType === 'image/webp' ? 'webp' : null;
+      if (!ext) throw new BadRequestException('Formato non supportato: usa JPG, PNG o WebP.');
+      if (upload.bytes.byteLength > 10 * 1024 * 1024) throw new BadRequestException('Immagine troppo grande (max 10 MB).');
+      key = `social/${tenantId}/${postId}/img-${k}-${randomUUID().slice(0, 8)}.${ext}`;
+      await this.storage.putObject(key, upload.bytes, { contentType: upload.contentType });
+    } else {
+      key = await this.billing.run(tenantId, `kscorm:social-image:${postId}:${randomUUID()}`, [{ feature: 'image_generation', units: 1 }], async () => {
+        const [prompt] = await this.imagePrompts(tenantId, series.language, [scene.visual || scene.text]);
+        const res = await this.images.generate({ prompt: `${prompt}${SOCIAL_STYLE_SUFFIX}`, negativePrompt: NEGATIVE, width: 1024, height: 1536 } as Parameters<ImageProvider['generate']>[0]);
+        const ext = res.contentType.includes('jpeg') ? 'jpg' : 'png';
+        const k2 = `social/${tenantId}/${postId}/img-${k}-${randomUUID().slice(0, 8)}.${ext}`;
+        await this.storage.putObject(k2, Buffer.from(res.bytes), { contentType: res.contentType });
+        void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_IMAGE', model: this.config.get('media', { infer: true }).imageModelId, unit: 'IMAGES', quantity: 1, source: 'social_image' });
+        return { result: k2 };
+      });
+    }
+    const media = { ...((post.illustrations ?? {}) as Record<string, string>) };
+    const prev = media[k];
+    media[k] = key;
+    // I video già pronti contengono la vecchia immagine: risultano da rifare.
+    const videos = Object.fromEntries(Object.entries((post.videos ?? {}) as Record<string, StoredVideo>).map(([f, v]) => [f, v.status === 'ready' ? { ...v, of: 'immagini-cambiate' } : v]));
+    const row = await this.prisma.socialPost.update({ where: { id: postId }, data: { illustrations: media as object, videos: videos as object } });
+    if (prev && prev !== key) await this.storage.deleteObject(prev).catch(() => undefined);
+    return this.social.postView(row, series);
+  }
+
   /** Copertina di ogni canale: la stessa per i canali che condividono il formato. */
   private async makeCovers(post: PostRow, kicker: string, channels: SocialChannel[], imageSrc: string | undefined, palette: string[], hash: string): Promise<void> {
     const covers = { ...((post.covers ?? {}) as Record<string, { key?: string; of?: string }>) };
@@ -440,11 +480,6 @@ export class SocialMediaService implements OnModuleInit {
 /** Testo letto dalla voce: le scene una dopo l'altra (il gancio e l'invito finale sono già dentro). */
 export function voiceText(master: SocialMaster): string {
   return master.scenes.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ');
-}
-
-/** Chiave dell'immagine di una battuta: cambia se cambia ciò che deve mostrare. */
-function mediaKey(s: { media?: string; stockQuery?: string; visual?: string; text: string }): string {
-  return sha(s.media === 'stock' && s.stockQuery ? `stock:${s.stockQuery}` : s.visual || s.text);
 }
 
 /** Parte del nome del file della voce che dipende dalla voce scelta (cambiando voce, la voce si rifà). */

@@ -1407,6 +1407,8 @@ export class MockApiClient implements ApiClient {
   getSocialCapabilities: ApiClient['getSocialCapabilities'] = (...a: never[]) => (this.social.getSocialCapabilities as (...x: unknown[]) => never)(...a);
   listSocialVoices: ApiClient['listSocialVoices'] = (...a: never[]) => (this.social.listSocialVoices as (...x: unknown[]) => never)(...a);
   socialEstimate: ApiClient['socialEstimate'] = (...a: never[]) => (this.social.socialEstimate as (...x: unknown[]) => never)(...a);
+  regenerateSocialSceneImage: ApiClient['regenerateSocialSceneImage'] = (...a: never[]) => (this.social.regenerateSocialSceneImage as (...x: unknown[]) => never)(...a);
+  uploadSocialSceneImage: ApiClient['uploadSocialSceneImage'] = (...a: never[]) => (this.social.uploadSocialSceneImage as (...x: unknown[]) => never)(...a);
   socialKit: ApiClient['socialKit'] = (...a: never[]) => (this.social.socialKit as (...x: unknown[]) => never)(...a);
   sendSocialPost: ApiClient['sendSocialPost'] = (...a: never[]) => (this.social.sendSocialPost as (...x: unknown[]) => never)(...a);
   getSocialWebhook: ApiClient['getSocialWebhook'] = (...a: never[]) => (this.social.getSocialWebhook as (...x: unknown[]) => never)(...a);

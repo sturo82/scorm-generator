@@ -871,6 +871,8 @@ export interface ApiClient {
   markSocialPublished(id: string, channel: SocialChannel, url: string | null): Promise<SocialPostView>;
   produceSocialPost(id: string, formats?: SocialFormat[]): Promise<SocialPostView>;
   socialEstimate(id: string, formats?: SocialFormat[]): Promise<{ items: CreditQuoteItem[] }>;
+  regenerateSocialSceneImage(id: string, sceneId: string): Promise<SocialPostView>;
+  uploadSocialSceneImage(id: string, sceneId: string, file: File): Promise<SocialPostView>;
   socialKit(id: string): Promise<{ url: string; files: number }>;
   sendSocialPost(id: string, channels?: SocialChannel[]): Promise<SocialPostView>;
   getSocialWebhook(): Promise<SocialWebhookView>;

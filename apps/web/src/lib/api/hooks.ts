@@ -1716,6 +1716,8 @@ export function useSocialPostActions(id: string) {
     published: useMutation({ mutationFn: (v: { channel: SocialChannel; url: string | null }) => api.markSocialPublished(id, v.channel, v.url), onSuccess: done }),
     produce: useMutation({ mutationFn: (formats?: SocialFormat[]) => api.produceSocialPost(id, formats), onSuccess: done }),
     kit: useMutation({ mutationFn: () => api.socialKit(id) }),
+    sceneImage: useMutation({ mutationFn: (sceneId: string) => api.regenerateSocialSceneImage(id, sceneId), onSuccess: done }),
+    sceneUpload: useMutation({ mutationFn: (v: { sceneId: string; file: File }) => api.uploadSocialSceneImage(id, v.sceneId, v.file), onSuccess: done }),
     send: useMutation({ mutationFn: (channels?: SocialChannel[]) => api.sendSocialPost(id, channels), onSuccess: done }),
     remove: useMutation({ mutationFn: () => api.deleteSocialPost(id), onSuccess: () => done() }),
   };

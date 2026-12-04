@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Loader2, RotateCcw, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
-import { ResourceTabs } from '@/components/resource/resource-ui';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,6 +16,53 @@ import { PostPreview } from './post-preview';
 import { PostPublish } from './post-publish';
 import { PostScript } from './post-script';
 import { POST_STATUS, WORK_LABEL, plainError } from './social-labels';
+import { ChannelChip, FlowSteps } from './social-ui';
+import { SOCIAL_CHANNELS, type SocialChannel, type SocialPostView } from '@scorm/contracts';
+
+const videosReady = (p: SocialPostView): boolean => {
+  const v = Object.values(p.videos);
+  return v.length > 0 && v.every((x) => x.status === 'ready' && !x.stale);
+};
+function videosHint(p: SocialPostView): string {
+  const v = Object.values(p.videos);
+  if (v.some((x) => x.status === 'rendering')) return 'In preparazione…';
+  if (videosReady(p)) return `${v.length} ${v.length === 1 ? 'video pronto' : 'video pronti'}`;
+  if (v.some((x) => x.stale)) return 'Da rifare: il copione è cambiato';
+  return `${v.length} ${v.length === 1 ? 'formato' : 'formati'} da generare`;
+}
+
+/** Cosa si ottiene da questa uscita, piattaforma per piattaforma. */
+function OutputSummary({ post, channels }: { post: SocialPostView; channels: SocialChannel[] }) {
+  return (
+    <section aria-label="Cosa otterrai" className="rounded-xl border bg-card p-4">
+      <p className="mb-3 text-sm font-semibold">Cosa otterrai da questa uscita</p>
+      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {channels.map((c) => {
+          const r = SOCIAL_CHANNELS[c];
+          const v = post.videos[r.format];
+          const copy = post.copies[c];
+          return (
+            <li key={c} className="flex items-start gap-2.5 rounded-lg border bg-background p-2.5">
+              <ChannelChip channel={c} className="mt-0.5 h-6 min-w-6 text-[11px]" />
+              <div className="min-w-0 text-xs">
+                <p className="text-sm font-medium">{r.label}</p>
+                <p className="text-muted-foreground">
+                  Video {r.format}
+                  {v?.durationSec ? ` · ${Math.round(v.durationSec)} s` : ''} · max {r.maxSeconds >= 120 ? `${Math.round(r.maxSeconds / 60)} min` : `${r.maxSeconds} s`}
+                </p>
+                <p className="text-muted-foreground">
+                  {r.titleMax ? 'Titolo + ' : ''}testo {copy?.text ? `(${copy.text.length}/${r.textMax} car.)` : 'da scrivere'} · {r.hashtags.max ? `${r.hashtags.min}-${r.hashtags.max} hashtag` : 'niente hashtag'}
+                  {r.firstComment ? ' · primo commento' : ''} · copertina
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-xs text-muted-foreground">Nel kit da scaricare trovi, per ogni piattaforma, una cartella con video, copertina, sottotitoli (.srt) e testo pronto da incollare.</p>
+    </section>
+  );
+}
 
 type Tab = 'content' | 'look' | 'preview' | 'publish';
 
@@ -103,20 +149,20 @@ export function PostDetail() {
         </p>
       )}
       {!busy && p.workError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{p.workError}</p>}
-      <ResourceTabs<Tab>
-        label="Sezioni dell'uscita"
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'content', label: 'Copione' },
-          { id: 'look', label: 'Testi per canale', badge: missing.length || undefined },
-          { id: 'preview', label: 'Anteprima' },
-          { id: 'publish', label: 'Pubblica' },
+      <OutputSummary post={p} channels={s.channels} />
+      <FlowSteps<Tab>
+        current={tab}
+        onGo={setTab}
+        steps={[
+          { id: 'content', title: 'Copione', hint: p.master ? `${p.master.scenes.length} battute pronte` : 'Gancio, battute e chiusura', done: Boolean(p.master) },
+          { id: 'look', title: 'Testi per piattaforma', hint: missing.length ? `Mancano ${missing.length} su ${s.channels.length}` : 'Un testo nativo per ognuna', done: Boolean(p.master) && missing.length === 0 },
+          { id: 'preview', title: 'Video', hint: videosHint(p), done: videosReady(p) },
+          { id: 'publish', title: 'Approva e pubblica', hint: p.status === 'approved' ? 'Approvata: scarica o invia' : 'Approvi tu, poi pubblichi', done: p.status === 'approved' },
         ]}
       />
       {/* Tutte le schede restano montate: cambiando scheda non si perdono le modifiche non salvate. */}
       <div role="tabpanel" hidden={show('content')}><PostScript post={p} busy={busy} /></div>
-      <div role="tabpanel" hidden={show('look')}><PostCopies post={p} channels={s.channels} busy={busy} /></div>
+      <div role="tabpanel" hidden={show('look')}><PostCopies post={p} channels={s.channels} busy={busy} author={s.title} /></div>
       <div role="tabpanel" hidden={show('preview')}><PostPreview post={p} channels={s.channels} busy={busy} /></div>
       <div role="tabpanel" hidden={show('publish')}><PostPublish post={p} channels={s.channels} busy={busy} /></div>
     </div>

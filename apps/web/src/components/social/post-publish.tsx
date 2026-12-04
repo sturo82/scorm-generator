@@ -12,6 +12,7 @@ import { useConfirm } from '@/components/ui/use-confirm';
 import { errText } from '@/components/podcasts/podcast-labels';
 import { useSocialPostActions } from '@/lib/api/hooks';
 import { plainError, type BadgeVariant } from './social-labels';
+import { StepIntro } from './social-ui';
 
 const DELIVERY: Record<string, { label: string; variant: BadgeVariant }> = {
   not_ready: { label: 'Non pronto', variant: 'secondary' },
@@ -81,6 +82,9 @@ export function PostPublish({ post, channels, busy }: { post: SocialPostView; ch
 
   return (
     <div className="space-y-4">
+      <StepIntro title="4 · Approva e porta fuori l'uscita">
+        Dopo l&apos;approvazione scarichi il <strong>kit</strong> (per ogni piattaforma: video, copertina, sottotitoli e testo da incollare) oppure lo mandi alla tua integrazione (Make, Zapier, n8n). Qui segni anche cosa hai già pubblicato.
+      </StepIntro>
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="text-sm">

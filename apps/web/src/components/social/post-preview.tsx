@@ -11,6 +11,7 @@ import { errText } from '@/components/podcasts/podcast-labels';
 import { CreditCost } from '@/components/ui/credit-cost';
 import { useSocialEstimate, useSocialPostActions } from '@/lib/api/hooks';
 import { WORK_LABEL } from './social-labels';
+import { ChannelChip, StepIntro } from './social-ui';
 
 const RATIO: Record<SocialFormat, { css: string; width: string }> = {
   '9:16': { css: '9 / 16', width: 'w-56' },
@@ -41,6 +42,9 @@ export function PostPreview({ post, channels, busy }: { post: SocialPostView; ch
 
   return (
     <div className="space-y-4">
+      <StepIntro title="3 · Il video, nel formato giusto per ogni piattaforma">
+        Si crea un video per formato (verticale, quadrato, orizzontale) e lo stesso video serve a tutte le piattaforme che lo usano. Ogni anteprima dice <strong>per quali piattaforme vale</strong>. Se cambi copione o immagini, i video vanno rifatti.
+      </StepIntro>
       {!post.master ? (
         <p className="text-sm text-muted-foreground">Scrivi prima il copione: i video nascono da lì.</p>
       ) : (
@@ -88,7 +92,7 @@ export function PostPreview({ post, channels, busy }: { post: SocialPostView; ch
                       {v.stale && <Badge variant="warning">Da rifare</Badge>}
                       {v.status === 'failed' && <Badge variant="destructive">Errore</Badge>}
                     </div>
-                    <p className="text-muted-foreground">Per: {users.map((c) => SOCIAL_CHANNELS[c].label).join(', ')}</p>
+                    <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground">Per: {users.map((c) => <span key={c} className="inline-flex items-center gap-1"><ChannelChip channel={c} />{SOCIAL_CHANNELS[c].label}</span>)}</p>
                     {v.error && <p className="max-w-[16rem] text-destructive">{v.error}</p>}
                     {tooLong.length > 0 && (
                       <p className="max-w-[16rem] text-amber-700 dark:text-amber-300">Troppo lungo per {tooLong.map((c) => `${SOCIAL_CHANNELS[c].label} (max ${SOCIAL_CHANNELS[c].maxSeconds} s)`).join(', ')}: accorcia il copione.</p>

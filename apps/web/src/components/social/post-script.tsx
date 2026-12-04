@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { ArrowDown, ArrowUp, Loader2, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
 import type { SocialMaster, SocialPostView } from '@scorm/contracts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/ui/use-confirm';
 import { useSocialCapabilities, useSocialPostActions } from '@/lib/api/hooks';
 import { errText } from '@/components/podcasts/podcast-labels';
 import { useToast } from '@/components/ui/toast';
+import { StepIntro } from './social-ui';
 
 const MAX_SCENES = 8;
 const MIN_SCENES = 2;
@@ -64,6 +65,24 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
       return { ...d, scenes };
     });
   }
+  const fileRef = React.useRef<HTMLInputElement>(null);
+  const uploadFor = React.useRef<string | null>(null);
+  const [imgBusy, setImgBusy] = React.useState<string | null>(null);
+  async function regen(sceneId: string) {
+    setImgBusy(sceneId);
+    await run(act.sceneImage.mutateAsync(sceneId), 'Immagine rigenerata: rifai i video');
+    setImgBusy(null);
+  }
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const sceneId = uploadFor.current;
+    e.target.value = '';
+    if (!file || !sceneId) return;
+    if (file.size > 10 * 1024 * 1024) return toast.show('L’immagine supera i 10 MB', 'error');
+    setImgBusy(sceneId);
+    await run(act.sceneUpload.mutateAsync({ sceneId, file }), 'Immagine caricata: rifai i video');
+    setImgBusy(null);
+  }
   async function save() {
     if (!draft) return;
     const reopens = post.status === 'approved';
@@ -75,8 +94,13 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
     );
   }
 
+  const imagesLocked = busy || dirty;
   return (
     <div className="space-y-4">
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onFile} aria-hidden tabIndex={-1} />
+      <StepIntro title="1 · Scrivi il copione: è la base di tutto">
+        Gancio, battute e invito finale. Da qui nascono <strong>il video</strong> (voce, immagini e sottotitoli) e <strong>i testi di ogni piattaforma</strong>. Ogni battuta ha la sua immagine: puoi rigenerarla o caricare la tua.
+      </StepIntro>
       <Card>
         <CardContent className="grid gap-3 p-4 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -122,6 +146,28 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
                         <Button size="icon" variant="ghost" aria-label={`Elimina la scena ${i + 1}`} disabled={draft.scenes.length <= MIN_SCENES || busy} onClick={() => setDraft({ ...draft, scenes: draft.scenes.filter((_, k) => k !== i) })}><Trash2 /></Button>
                       </div>
                     </div>
+                    <div className="grid gap-4 sm:grid-cols-[9rem_1fr]">
+                      <div className="space-y-2">
+                        <div className="relative mx-auto aspect-[9/16] w-36 overflow-hidden rounded-lg border bg-neutral-900 sm:mx-0">
+                          {post.sceneMedia[s.id]?.url ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
+                            <img src={post.sceneMedia[s.id]!.url} alt={`Immagine della scena ${i + 1}`} className="size-full object-cover" />
+                          ) : (
+                            <div className="grid size-full place-items-center p-2 text-center text-[11px] text-white/70">Immagine non ancora creata: si genera con «Genera i video»</div>
+                          )}
+                          {s.onScreen && <span className="absolute inset-x-1.5 top-2 rounded bg-yellow-300 px-1.5 py-0.5 text-center text-[10px] font-extrabold leading-tight text-black">{s.onScreen}</span>}
+                          {imgBusy === s.id && <span className="absolute inset-0 grid place-items-center bg-black/50"><Loader2 className="size-6 animate-spin text-white" /></span>}
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <Button size="sm" variant="outline" disabled={imagesLocked || imgBusy !== null} title={dirty ? 'Salva prima le modifiche' : undefined} onClick={() => regen(s.id)}>
+                            <RefreshCw /> Rigenera<CreditCost items={[{ feature: 'image_generation', units: 1 }]} />
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={imagesLocked || imgBusy !== null} title={dirty ? 'Salva prima le modifiche' : undefined} onClick={() => { uploadFor.current = s.id; fileRef.current?.click(); }}>
+                            <ImagePlus /> Carica la tua
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
                     <div className="grid gap-3 md:grid-cols-2">
                       <div className="space-y-1.5">
                         <Label htmlFor={`sc-t-${i}`}>Cosa dice la voce</Label>
@@ -161,6 +207,8 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
                           <Input aria-label={`Ricerca dello spezzone della scena ${i + 1} (in inglese)`} maxLength={80} value={s.stockQuery} placeholder="ricerca in inglese, es. team meeting" onChange={(e) => setScene(i, { stockQuery: e.target.value })} disabled={busy} />
                         )}
                       </div>}
+                    </div>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

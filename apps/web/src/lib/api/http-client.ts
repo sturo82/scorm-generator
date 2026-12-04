@@ -990,6 +990,20 @@ export class HttpApiClient implements ApiClient {
   produceSocialPost(id: string, formats?: SocialFormat[]) {
     return this.request<SocialPostView>(`/social/posts/${id}/produce`, { method: 'POST', body: JSON.stringify({ formats }) });
   }
+  regenerateSocialSceneImage(id: string, sceneId: string) {
+    return this.request<SocialPostView>(`/social/posts/${id}/scenes/${encodeURIComponent(sceneId)}/image`, { method: 'POST', body: '{}' });
+  }
+  async uploadSocialSceneImage(id: string, sceneId: string, file: File) {
+    const session = getSession();
+    const form = new FormData();
+    form.append('file', file);
+    const headers = new Headers();
+    if (session) headers.set('Authorization', `Bearer ${session.token}`);
+    const res = await fetch(`${this.baseUrl}/social/posts/${id}/scenes/${encodeURIComponent(sceneId)}/upload`, { method: 'POST', headers, body: form });
+    if (res.status === 401) void handleSessionExpired();
+    if (!res.ok) throw new Error(`API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return (await res.json()) as SocialPostView;
+  }
   socialEstimate(id: string, formats?: SocialFormat[]) {
     const q = formats?.length ? `?formats=${encodeURIComponent(formats.join(','))}` : '';
     return this.request<{ items: CreditQuoteItem[] }>(`/social/posts/${id}/estimate${q}`);

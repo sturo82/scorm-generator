@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import {
   CreateSocialPost,
@@ -193,6 +194,27 @@ export class SocialController {
   @Roles('EDITOR')
   produce(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Body(new ZodValidationPipe(Formats)) body: z.infer<typeof Formats>) {
     return this.media.produce(ctx.tenant.tenantId, id, body.formats);
+  }
+
+  /** Nuova immagine AI per una battuta (un'immagine di costo). */
+  @Post('posts/:id/scenes/:sceneId/image')
+  @Roles('EDITOR')
+  regenerateSceneImage(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Param('sceneId') sceneId: string) {
+    return this.media.setSceneImage(ctx.tenant.tenantId, id, sceneId);
+  }
+
+  /** Immagine propria per una battuta (multipart, campo «file»: JPG, PNG o WebP, max 10 MB). */
+  @Post('posts/:id/scenes/:sceneId/upload')
+  @Roles('EDITOR')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  uploadSceneImage(
+    @CurrentContext() ctx: AuthContext,
+    @Param('id') id: string,
+    @Param('sceneId') sceneId: string,
+    @UploadedFile() file: { mimetype: string; buffer: Buffer } | undefined,
+  ) {
+    if (!file) throw new BadRequestException('Nessuna immagine ricevuta (campo «file»).');
+    return this.media.setSceneImage(ctx.tenant.tenantId, id, sceneId, { bytes: file.buffer, contentType: file.mimetype });
   }
 
   @Post('posts/:id/kit')
