@@ -9,13 +9,13 @@ import {
   SocialCopy,
   SocialMaster,
   SocialVoice,
+  SavedSocialIdea,
   formatsForChannels,
   jsonSchemaOf,
   type CreateSocialPost,
   type CreateSocialSeries,
   type SocialDelivery,
   type SocialFormat,
-  type SocialIdea,
   type SocialPostView,
   type SocialSeriesView,
   type SocialVideoState,
@@ -168,6 +168,10 @@ export class SocialService {
   async createPost(tenantId: string, seriesId: string, input: CreateSocialPost): Promise<SocialPostView> {
     const series = await this.requireSeries(tenantId, seriesId);
     const row = await this.prisma.socialPost.create({ data: { tenantId, seriesId, title: input.title, angle: input.angle } });
+    if (input.ideaId) {
+      const ideas = savedIdeas(series.ideas).map((i) => (i.id === input.ideaId ? { ...i, usedPostId: row.id } : i));
+      await this.prisma.socialSeries.update({ where: { id: seriesId }, data: { ideas: ideas as object } }).catch(() => undefined);
+    }
     await this.touchSeries(series.id);
     return this.postView(row, series);
   }
@@ -238,10 +242,18 @@ export class SocialService {
 
   // --- Generazione testi ----------------------------------------------------
 
-  async ideas(tenantId: string, seriesId: string, focus?: string): Promise<SocialIdea[]> {
+  /**
+   * Propone nuove idee e le SALVA nel filone (in cima alle precedenti): sono state pagate, restano finché l'utente
+   * non le cancella. Ritorna l'elenco completo.
+   */
+  async ideas(tenantId: string, seriesId: string, focus?: string): Promise<SavedSocialIdea[]> {
     const series = await this.requireSeries(tenantId, seriesId);
-    const existing = (await this.prisma.socialPost.findMany({ where: { tenantId, seriesId }, select: { title: true }, orderBy: { createdAt: 'desc' }, take: 40 })).map((p) => p.title);
-    return this.billing.run(tenantId, `kscorm:social-ideas:${seriesId}:${randomUUID()}`, [{ feature: 'text_standard', units: 1 }], async () => {
+    const saved = savedIdeas(series.ideas);
+    const existing = [
+      ...(await this.prisma.socialPost.findMany({ where: { tenantId, seriesId }, select: { title: true }, orderBy: { createdAt: 'desc' }, take: 40 })).map((p) => p.title),
+      ...saved.map((i) => i.title),
+    ].slice(0, 60);
+    const fresh = await this.billing.run(tenantId, `kscorm:social-ideas:${seriesId}:${randomUUID()}`, [{ feature: 'text_standard', units: 1 }], async () => {
       const context = await this.contextOf(tenantId, series, [focus ?? '', series.objective, series.title].filter(Boolean).join('. '));
       const { system, user } = ideasPrompt(this.briefOf(series), { count: 6, existing, context, focus });
       const raw = await this.callLlm(tenantId, 'social_ideas', system, user, IDEAS_SCHEMA, 2000, 0.8);
@@ -249,6 +261,23 @@ export class SocialService {
       if (ideas.length === 0) throw new BadRequestException('Nessuna idea proposta: riprova.');
       return { result: ideas };
     });
+    const now = new Date().toISOString();
+    const all = [...fresh.map((i) => ({ ...i, id: randomUUID(), createdAt: now, usedPostId: null })), ...saved].slice(0, 200);
+    await this.prisma.socialSeries.update({ where: { id: seriesId }, data: { ideas: all as object } });
+    return all;
+  }
+
+  /** Idee salvate del filone, dalle più recenti. */
+  async listIdeas(tenantId: string, seriesId: string): Promise<SavedSocialIdea[]> {
+    return savedIdeas((await this.requireSeries(tenantId, seriesId)).ideas);
+  }
+
+  /** Cancella un'idea salvata (solo su richiesta dell'utente). */
+  async deleteIdea(tenantId: string, seriesId: string, ideaId: string): Promise<SavedSocialIdea[]> {
+    const series = await this.requireSeries(tenantId, seriesId);
+    const all = savedIdeas(series.ideas).filter((i) => i.id !== ideaId);
+    await this.prisma.socialSeries.update({ where: { id: seriesId }, data: { ideas: all as object } });
+    return all;
   }
 
   /** Scrive (o riscrive) il master a scene dell'uscita. */
@@ -565,4 +594,12 @@ function lessonText(blocks: unknown): string {
   };
   visit(blocks);
   return out.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Idee salvate valide (le voci rovinate si scartano). */
+function savedIdeas(raw: unknown): SavedSocialIdea[] {
+  return z.array(z.unknown()).catch([]).parse(raw).flatMap((x) => {
+    const p = SavedSocialIdea.safeParse(x);
+    return p.success ? [p.data] : [];
+  });
 }

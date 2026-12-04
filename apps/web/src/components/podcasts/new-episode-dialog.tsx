@@ -26,7 +26,7 @@ export function NewEpisodeDialog({
   podcast: PodcastView;
   open: boolean;
   /** Idea di partenza (da "Idee per le prossime puntate"). */
-  initial?: { title: string; summary: string } | null;
+  initial?: { title: string; summary: string; ideaId?: string } | null;
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -95,6 +95,7 @@ export function NewEpisodeDialog({
         targetMinutes: minutes,
         knowledgeDocIds: docIds,
         articles,
+        ...(initial?.ideaId ? { ideaId: initial.ideaId } : {}),
       });
       const added = view.episodes[view.episodes.length - 1];
       if (writeNow && added) {

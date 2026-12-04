@@ -211,7 +211,20 @@ export class PodcastsController {
     return this.podcasts.addEpisode(ctx.tenant.tenantId, id, dto);
   }
 
-  /** Idee per le prossime puntate: non crea nulla, l'utente sceglie quali usare. */
+  /** Idee salvate della serie. */
+  @Get(':id/ideas')
+  listIdeas(@CurrentContext() ctx: AuthContext, @Param('id') id: string) {
+    return this.podcasts.listIdeas(ctx.tenant.tenantId, id);
+  }
+
+  /** Cancella un'idea salvata. */
+  @Delete(':id/ideas/:ideaId')
+  @Roles('EDITOR')
+  deleteIdea(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Param('ideaId') ideaId: string) {
+    return this.podcasts.deleteIdea(ctx.tenant.tenantId, id, ideaId);
+  }
+
+  /** Idee per le prossime puntate: non crea puntate, le salva nella serie; l'utente sceglie quali usare. */
   @Post(':id/ideas')
   @Roles('EDITOR')
   ideas(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Body(new ZodValidationPipe(SuggestPodcastIdeas)) dto: SuggestPodcastIdeasType) {

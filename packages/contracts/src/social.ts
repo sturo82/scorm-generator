@@ -277,11 +277,21 @@ export const UpdateSocialSeries = CreateSocialSeries.partial();
 export type UpdateSocialSeries = z.infer<typeof UpdateSocialSeries>;
 
 export const SocialIdea = z.object({ title: z.string(), angle: z.string() });
+/** Idea salvata nel filone: resta finché l'utente non la cancella; se diventa un'uscita lo si segna. */
+export const SavedSocialIdea = SocialIdea.extend({
+  id: z.string(),
+  createdAt: z.string(),
+  /** Uscita nata da questa idea. */
+  usedPostId: z.string().nullable().default(null),
+});
+export type SavedSocialIdea = z.infer<typeof SavedSocialIdea>;
 export type SocialIdea = z.infer<typeof SocialIdea>;
 
 export const CreateSocialPost = z.object({
   title: z.string().trim().min(1).max(140),
   angle: z.string().trim().max(1000).default(''),
+  /** Idea salvata da cui nasce l'uscita (la si segna come usata). */
+  ideaId: z.string().optional(),
 });
 export type CreateSocialPost = z.infer<typeof CreateSocialPost>;
 

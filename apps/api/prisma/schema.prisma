@@ -946,6 +946,8 @@ model SocialSeries {
   brandId         String?
   // Voce dei video ({ provider, id, name }); vuoto = voce predefinita.
   voice           Json?
+  // Idee proposte dall'AI, salvate finché l'utente non le cancella (SavedSocialIdea[]).
+  ideas           Json         @default("[]")
   posts           SocialPost[]
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
@@ -1035,6 +1037,8 @@ model Podcast {
   brief           Json
   knowledgeDocIds Json                  @default("[]")
   articles        Json                  @default("[]")
+  // Idee di puntata proposte dall'AI, salvate finché l'utente non le cancella (SavedPodcastIdea[]).
+  ideas           Json                  @default("[]")
   // Feed RSS: pubblico (Spotify/Apple) o privato (indirizzo con codice segreto).
   visibility      PodcastFeedVisibility @default(PRIVATE)
   // Identificativo casuale nell'indirizzo pubblico del feed e dei file.

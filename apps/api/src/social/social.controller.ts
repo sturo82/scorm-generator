@@ -115,6 +115,17 @@ export class SocialController {
     return this.social.createPost(ctx.tenant.tenantId, id, body);
   }
 
+  @Get('series/:id/ideas')
+  listIdeas(@CurrentContext() ctx: AuthContext, @Param('id') id: string) {
+    return this.social.listIdeas(ctx.tenant.tenantId, id);
+  }
+
+  @Delete('series/:id/ideas/:ideaId')
+  @Roles('EDITOR')
+  deleteIdea(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Param('ideaId') ideaId: string) {
+    return this.social.deleteIdea(ctx.tenant.tenantId, id, ideaId);
+  }
+
   @Post('series/:id/ideas')
   @Roles('EDITOR')
   ideas(@CurrentContext() ctx: AuthContext, @Param('id') id: string, @Body(new ZodValidationPipe(Focus)) body: z.infer<typeof Focus>) {

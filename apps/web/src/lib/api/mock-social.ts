@@ -33,6 +33,7 @@ export function createMockSocial() {
     { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, voice: null, postCount: 1, approvedCount: 0, publishedCount: 0, previewUrls: [], lastPostAt: null, createdAt: now(), updatedAt: now() },
   ];
   const posts: SocialPostView[] = [];
+  const ideas: Array<{ id: string; title: string; angle: string; createdAt: string; usedPostId: string | null }> = [];
   let webhook: SocialWebhookView = { url: null, active: true, secretHint: null, lastStatus: null, lastAt: null };
 
   const fmts = (s: SocialSeriesView): Partial<Record<SocialFormat, SocialVideoState>> =>
@@ -87,12 +88,25 @@ export function createMockSocial() {
     async updateSocialSeries(id: string, input: Partial<SocialSeriesView>) { const s = series.find((x) => x.id === id)!; Object.assign(s, input, { updatedAt: now() }); return structuredClone(s); },
     async deleteSocialSeries(id: string) { const i = series.findIndex((x) => x.id === id); if (i >= 0) series.splice(i, 1); },
     async listSocialPosts(seriesId: string) { await wait(150); return posts.filter((p) => p.seriesId === seriesId).map(refresh); },
-    async createSocialPost(seriesId: string, input: { title: string; angle: string }) {
+    async createSocialPost(seriesId: string, input: { title: string; angle: string; ideaId?: string }) {
       const p = blank(series.find((x) => x.id === seriesId)!, input.title, input.angle);
       posts.unshift(p);
+      const used = ideas.find((x) => x.id === input.ideaId);
+      if (used) used.usedPostId = p.id;
       return refresh(p);
     },
-    async socialIdeas() { await wait(900); return [{ title: 'Il mito del «corso breve»', angle: 'Corto non vuol dire efficace: conta cosa si fa dopo.' }, { title: 'Tre domande prima di fare un corso', angle: 'Chi lo fa, per cosa, cosa cambia il lunedì dopo.' }, { title: 'Quiz o esercizio?', angle: 'Perché un caso concreto batte dieci domande a risposta multipla.' }]; },
+    async socialIdeas() {
+      await wait(900);
+      const fresh = [
+        { title: 'Il mito del «corso breve»', angle: 'Corto non vuol dire efficace: conta cosa si fa dopo.' },
+        { title: 'Tre domande prima di fare un corso', angle: 'Chi lo fa, per cosa, cosa cambia il lunedì dopo.' },
+        { title: 'Quiz o esercizio?', angle: 'Perché un caso concreto batte dieci domande a risposta multipla.' },
+      ].map((i) => ({ ...i, id: uid('idea'), createdAt: now(), usedPostId: null as string | null }));
+      ideas.unshift(...fresh);
+      return structuredClone(ideas);
+    },
+    async listSocialIdeas() { return structuredClone(ideas); },
+    async deleteSocialIdea(_s: string, ideaId: string) { const i = ideas.findIndex((x) => x.id === ideaId); if (i >= 0) ideas.splice(i, 1); return structuredClone(ideas); },
     async getSocialPost(id: string) { await wait(100); return refresh(get(id)); },
     async updateSocialPost(id: string, input: Partial<SocialPostView>) {
       const p = get(id);

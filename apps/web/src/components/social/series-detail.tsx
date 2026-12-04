@@ -2,8 +2,8 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Clapperboard, Lightbulb, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
-import { SOCIAL_CHANNELS, type CreateSocialSeries, type SocialIdea } from '@scorm/contracts';
+import { ArrowRight, Check, Clapperboard, Lightbulb, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { SOCIAL_CHANNELS, type CreateSocialSeries } from '@scorm/contracts';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { useToast } from '@/components/ui/toast';
 import { errText } from '@/components/podcasts/podcast-labels';
-import { useCreateSocialPost, useDeleteSocialSeries, useSocialIdeas, useSocialPosts, useSocialSeries, useUpdateSocialSeries } from '@/lib/api/hooks';
+import { useCreateSocialPost, useDeleteSocialIdea, useDeleteSocialSeries, useSocialIdeas, useSocialIdeasList, useSocialPosts, useSocialSeries, useUpdateSocialSeries } from '@/lib/api/hooks';
 import { POST_STATUS, WORK_LABEL, videosSummary } from './social-labels';
 import { SeriesDialog } from './series-dialog';
 
@@ -35,7 +35,10 @@ export function SeriesDetail() {
   const [title, setTitle] = React.useState('');
   const [angle, setAngle] = React.useState('');
   const [focus, setFocus] = React.useState('');
-  const [ideas, setIdeas] = React.useState<SocialIdea[]>([]);
+  const ideasList = useSocialIdeasList(id ?? null);
+  const ideas = ideasList.data ?? [];
+  const delIdea = useDeleteSocialIdea(id ?? '');
+  const [showUsed, setShowUsed] = React.useState(false);
 
   if (id === undefined || (id && series.isLoading)) return <Skeleton className="h-64" />;
   if (!id || series.isError || !series.data) {
@@ -48,7 +51,7 @@ export function SeriesDetail() {
   const s = series.data;
   const list = posts.data ?? [];
 
-  async function open(input: { title: string; angle: string }) {
+  async function open(input: { title: string; angle: string; ideaId?: string }) {
     try {
       const p = await create.mutateAsync(input);
       router.push(`/social/uscita?id=${p.id}`);
@@ -58,7 +61,8 @@ export function SeriesDetail() {
   }
   async function suggest() {
     try {
-      setIdeas(await ideasMut.mutateAsync(focus.trim() || undefined));
+      await ideasMut.mutateAsync(focus.trim() || undefined);
+      toast.show('Idee salvate nel filone', 'success');
     } catch (e) {
       toast.show(errText(e), 'error');
     }
@@ -121,7 +125,7 @@ export function SeriesDetail() {
         <CardContent className="space-y-3 p-4">
           <div>
             <h2 className="flex items-center gap-1.5 font-semibold"><Lightbulb className="size-4 text-primary" /> Idee per le prossime uscite</h2>
-            <p className="text-xs text-muted-foreground">L&apos;AI propone sei spunti diversi dalle uscite che hai già. Non crea nulla da sola: scegli tu. Costa quanto un testo breve.</p>
+            <p className="text-xs text-muted-foreground">L&apos;AI propone sei spunti diversi dalle uscite e dalle idee che hai già. Le idee restano salvate qui finché non le cancelli tu; «Usa» crea l&apos;uscita. Costa quanto un testo breve.</p>
           </div>
           <div className="flex gap-2">
             <Input aria-label="Spunto (facoltativo)" value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="Spunto (facoltativo), es. onboarding" />
@@ -129,19 +133,64 @@ export function SeriesDetail() {
               {ideasMut.isPending ? <Loader2 className="animate-spin" /> : <Lightbulb />} Proponi idee<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
             </Button>
           </div>
-          {ideas.length > 0 && (
-            <ul className="divide-y rounded-md border">
-              {ideas.map((i, k) => (
-                <li key={k} className="flex items-start justify-between gap-3 p-3">
+          {(() => {
+            const open_ = ideas.filter((i) => !i.usedPostId);
+            const used = ideas.filter((i) => i.usedPostId);
+            return (
+              <>
+                {open_.length > 0 ? (
+                  <ul className="grid gap-2 md:grid-cols-2">
+                    {open_.map((i) => (
+                      <li key={i.id} className="flex items-start gap-3 rounded-lg border bg-background p-3">
+                        <Lightbulb className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium">{i.title}</p>
+                          <p className="text-xs text-muted-foreground">{i.angle}</p>
+                        </div>
+                        <div className="flex shrink-0 flex-col gap-1">
+                          <Button size="xs" onClick={() => open({ title: i.title, angle: i.angle, ideaId: i.id })} disabled={create.isPending}>
+                            Usa <ArrowRight />
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            aria-label={`Elimina l'idea «${i.title}»`}
+                            onClick={async () => {
+                              if (await confirm({ title: 'Elimina l’idea', message: `«${i.title}» sarà tolta dalle idee salvate.`, confirmLabel: 'Elimina' })) delIdea.mutate(i.id);
+                            }}
+                          >
+                            <X /> Elimina
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  !ideasList.isLoading && <p className="text-xs text-muted-foreground">Nessuna idea da usare. Premi «Proponi idee» per farne arrivare di nuove.</p>
+                )}
+                {used.length > 0 && (
                   <div>
-                    <p className="text-sm font-medium">{i.title}</p>
-                    <p className="text-xs text-muted-foreground">{i.angle}</p>
+                    <button type="button" className="text-xs font-medium text-muted-foreground hover:text-foreground" onClick={() => setShowUsed((v) => !v)} aria-expanded={showUsed}>
+                      {showUsed ? 'Nascondi' : 'Mostra'} le idee già usate ({used.length})
+                    </button>
+                    {showUsed && (
+                      <ul className="mt-2 space-y-1">
+                        {used.map((i) => (
+                          <li key={i.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Check className="size-3.5 text-emerald-600" aria-hidden />
+                            <Link href={`/social/uscita?id=${i.usedPostId}`} className="truncate hover:underline">{i.title}</Link>
+                            <button type="button" className="ml-auto shrink-0 hover:text-destructive" aria-label={`Elimina l'idea «${i.title}»`} onClick={() => delIdea.mutate(i.id)}>
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                  <Button size="xs" variant="outline" onClick={() => open({ title: i.title, angle: i.angle })}>Usa</Button>
-                </li>
-              ))}
-            </ul>
-          )}
+                )}
+              </>
+            );
+          })()}
         </CardContent>
       </Card>
 

@@ -237,11 +237,12 @@ export class PodcastGenerationService implements OnModuleInit {
   // --- Idee per le prossime puntate -------------------------------------------
 
   /** Propone idee di puntata (non crea nulla). Costa quanto un testo leggero e si addebita solo se riesce. */
-  async suggestIdeas(tenantId: string, podcastId: string, input: SuggestPodcastIdeas): Promise<PodcastIdea[]> {
+  async suggestIdeas(tenantId: string, podcastId: string, input: SuggestPodcastIdeas, alsoAvoid: string[] = []): Promise<PodcastIdea[]> {
     const podcast = await this.requirePodcast(tenantId, podcastId);
     const brief = PodcastBrief.parse(podcast.brief);
     const hosts = PodcastHosts.parse(podcast.hosts);
-    const existing = (await this.episodesOf(tenantId, podcastId)).map((e) => e.title);
+    // Né le puntate fatte né le idee già salvate: niente doppioni da pagare.
+    const existing = [...(await this.episodesOf(tenantId, podcastId)).map((e) => e.title), ...alsoAvoid.slice(0, 40)];
     const reservation = await this.billing.reserve(tenantId, `kscorm:podcast-ideas:${podcastId}:${randomUUID()}`, [{ feature: 'text_light', units: 1 }]);
     try {
       const ctx = await this.buildContext(tenantId, this.sourcesOf(podcast), [input.focus ?? '', brief.topic, ...brief.objectives].filter(Boolean).join('. ') || podcast.title);
@@ -254,7 +255,7 @@ export class PodcastGenerationService implements OnModuleInit {
         count: input.count,
         minutes: brief.episodeMinutes,
         focus: input.focus,
-        existing: existing.slice(-40),
+        existing: existing.slice(-60),
         context: ctx.text,
       });
       const raw = await this.callLlm(tenantId, 'podcast_ideas', system, user, IDEAS_SCHEMA, 2500, 0.8);

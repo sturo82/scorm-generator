@@ -1,5 +1,5 @@
-import type { SocialVoiceOption, SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
-import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
+import type { SocialVoiceOption, SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SavedSocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
+import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, SavedPodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteItem, CreditQuoteView, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import type {
   Brief,
@@ -858,7 +858,9 @@ export interface ApiClient {
   deleteSocialSeries(id: string): Promise<void>;
   listSocialPosts(seriesId: string): Promise<SocialPostView[]>;
   createSocialPost(seriesId: string, input: CreateSocialPost): Promise<SocialPostView>;
-  socialIdeas(seriesId: string, focus?: string): Promise<SocialIdea[]>;
+  socialIdeas(seriesId: string, focus?: string): Promise<SavedSocialIdea[]>;
+  listSocialIdeas(seriesId: string): Promise<SavedSocialIdea[]>;
+  deleteSocialIdea(seriesId: string, ideaId: string): Promise<SavedSocialIdea[]>;
   getSocialPost(id: string): Promise<SocialPostView>;
   updateSocialPost(id: string, input: UpdateSocialPost): Promise<SocialPostView>;
   deleteSocialPost(id: string): Promise<void>;
@@ -895,7 +897,9 @@ export interface ApiClient {
   deletePodcastVoice(voiceId: string): Promise<void>;
   listPodcastFeedItems(url: string): Promise<{ feedTitle?: string; items: Array<{ title: string; link?: string; summary: string; isoDate?: string }> }>;
   addPodcastEpisode(id: string, input: CreatePodcastEpisode): Promise<PodcastView>;
-  suggestPodcastIdeas(id: string, input: SuggestPodcastIdeas): Promise<PodcastIdea[]>;
+  suggestPodcastIdeas(id: string, input: SuggestPodcastIdeas): Promise<SavedPodcastIdea[]>;
+  listPodcastIdeas(id: string): Promise<SavedPodcastIdea[]>;
+  deletePodcastIdea(id: string, ideaId: string): Promise<SavedPodcastIdea[]>;
   updatePodcastEpisodes(id: string, input: UpdatePodcastEpisodes): Promise<PodcastView>;
   writePodcastScripts(id: string, episodeIds?: string[]): Promise<PodcastView>;
   updatePodcastScript(id: string, episodeId: string, script: PodcastScript): Promise<PodcastView>;

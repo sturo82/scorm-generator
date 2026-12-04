@@ -1392,6 +1392,8 @@ export class MockApiClient implements ApiClient {
   deleteSocialSeries: ApiClient['deleteSocialSeries'] = (...a: never[]) => (this.social.deleteSocialSeries as (...x: unknown[]) => never)(...a);
   listSocialPosts: ApiClient['listSocialPosts'] = (...a: never[]) => (this.social.listSocialPosts as (...x: unknown[]) => never)(...a);
   createSocialPost: ApiClient['createSocialPost'] = (...a: never[]) => (this.social.createSocialPost as (...x: unknown[]) => never)(...a);
+  listSocialIdeas: ApiClient['listSocialIdeas'] = (...a: never[]) => (this.social.listSocialIdeas as (...x: unknown[]) => never)(...a);
+  deleteSocialIdea: ApiClient['deleteSocialIdea'] = (...a: never[]) => (this.social.deleteSocialIdea as (...x: unknown[]) => never)(...a);
   socialIdeas: ApiClient['socialIdeas'] = (...a: never[]) => (this.social.socialIdeas as (...x: unknown[]) => never)(...a);
   getSocialPost: ApiClient['getSocialPost'] = (...a: never[]) => (this.social.getSocialPost as (...x: unknown[]) => never)(...a);
   updateSocialPost: ApiClient['updateSocialPost'] = (...a: never[]) => (this.social.updateSocialPost as (...x: unknown[]) => never)(...a);
@@ -1432,6 +1434,8 @@ export class MockApiClient implements ApiClient {
   async listPodcastFeedItems(): Promise<never> { return this.slidesUnavailable(); }
   async addPodcastEpisode(): Promise<never> { return this.slidesUnavailable(); }
   async suggestPodcastIdeas(): Promise<never> { return this.slidesUnavailable(); }
+  async listPodcastIdeas(): Promise<never[]> { return []; }
+  async deletePodcastIdea(): Promise<never[]> { return []; }
   async updatePodcastEpisodes(): Promise<never> { return this.slidesUnavailable(); }
   async writePodcastScripts(): Promise<never> { return this.slidesUnavailable(); }
   async updatePodcastScript(): Promise<never> { return this.slidesUnavailable(); }

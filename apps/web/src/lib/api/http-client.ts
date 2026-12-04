@@ -1,5 +1,5 @@
-import type { SocialVoiceOption, SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
-import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
+import type { SocialVoiceOption, SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SavedSocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
+import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, SavedPodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, Assessment, Block, Brief, BriefDraft, CreditQuoteItem, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteView, FeedCategory, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import { confirmOverBudget, notifyInsufficientCredits, parseOverBudget } from '../billing-events';
 import { getSession, handleSessionExpired } from '../auth';
@@ -955,7 +955,13 @@ export class HttpApiClient implements ApiClient {
     return this.request<SocialPostView>(`/social/series/${seriesId}/posts`, { method: 'POST', body: JSON.stringify(input) });
   }
   socialIdeas(seriesId: string, focus?: string) {
-    return this.request<SocialIdea[]>(`/social/series/${seriesId}/ideas`, { method: 'POST', body: JSON.stringify({ focus }) });
+    return this.request<SavedSocialIdea[]>(`/social/series/${seriesId}/ideas`, { method: 'POST', body: JSON.stringify({ focus }) });
+  }
+  listSocialIdeas(seriesId: string) {
+    return this.request<SavedSocialIdea[]>(`/social/series/${seriesId}/ideas`);
+  }
+  deleteSocialIdea(seriesId: string, ideaId: string) {
+    return this.request<SavedSocialIdea[]>(`/social/series/${seriesId}/ideas/${ideaId}`, { method: 'DELETE' });
   }
   getSocialPost(id: string) {
     return this.request<SocialPostView>(`/social/posts/${id}`);
@@ -1081,7 +1087,13 @@ export class HttpApiClient implements ApiClient {
     return this.request<PodcastView>(`/podcasts/${id}/episodes`, { method: 'POST', body: JSON.stringify(input) });
   }
   suggestPodcastIdeas(id: string, input: SuggestPodcastIdeas) {
-    return this.request<PodcastIdea[]>(`/podcasts/${id}/ideas`, { method: 'POST', body: JSON.stringify(input) });
+    return this.request<SavedPodcastIdea[]>(`/podcasts/${id}/ideas`, { method: 'POST', body: JSON.stringify(input) });
+  }
+  listPodcastIdeas(id: string) {
+    return this.request<SavedPodcastIdea[]>(`/podcasts/${id}/ideas`);
+  }
+  deletePodcastIdea(id: string, ideaId: string) {
+    return this.request<SavedPodcastIdea[]>(`/podcasts/${id}/ideas/${ideaId}`, { method: 'DELETE' });
   }
   updatePodcastEpisodes(id: string, input: UpdatePodcastEpisodes) {
     return this.request<PodcastView>(`/podcasts/${id}/episodes`, { method: 'PUT', body: JSON.stringify(input) });

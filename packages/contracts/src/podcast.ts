@@ -211,6 +211,8 @@ export const CreatePodcastEpisode = z.object({
   targetMinutes: z.number().int().min(PODCAST_LIMITS.minMinutes).max(PODCAST_LIMITS.maxMinutes).optional(),
   knowledgeDocIds: z.array(z.string().min(1)).max(PODCAST_LIMITS.maxDocs).default([]),
   articles: z.array(PodcastArticleRef).max(PODCAST_LIMITS.maxArticles).default([]),
+  /** Idea salvata da cui nasce la puntata (la si segna come usata). */
+  ideaId: z.string().optional(),
 });
 export type CreatePodcastEpisode = z.infer<typeof CreatePodcastEpisode>;
 
@@ -226,6 +228,15 @@ export interface PodcastIdea {
   title: string;
   summary: string;
 }
+/** Idea di puntata salvata nella serie: resta finché l'utente non la cancella; se diventa una puntata lo si segna. */
+export const SavedPodcastIdea = z.object({
+  id: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  createdAt: z.string(),
+  usedEpisodeId: z.string().nullable().default(null),
+});
+export type SavedPodcastIdea = z.infer<typeof SavedPodcastIdea>;
 
 /** Una battuta: chi parla e cosa dice. */
 /**

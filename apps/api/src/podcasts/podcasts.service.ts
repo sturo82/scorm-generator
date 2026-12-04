@@ -13,7 +13,7 @@ import {
   type CreatePodcast,
   type CreatePodcastEpisode,
   type PodcastHost,
-  type PodcastIdea,
+  SavedPodcastIdea,
   type SuggestPodcastIdeas,
   type PodcastEpisodeView,
   type PodcastEstimateView,
@@ -251,13 +251,38 @@ export class PodcastsService {
         guid: randomUUID(),
       },
     });
+    if (dto.ideaId) {
+      const created = await this.prisma.podcastEpisode.findFirst({ where: { podcastId: id, tenantId }, orderBy: { position: 'desc' }, select: { id: true } });
+      const ideas = savedPodcastIdeas(p.ideas).map((i) => (i.id === dto.ideaId ? { ...i, usedEpisodeId: created?.id ?? null } : i));
+      await this.prisma.podcast.update({ where: { id }, data: { ideas: ideas as unknown as Prisma.InputJsonValue } }).catch(() => undefined);
+    }
     return this.get(tenantId, id);
   }
 
-  /** Idee per le prossime puntate (non crea nulla). */
-  async ideas(tenantId: string, id: string, dto: SuggestPodcastIdeas): Promise<PodcastIdea[]> {
-    await this.require(tenantId, id);
-    return this.generation.suggestIdeas(tenantId, id, dto);
+  /**
+   * Idee per le prossime puntate (non crea puntate): le nuove si SALVANO nella serie, in cima alle precedenti, e
+   * restano finché l'utente non le cancella (sono state pagate). Ritorna l'elenco completo.
+   */
+  async ideas(tenantId: string, id: string, dto: SuggestPodcastIdeas): Promise<SavedPodcastIdea[]> {
+    const p = await this.require(tenantId, id);
+    const saved = savedPodcastIdeas(p.ideas);
+    const fresh = await this.generation.suggestIdeas(tenantId, id, dto, saved.map((i) => i.title));
+    const now = new Date().toISOString();
+    const all = [...fresh.map((i) => ({ ...i, id: randomUUID(), createdAt: now, usedEpisodeId: null })), ...saved].slice(0, 200);
+    await this.prisma.podcast.update({ where: { id }, data: { ideas: all as unknown as Prisma.InputJsonValue } });
+    return all;
+  }
+
+  /** Idee salvate della serie, dalle più recenti. */
+  async listIdeas(tenantId: string, id: string): Promise<SavedPodcastIdea[]> {
+    return savedPodcastIdeas((await this.require(tenantId, id)).ideas);
+  }
+
+  /** Cancella un'idea salvata (solo su richiesta dell'utente). */
+  async deleteIdea(tenantId: string, id: string, ideaId: string): Promise<SavedPodcastIdea[]> {
+    const all = savedPodcastIdeas((await this.require(tenantId, id)).ideas).filter((i) => i.id !== ideaId);
+    await this.prisma.podcast.update({ where: { id }, data: { ideas: all as unknown as Prisma.InputJsonValue } });
+    return all;
   }
 
   async update(tenantId: string, id: string, dto: UpdatePodcast): Promise<PodcastView> {
@@ -456,4 +481,12 @@ export class PodcastsService {
       throw new BadRequestException(`Feed non valido o non raggiungibile: ${err instanceof Error ? err.message : 'errore'}`);
     }
   }
+}
+
+/** Idee salvate valide (le voci rovinate si scartano). */
+function savedPodcastIdeas(raw: unknown): SavedPodcastIdea[] {
+  return (Array.isArray(raw) ? raw : []).flatMap((x) => {
+    const r = SavedPodcastIdea.safeParse(x);
+    return r.success ? [r.data] : [];
+  });
 }

@@ -1597,6 +1597,10 @@ export function useDeletePodcast() {
 }
 
 /** Azioni su una serie: ognuna restituisce la serie aggiornata e la mette subito in cache. */
+/** Idee salvate della serie: restano finché l'utente non le cancella. */
+export function usePodcastIdeas(id: string | null) {
+  return useQuery({ queryKey: ['podcasts', id, 'ideas'], queryFn: () => api.listPodcastIdeas(id!), enabled: Boolean(id) });
+}
 export function usePodcastActions(id: string) {
   const qc = useQueryClient();
   const done = (view: PodcastView | void): void => {
@@ -1606,8 +1610,9 @@ export function usePodcastActions(id: string) {
   };
   return {
     update: useMutation({ mutationFn: (input: UpdatePodcast) => api.updatePodcast(id, input), onSuccess: done }),
-    addEpisode: useMutation({ mutationFn: (input: CreatePodcastEpisode) => api.addPodcastEpisode(id, input), onSuccess: done }),
-    ideas: useMutation({ mutationFn: (input: SuggestPodcastIdeas) => api.suggestPodcastIdeas(id, input) }),
+    addEpisode: useMutation({ mutationFn: (input: CreatePodcastEpisode) => api.addPodcastEpisode(id, input), onSuccess: (v) => { done(v); void qc.invalidateQueries({ queryKey: ['podcasts', id, 'ideas'] }); } }),
+    ideas: useMutation({ mutationFn: (input: SuggestPodcastIdeas) => api.suggestPodcastIdeas(id, input), onSuccess: (list) => qc.setQueryData(['podcasts', id, 'ideas'], list) }),
+    deleteIdea: useMutation({ mutationFn: (ideaId: string) => api.deletePodcastIdea(id, ideaId), onSuccess: (list) => qc.setQueryData(['podcasts', id, 'ideas'], list) }),
     saveEpisodes: useMutation({ mutationFn: (input: UpdatePodcastEpisodes) => api.updatePodcastEpisodes(id, input), onSuccess: done }),
     writeScripts: useMutation({ mutationFn: (episodeIds?: string[]) => api.writePodcastScripts(id, episodeIds), onSuccess: done }),
     saveScript: useMutation({ mutationFn: (v: { episodeId: string; script: PodcastScript }) => api.updatePodcastScript(id, v.episodeId, v.script), onSuccess: done }),
@@ -1666,8 +1671,17 @@ export function useSocialPosts(seriesId: string | null) {
     refetchInterval: pollCapped((query) => (query.state.data?.some((p) => p.work !== 'idle') ? 3000 : false)),
   });
 }
+/** Idee salvate del filone: restano finché l'utente non le cancella. */
+export function useSocialIdeasList(seriesId: string | null) {
+  return useQuery({ queryKey: ['social', 'ideas', seriesId], queryFn: () => api.listSocialIdeas(seriesId!), enabled: Boolean(seriesId) });
+}
 export function useSocialIdeas(seriesId: string) {
-  return useMutation({ mutationFn: (focus?: string) => api.socialIdeas(seriesId, focus) });
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (focus?: string) => api.socialIdeas(seriesId, focus), onSuccess: (list) => qc.setQueryData(['social', 'ideas', seriesId], list) });
+}
+export function useDeleteSocialIdea(seriesId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (ideaId: string) => api.deleteSocialIdea(seriesId, ideaId), onSuccess: (list) => qc.setQueryData(['social', 'ideas', seriesId], list) });
 }
 export function useCreateSocialPost(seriesId: string) {
   const qc = useQueryClient();

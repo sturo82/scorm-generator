@@ -48,7 +48,7 @@ export function PodcastDetail() {
   const [recentFirst, setRecentFirst] = React.useState<boolean | null>(null);
   const [shown, setShown] = React.useState(PAGE);
   const [removing, setRemoving] = React.useState<PodcastEpisodeView | null>(null);
-  const [newEpisode, setNewEpisode] = React.useState<{ open: boolean; initial: { title: string; summary: string } | null }>({ open: false, initial: null });
+  const [newEpisode, setNewEpisode] = React.useState<{ open: boolean; initial: { title: string; summary: string; ideaId?: string } | null }>({ open: false, initial: null });
 
   async function run<T>(p: Promise<T>, ok?: string) {
     try {
@@ -183,7 +183,7 @@ export function PodcastDetail() {
 
       {tab === 'content' && (
         <div className="space-y-4">
-          <IdeasCard podcast={p} disabled={busy} onUse={(idea) => setNewEpisode({ open: true, initial: idea })} />
+          <IdeasCard podcast={p} disabled={busy} onUse={(idea) => setNewEpisode({ open: true, initial: { title: idea.title, summary: idea.summary, ideaId: idea.id } })} />
           {episodes.length === 0 && (
             <Card>
               <CardContent className="space-y-2 py-10 text-center">
