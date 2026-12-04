@@ -29,9 +29,10 @@ import { SocialService, channelsOf, masterHash, type PostRow } from './social.se
 import { buildSrt, sceneWordRanges } from './social-timing.js';
 
 /** Stile delle illustrazioni, lo stesso dei cartoon dei corsi. */
-const STYLE_SUFFIX =
-  ', modern corporate flat vector illustration, clean professional editorial style, refined muted palette, ' +
-  'polished business characters, crisp geometric shapes, soft depth, no text, no letters, high quality, consistent style';
+/** Stile delle immagini dei social: acceso e contrastato (non quello sobrio delle lezioni), pensato per il verticale. */
+export const SOCIAL_STYLE_SUFFIX =
+  ', bold vibrant editorial illustration, saturated punchy colors, strong contrast, dramatic lighting, dynamic close-up composition, ' +
+  'expressive modern characters, depth of field, vertical framing with the subject in the center, no text, no letters, no logos, high detail';
 const NEGATIVE = 'text, letters, words, captions, labels, watermark, signature, typography';
 const KEN_BURNS = ['in', 'out', 'left', 'right'] as const;
 const LEASE_MS = 10 * 60_000;
@@ -209,7 +210,7 @@ export class SocialMediaService implements OnModuleInit {
         await this.prisma.socialPost.update({ where: { id }, data: { work: 'rendering' } });
       }
 
-      // 2. Illustrazioni (1024 × 1024: una sola immagine per tutti i formati).
+      // 2. Illustrazioni verticali (2:3): una sola immagine per tutti i formati, ritagliata da ciascuno.
       const illustrations = { ...((initial.illustrations ?? {}) as Record<string, string>) };
       const todo = master.scenes.filter((s) => !illustrations[sha(s.visual || s.text)]);
       if (todo.length) {
@@ -217,7 +218,7 @@ export class SocialMediaService implements OnModuleInit {
         for (let i = 0; i < todo.length; i++) {
           const s = todo[i]!;
           try {
-            const res = await this.images.generate({ prompt: `${prompts[i]}${STYLE_SUFFIX}`, negativePrompt: NEGATIVE, width: 1024, height: 1024 } as Parameters<ImageProvider['generate']>[0]);
+            const res = await this.images.generate({ prompt: `${prompts[i]}${SOCIAL_STYLE_SUFFIX}`, negativePrompt: NEGATIVE, width: 1024, height: 1536 } as Parameters<ImageProvider['generate']>[0]);
             const ext = res.contentType.includes('jpeg') ? 'jpg' : 'png';
             const key = `social/${tenantId}/${id}/img-${sha(s.visual || s.text)}.${ext}`;
             await this.storage.putObject(key, Buffer.from(res.bytes), { contentType: res.contentType });

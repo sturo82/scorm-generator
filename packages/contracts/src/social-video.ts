@@ -1,0 +1,93 @@
+import { z } from 'zod';
+import type { WordMark } from './video-spec.js';
+
+/**
+ * Video verticale «da social» (Reels, TikTok, Shorts, LinkedIn): gancio a tutto schermo nei primi istanti,
+ * battute rapide con un'immagine o uno spezzone ciascuna, sottotitoli grandi a 1-3 parole con le parole chiave
+ * colorate, una frase forte a schermo per battuta, barra di avanzamento e chiusura con l'invito all'azione.
+ * È diverso dal video delle pillole (spiegazione a scene lente con il karaoke in basso).
+ */
+export const SocialBeatMedia = z.object({
+  kind: z.enum(['image', 'video']),
+  /** Indirizzo del file (data URL per le immagini, URL firmato per gli spezzoni video). */
+  src: z.string().min(1),
+  /** Secondo da cui far partire lo spezzone. */
+  startSec: z.number().nonnegative().default(0),
+});
+export type SocialBeatMedia = z.infer<typeof SocialBeatMedia>;
+
+export const SocialVideoBeat = z.object({
+  id: z.string().min(1),
+  /** Parole del parlato coperte dalla battuta (indici, `end` escluso). */
+  wordRange: z.object({ start: z.number().int().nonnegative(), end: z.number().int().positive() }),
+  /** Frase forte a schermo (2-5 parole), diversa dal sottotitolo. */
+  onScreen: z.string().max(60).default(''),
+  /** Parole da colorare nei sottotitoli (le parole chiave della battuta). */
+  emphasis: z.array(z.string()).max(6).default([]),
+  media: SocialBeatMedia.optional(),
+  /** Battuta in cui si vede il presentatore a tutto schermo (se c'è un presentatore). */
+  presenter: z.boolean().default(false),
+});
+export type SocialVideoBeat = z.infer<typeof SocialVideoBeat>;
+
+export const SocialVideoSpec = z.object({
+  version: z.literal(1),
+  canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().int().positive().max(60).default(30) }),
+  /** Colore principale e colore d'accento (parole chiave, frasi a schermo, barra). */
+  palette: z.tuple([z.string(), z.string()]),
+  /** Gancio mostrato a tutto schermo nei primi istanti. */
+  hook: z.string().max(120),
+  beats: z.array(SocialVideoBeat).min(1).max(12),
+  /** Chiusura: invito all'azione e riga piccola sopra (es. il nome del filone o del brand). */
+  cta: z.object({ text: z.string().max(120), kicker: z.string().max(60).default('') }).optional(),
+  /** Logo da mostrare nella chiusura (data URL o URL firmato). */
+  logoSrc: z.string().optional(),
+  /** Video del presentatore (avatar): se c'è, la sua voce è l'audio del video. */
+  presenterSrc: z.string().optional(),
+});
+export type SocialVideoSpec = z.infer<typeof SocialVideoSpec>;
+
+/** Durate fisse della composizione (ms). */
+export const SOCIAL_VIDEO_TIMING = {
+  /** Il gancio resta a tutto schermo per questo tempo. */
+  hookMs: 1600,
+  /** Pausa dopo l'ultima parola prima della chiusura. */
+  tailMs: 350,
+  /** Durata della chiusura con l'invito all'azione. */
+  ctaMs: 2400,
+} as const;
+
+export interface SocialBeatBounds {
+  startFrame: number;
+  endFrame: number;
+}
+
+/**
+ * Inizio e fine (in frame) di ogni battuta e durata totale. Una battuta comincia quando la voce ne dice la prima
+ * parola (la prima battuta da 0) e finisce dove comincia la successiva: lo stacco cade sempre sul parlato.
+ */
+export function socialVideoTimeline(spec: SocialVideoSpec, words: WordMark[], fps: number): { beats: SocialBeatBounds[]; speechEndFrame: number; totalFrames: number } {
+  const msToFrame = (ms: number): number => Math.max(0, Math.round((ms / 1000) * fps));
+  const lastWordEnd = words.length ? words[words.length - 1]!.endMs : 1000;
+  const speechEndFrame = msToFrame(lastWordEnd + SOCIAL_VIDEO_TIMING.tailMs);
+  const starts = spec.beats.map((b, i) => {
+    if (i === 0) return 0;
+    const w = words[Math.min(b.wordRange.start, Math.max(0, words.length - 1))];
+    return w ? msToFrame(w.startMs) : 0;
+  });
+  // Inizi crescenti (difesa contro tempi strani): ogni battuta dura almeno mezzo secondo.
+  for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i]!, starts[i - 1]! + Math.round(fps / 2));
+  const beats = starts.map((s, i) => ({ startFrame: s, endFrame: i < starts.length - 1 ? starts[i + 1]! : Math.max(s + 1, speechEndFrame) }));
+  const totalFrames = Math.max(beats[beats.length - 1]!.endFrame, speechEndFrame) + (spec.cta ? msToFrame(SOCIAL_VIDEO_TIMING.ctaMs) : 0);
+  return { beats, speechEndFrame: Math.max(speechEndFrame, beats[beats.length - 1]!.endFrame), totalFrames };
+}
+
+/**
+ * I tempi parola per parola della voce non hanno la punteggiatura: se le parole del testo e quelle della voce sono
+ * tante quante, si mostrano quelle del testo (con virgole e punti), così i sottotitoli vanno a capo sulle frasi.
+ */
+export function alignWordsToText(marks: WordMark[], text: string): WordMark[] {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  if (tokens.length !== marks.length) return marks;
+  return marks.map((m, i) => ({ ...m, word: tokens[i]! }));
+}

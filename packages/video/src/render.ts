@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { makeCancelSignal, renderMedia, renderStill, selectComposition } from '@remotion/renderer';
-import type { SlideVideoSpec, VideoSpec, WordMark } from '@scorm/contracts';
-import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID } from './Root.js';
+import type { SlideVideoSpec, SocialVideoSpec, VideoSpec, WordMark } from '@scorm/contracts';
+import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID, SOCIAL_VIDEO_ID } from './Root.js';
 import type { SocialCoverProps } from './components/SocialCover.js';
 
 
@@ -57,7 +57,8 @@ export async function renderPillola(input: RenderPillolaInput): Promise<RenderPi
     await writeFile(audioPath, Buffer.from(input.audio));
     const inputProps = {
       spec: input.spec,
-      audioSrc: `file://${audioPath}`,
+      // Data URL: il renderer non accetta percorsi file://.
+      audioSrc: `data:${input.audioContentType};base64,${Buffer.from(input.audio).toString('base64')}`,
       words: input.words,
     };
     const composition = await selectComposition({ serveUrl, id: COMPOSITION_ID, inputProps });
@@ -98,6 +99,23 @@ export async function renderSlideVideo(spec: SlideVideoSpec): Promise<RenderSlid
     await withRenderTimeout((cancelSignal) => renderMedia({ composition, serveUrl, codec: 'h264', outputLocation: outPath, inputProps, cancelSignal }));
     const bytes = await readFile(outPath);
     return { bytes: new Uint8Array(bytes), durationSec: composition.durationInFrames / composition.fps };
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Video da social (vedi SocialVideo) in MP4, in-process. L'audio è la voce, oppure quello del presentatore. */
+export async function renderSocialVideo(input: { spec: SocialVideoSpec; audio?: Uint8Array; audioContentType?: string; words: WordMark[] }): Promise<RenderPillolaResult> {
+  const serveUrl = await getBundle();
+  const dir = await mkdtemp(join(tmpdir(), 'social-'));
+  const outPath = join(dir, 'out.mp4');
+  try {
+    // L'audio va come data URL: il renderer scarica solo indirizzi http(s) o data.
+    const audioSrc = input.audio ? `data:${input.audioContentType ?? 'audio/mpeg'};base64,${Buffer.from(input.audio).toString('base64')}` : undefined;
+    const inputProps = { spec: input.spec, audioSrc, words: input.words };
+    const composition = await selectComposition({ serveUrl, id: SOCIAL_VIDEO_ID, inputProps });
+    await withRenderTimeout((cancelSignal) => renderMedia({ composition, serveUrl, codec: 'h264', outputLocation: outPath, inputProps, cancelSignal }));
+    return { bytes: new Uint8Array(await readFile(outPath)), durationSec: composition.durationInFrames / composition.fps };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

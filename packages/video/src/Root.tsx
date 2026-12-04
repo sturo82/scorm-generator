@@ -8,6 +8,8 @@ import {
   type SlideVideoSpec as SlideVideoSpecT,
 } from '@scorm/contracts';
 import { PillolaVideo } from './PillolaVideo.js';
+import { SocialVideo } from './SocialVideo.js';
+import { SocialVideoSpec as SocialVideoSpecSchema, socialVideoTimeline, type SocialVideoSpec } from '@scorm/contracts';
 import { SlideAvatarVideo } from './SlideAvatarVideo.js';
 
 export const SLIDE_COMPOSITION_ID = 'SlideAvatarVideo';
@@ -15,6 +17,7 @@ export const SLIDE_COMPOSITION_ID = 'SlideAvatarVideo';
 /** Id della composizione, usato dal renderer in fase di selezione. */
 export const COMPOSITION_ID = 'PillolaVideo';
 export const SOCIAL_COVER_ID = 'SocialCover';
+export const SOCIAL_VIDEO_ID = 'SocialVideo';
 
 interface PillolaProps {
   spec: VideoSpec;
@@ -79,6 +82,22 @@ export const RemotionRoot: React.FC = () => {
         const width = p.spec?.canvas.width ?? 1920;
         const height = p.spec?.canvas.height ?? 1080;
         return { durationInFrames, fps, width, height };
+      }}
+    />
+    <Composition
+      id={SOCIAL_VIDEO_ID}
+      component={SocialVideo as unknown as React.FC<Record<string, unknown>>}
+      durationInFrames={30}
+      fps={30}
+      width={1080}
+      height={1920}
+      defaultProps={{ spec: undefined as unknown as SocialVideoSpec, words: [] as WordMark[] }}
+      calculateMetadata={({ props }) => {
+        const p = props as unknown as { spec?: unknown; words?: WordMark[] };
+        if (!p.spec) return { durationInFrames: 30, fps: 30, width: 1080, height: 1920 };
+        const spec = SocialVideoSpecSchema.parse(p.spec);
+        const fps = spec.canvas.fps;
+        return { durationInFrames: Math.max(1, socialVideoTimeline(spec, p.words ?? [], fps).totalFrames), fps, width: spec.canvas.width, height: spec.canvas.height };
       }}
     />
     <Composition

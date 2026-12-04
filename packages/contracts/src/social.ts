@@ -113,6 +113,14 @@ export const SocialScene = z.object({
   text: z.string().trim().min(1).max(600),
   /** Cosa mostra l'immagine della scena, in una frase (lingua dell'uscita). */
   visual: z.string().trim().max(400).default(''),
+  /** Frase forte a schermo (2-5 parole), diversa dal parlato: un numero, un «NO», la parola chiave. */
+  onScreen: z.string().trim().max(60).default(''),
+  /** Parole del parlato da colorare nei sottotitoli. */
+  emphasis: z.array(z.string().trim().min(1).max(40)).max(4).default([]),
+  /** Immagine della battuta: spezzone video reale (se disponibile) o illustrazione. */
+  media: z.enum(['stock', 'illustration']).default('illustration'),
+  /** Ricerca in inglese per lo spezzone video (2-5 parole concrete), se `media` è «stock». */
+  stockQuery: z.string().trim().max(80).default(''),
 });
 export type SocialScene = z.infer<typeof SocialScene>;
 

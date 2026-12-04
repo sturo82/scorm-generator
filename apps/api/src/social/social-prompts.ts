@@ -32,7 +32,7 @@ export function ideasPrompt(s: SeriesBrief, opts: { count: number; existing: str
       opts.focus ? `Spunto richiesto: ${opts.focus}` : '',
       opts.existing.length ? `Uscite già fatte (non ripeterle):\n- ${opts.existing.join('\n- ')}` : '',
       '',
-      `Proponi ${opts.count} idee di uscite social (video brevi da 30-55 secondi con testo del post), in ${languageName(s.language)}.`,
+      `Proponi ${opts.count} idee di uscite social (video verticali da 20-40 secondi con testo del post), in ${languageName(s.language)}.`,
       'Ogni idea: "title" (titolo di lavoro, max 80 caratteri) e "angle" (1-2 frasi: il taglio, il gancio e cosa impara chi guarda).',
       'Varia i formati: un errore comune, un consiglio pratico, un mito da sfatare, una domanda, un caso concreto, un dato del materiale.',
       RULES_COMMON,
@@ -46,18 +46,26 @@ export function ideasPrompt(s: SeriesBrief, opts: { count: number; existing: str
 
 export function masterPrompt(s: SeriesBrief, post: { title: string; angle: string }, context: string): { system: string; user: string } {
   return {
-    system: `Sei uno sceneggiatore di video brevi per i social (Reels, TikTok, Shorts, LinkedIn). ${languageDirective(s.language)}`,
+    system:
+      `Sei un autore di short video virali per Reels, TikTok, Shorts e LinkedIn: scrivi per chi scorre col pollice, non per chi segue una lezione. ${languageDirective(s.language)}`,
     user: [
       brief(s),
       `Uscita: ${post.title}`,
       post.angle ? `Taglio: ${post.angle}` : '',
       '',
-      `Scrivi il MASTER di un video di 30-55 secondi in ${languageName(s.language)}, con una voce fuoricampo e un'illustrazione per scena.`,
-      '- "hook": la prima frase, che ferma lo scorrimento entro 2 secondi (domanda, contrasto, errore comune). Massimo 12 parole.',
-      '- "scenes": 4-7 scene. "text" è ciò che dice la voce (1-2 frasi, 10-25 parole); la PRIMA scena inizia esattamente con il gancio. ' +
-        '"visual" descrive in una frase cosa mostra l\u2019illustrazione (soggetto, azione, ambiente), senza testi scritti.',
-      '- "cta": la chiusura con un invito all\u2019azione (detta nell\u2019ultima scena), massimo 15 parole.',
-      'In tutto 75-130 parole parlate. Ritmo veloce: una idea per scena.',
+      `Scrivi il copione di un video verticale di 20-40 secondi in ${languageName(s.language)}: una voce che parla diretta a chi guarda (dai del tu), sopra immagini che cambiano ogni 2-4 secondi.`,
+      'NON è una lezione: niente introduzioni («in questo video», «oggi parliamo di», «ciao a tutti»), niente elenchi scolastici, niente riassunti finali.',
+      'Arco: GANCIO (interrompe lo scorrimento: contraddizione, errore che fanno tutti, domanda scomoda, numero sorprendente) → TENSIONE (perché è un problema per chi guarda) → SVOLTA (l\u2019idea che cambia la prospettiva) → 2-3 PUNTI RAPIDI e concreti → CHIUSURA con un invito all\u2019azione naturale.',
+      '- "hook": il gancio, massimo 9 parole, fortissimo. È anche la prima battuta parlata.',
+      '- "scenes": 5-8 battute. Per ognuna:',
+      '  - "text": ciò che dice la voce, UNA frase breve e parlata (5-15 parole). La prima battuta è esattamente il gancio.',
+      '  - "onScreen": la frase forte a schermo, 2-5 parole MAIUSCOLE che aggiungono qualcosa al parlato (un numero, un contrasto, «STOP», la parola chiave); può essere vuota in al massimo due battute.',
+      '  - "emphasis": 1-2 parole prese ESATTAMENTE dal "text", quelle da colorare nei sottotitoli.',
+      '  - "visual": cosa si vede, in una frase concreta (persone, azioni, luoghi), senza testo scritto nell\u2019immagine.',
+      '  - "media": "stock" se la scena si può filmare nella realtà (persone al lavoro, mani, ufficio, città, oggetti), "illustration" se è un concetto astratto.',
+      '  - "stockQuery": per le battute "stock", 2-5 parole in INGLESE per cercare lo spezzone video (es. "frustrated employee laptop"); altrimenti vuoto.',
+      '- "cta": l\u2019invito finale, massimo 10 parole, detto nell\u2019ultima battuta (es. «Salvalo per il prossimo onboarding»).',
+      'In tutto 55-100 parole parlate. Ritmo serrato: frasi corte, verbi forti, zero riempitivi.',
       RULES_COMMON,
       '',
       context ? `Materiale di riferimento:\n${context}` : '',

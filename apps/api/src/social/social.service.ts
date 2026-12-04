@@ -39,7 +39,20 @@ type SeriesRow = Prisma.SocialSeriesGetPayload<Record<string, never>>;
 export type PostRow = Prisma.SocialPostGetPayload<Record<string, never>>;
 
 const IdeasOut = z.object({ ideas: z.array(z.object({ title: z.string().trim().min(1), angle: z.string().trim() })) });
-const MasterOut = z.object({ hook: z.string(), scenes: z.array(z.object({ text: z.string(), visual: z.string().default('') })), cta: z.string().default('') });
+const MasterOut = z.object({
+  hook: z.string(),
+  scenes: z.array(
+    z.object({
+      text: z.string(),
+      visual: z.string().default(''),
+      onScreen: z.string().default(''),
+      emphasis: z.array(z.string()).default([]),
+      media: z.enum(['stock', 'illustration']).catch('illustration').default('illustration'),
+      stockQuery: z.string().default(''),
+    }),
+  ),
+  cta: z.string().default(''),
+});
 const CopiesOut = z.object({ copies: z.record(z.string(), z.object({ title: z.string().default(''), text: z.string().default(''), hashtags: z.array(z.string()).default([]), firstComment: z.string().default('') })) });
 const IDEAS_SCHEMA = jsonSchemaOf(IdeasOut, 'Ideas');
 const MASTER_SCHEMA = jsonSchemaOf(MasterOut, 'Master');
@@ -246,7 +259,20 @@ export class SocialService {
         const parsed = SocialMaster.safeParse({
           hook: out.hook.trim().slice(0, 200),
           cta: out.cta.trim().slice(0, 200),
-          scenes: out.scenes.slice(0, 8).map((s, i) => ({ id: `s${i + 1}`, text: s.text.trim().slice(0, 600), visual: s.visual.trim().slice(0, 400) })),
+          scenes: out.scenes.slice(0, 8).map((s, i) => {
+            const text = s.text.trim().slice(0, 600);
+            // Solo parole che compaiono davvero nel parlato: le altre non si potrebbero colorare.
+            const said = new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u));
+            return {
+              id: `s${i + 1}`,
+              text,
+              visual: s.visual.trim().slice(0, 400),
+              onScreen: s.onScreen.trim().slice(0, 60),
+              emphasis: s.emphasis.map((e) => e.trim()).filter((e) => e && e.toLowerCase().split(/\s+/).every((w) => said.has(w.replace(/[^\p{L}\p{N}]+/gu, '')))).slice(0, 4),
+              media: s.media,
+              stockQuery: s.media === 'stock' ? s.stockQuery.trim().slice(0, 80) : '',
+            };
+          }),
         });
         if (!parsed.success) throw new BadRequestException('Il copione proposto non è valido: riprova.');
         return { result: parsed.data };
