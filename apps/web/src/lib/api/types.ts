@@ -851,7 +851,7 @@ export interface ApiClient {
   // --- Social ----------------------------------------------------------------
   listSocialSeries(): Promise<SocialSeriesView[]>;
   listSocialVoices(language: string): Promise<SocialVoiceOption[]>;
-  getSocialCapabilities(): Promise<{ stockVideo: boolean }>;
+  getSocialCapabilities(): Promise<{ stockVideo: boolean; premiumImages?: boolean }>;
   getSocialSeries(id: string): Promise<SocialSeriesView>;
   createSocialSeries(input: CreateSocialSeries): Promise<SocialSeriesView>;
   updateSocialSeries(id: string, input: UpdateSocialSeries): Promise<SocialSeriesView>;

@@ -65,7 +65,7 @@ export class SocialController {
   /** Cosa è disponibile su questa installazione (es. spezzoni video reali). */
   @Get('capabilities')
   capabilities() {
-    return { stockVideo: this.social.stockVideoEnabled() };
+    return { stockVideo: this.social.stockVideoEnabled(), premiumImages: this.media.premiumAvailable() };
   }
 
   /** Voci per i video, con l'ascolto di prova. */

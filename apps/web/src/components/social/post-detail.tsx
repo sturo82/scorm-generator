@@ -135,6 +135,7 @@ export function PostDetail() {
         title={p.title}
         actions={
           <>
+            {p.style === 'jingle' && <Badge variant="secondary">Tormentone</Badge>}
             <Badge variant={st.variant}>{st.label}</Badge>
             {p.status === 'approved' ? (
               <Button variant="outline" onClick={reopen} disabled={busy}>
@@ -162,7 +163,12 @@ export function PostDetail() {
         current={tab}
         onGo={setTab}
         steps={[
-          { id: 'content', title: 'Copione', hint: p.master ? `${p.master.scenes.length} battute pronte` : 'Gancio, battute e chiusura', done: Boolean(p.master) },
+          {
+            id: 'content',
+            title: p.style === 'jingle' ? 'Copione del tormentone' : 'Copione',
+            hint: p.master ? `${p.master.scenes.length} battute pronte` : p.style === 'jingle' ? 'Problemi, urlo e chiusura' : 'Gancio, battute e chiusura',
+            done: Boolean(p.master),
+          },
           { id: 'look', title: 'Testi per piattaforma', hint: missing.length ? `Mancano ${missing.length} su ${s.channels.length}` : 'Un testo nativo per ognuna', done: Boolean(p.master) && missing.length === 0 },
           { id: 'preview', title: 'Video', hint: videosHint(p), done: videosReady(p) },
           { id: 'publish', title: 'Approva e pubblica', hint: p.status === 'approved' ? 'Approvata: scarica o invia' : 'Approvi tu, poi pubblichi', done: p.status === 'approved' },

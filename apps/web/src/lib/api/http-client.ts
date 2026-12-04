@@ -928,7 +928,7 @@ export class HttpApiClient implements ApiClient {
   }
   // --- Social ----------------------------------------------------------------
   getSocialCapabilities() {
-    return this.request<{ stockVideo: boolean }>('/social/capabilities');
+    return this.request<{ stockVideo: boolean; premiumImages?: boolean }>('/social/capabilities');
   }
   listSocialVoices(language: string) {
     return this.request<SocialVoiceOption[]>(`/social/voices?language=${encodeURIComponent(language)}`);

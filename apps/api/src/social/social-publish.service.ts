@@ -86,7 +86,7 @@ export class SocialPublishService {
     const tenantId = ctx.tenant.tenantId;
     const post = await this.social.requirePost(tenantId, postId);
     const series = await this.social.requireSeries(tenantId, post.seriesId);
-    const hash = post.master ? videoHash(post.master, series) : null;
+    const hash = post.master ? videoHash(post.master, series, post) : null;
     const videos = (post.videos ?? {}) as Record<string, StoredVideo>;
     const covers = (post.covers ?? {}) as Record<string, { key?: string }>;
     const copies = this.social.copiesOf(post);

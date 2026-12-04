@@ -18,6 +18,30 @@ const SAMPLE_MASTER = {
   cta: 'Salvalo prima di progettare il prossimo modulo.',
 };
 
+const shoutScene = (id: string, intensity: number, n: number) => ({
+  id, text: 'K.Coach!', visual: `impact ${n}`, onScreen: '', emphasis: [] as string[], media: 'illustration' as const, stockQuery: '', shout: true, intensity,
+});
+const lineScene = (id: string, text: string, onScreen: string, emphasis: string[], visual: string) => ({
+  id, text, visual, onScreen, emphasis, media: 'illustration' as const, stockQuery: '', shout: false, intensity: 1,
+});
+const SAMPLE_JINGLE = {
+  hook: 'Hai un PDF chiuso nel cassetto?!',
+  scenes: [
+    lineScene('s1', 'Hai un PDF chiuso nel cassetto?!', 'PDF NEL CASSETTO?', ['PDF'], 'Un cassetto pieno di fogli stampati'),
+    shoutScene('s2', 1, 1),
+    lineScene('s3', 'Devi creare un corso entro domani?!', 'CORSO PER DOMANI?', ['domani'], 'Una persona stressata davanti a un orologio'),
+    shoutScene('s4', 2, 2),
+    lineScene('s5', 'Ti servono lezioni, video e quiz senza impazzire?!', 'LEZIONI + VIDEO + QUIZ', ['quiz'], 'Schede luminose di lezioni e quiz'),
+    shoutScene('s6', 3, 3),
+    lineScene('s7', 'Carichi i file, l’AI costruisce tutto, esporti in SCORM!', 'CARICHI. GENERI. SCORM.', ['SCORM'], 'Documenti che diventano un corso'),
+    shoutScene('s8', 4, 4),
+  ],
+  cta: 'Carichi. Clicchi. Fatto.',
+  shout: { text: 'K.Coach!', spoken: 'Kei Coach' },
+  ctaButton: 'Crea il tuo corso →',
+  ctaUrl: 'architect.knowkube.com',
+};
+
 function sampleCopy(c: SocialChannel): SocialCopy {
   const r = SOCIAL_CHANNELS[c];
   const text =
@@ -30,7 +54,7 @@ function sampleCopy(c: SocialChannel): SocialCopy {
 
 export function createMockSocial() {
   const series: SocialSeriesView[] = [
-    { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, brandLogo: true, brandIntro: true, voice: null, postCount: 1, approvedCount: 0, publishedCount: 0, previewUrls: [], lastPostAt: null, createdAt: now(), updatedAt: now() },
+    { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, brandLogo: true, brandIntro: true, madeWith: true, voice: null, postCount: 1, approvedCount: 0, publishedCount: 0, previewUrls: [], lastPostAt: null, createdAt: now(), updatedAt: now() },
   ];
   const posts: SocialPostView[] = [];
   const ideas: Array<{ id: string; title: string; angle: string; createdAt: string; usedPostId: string | null }> = [];
@@ -38,8 +62,8 @@ export function createMockSocial() {
 
   const fmts = (s: SocialSeriesView): Partial<Record<SocialFormat, SocialVideoState>> =>
     Object.fromEntries(formatsForChannels(s.channels).map((f) => [f, { status: 'none', url: null, durationSec: null, error: null, stale: false }]));
-  const blank = (s: SocialSeriesView, title: string, angle: string): SocialPostView => ({
-    id: uid('post'), seriesId: s.id, title, angle, status: 'draft', work: 'idle', workError: null, master: null, copies: {}, audio: null, srtUrl: null,
+  const blank = (s: SocialSeriesView, title: string, angle: string, style: SocialPostView['style'] = 'classic'): SocialPostView => ({
+    id: uid('post'), seriesId: s.id, title, angle, style, premium: false, status: 'draft', work: 'idle', workError: null, master: null, copies: {}, audio: null, srtUrl: null,
     videos: fmts(s) as SocialPostView['videos'], sceneMedia: {}, covers: {}, deliveries: {}, approvedAt: null, createdAt: now(), updatedAt: now(),
   });
   const refresh = (p: SocialPostView): SocialPostView => {
@@ -69,7 +93,7 @@ export function createMockSocial() {
 
   return {
     async getSocialCapabilities() {
-      return { stockVideo: false };
+      return { stockVideo: false, premiumImages: true };
     },
     async listSocialVoices() {
       return [
@@ -81,15 +105,15 @@ export function createMockSocial() {
     async listSocialSeries() { await wait(150); series.forEach((s) => { s.postCount = posts.filter((x) => x.seriesId === s.id).length; }); return structuredClone(series); },
     async getSocialSeries(id: string) { const s = series.find((x) => x.id === id); if (!s) throw new Error('Filone non trovato'); return structuredClone(s); },
     async createSocialSeries(input: Omit<SocialSeriesView, 'id' | 'postCount' | 'approvedCount' | 'publishedCount' | 'previewUrls' | 'lastPostAt' | 'createdAt' | 'updatedAt' | 'sourceCourseTitle' | 'voice'> & { sourceCourseId?: string | null; brandId?: string | null; voice?: SocialSeriesView['voice'] }) {
-      const s: SocialSeriesView = { ...input, sourceCourseId: input.sourceCourseId ?? null, sourceCourseTitle: null, brandId: input.brandId ?? null, brandLogo: input.brandLogo ?? true, brandIntro: input.brandIntro ?? true, voice: input.voice ?? null, id: uid('ser'), postCount: 0, approvedCount: 0, publishedCount: 0, previewUrls: [], lastPostAt: null, createdAt: now(), updatedAt: now() };
+      const s: SocialSeriesView = { ...input, sourceCourseId: input.sourceCourseId ?? null, sourceCourseTitle: null, brandId: input.brandId ?? null, brandLogo: input.brandLogo ?? true, brandIntro: input.brandIntro ?? true, madeWith: input.madeWith ?? true, voice: input.voice ?? null, id: uid('ser'), postCount: 0, approvedCount: 0, publishedCount: 0, previewUrls: [], lastPostAt: null, createdAt: now(), updatedAt: now() };
       series.unshift(s);
       return structuredClone(s);
     },
     async updateSocialSeries(id: string, input: Partial<SocialSeriesView>) { const s = series.find((x) => x.id === id)!; Object.assign(s, input, { updatedAt: now() }); return structuredClone(s); },
     async deleteSocialSeries(id: string) { const i = series.findIndex((x) => x.id === id); if (i >= 0) series.splice(i, 1); },
     async listSocialPosts(seriesId: string) { await wait(150); return posts.filter((p) => p.seriesId === seriesId).map(refresh); },
-    async createSocialPost(seriesId: string, input: { title: string; angle: string; ideaId?: string }) {
-      const p = blank(series.find((x) => x.id === seriesId)!, input.title, input.angle);
+    async createSocialPost(seriesId: string, input: { title: string; angle: string; ideaId?: string; style?: SocialPostView['style'] }) {
+      const p = blank(series.find((x) => x.id === seriesId)!, input.title, input.angle, input.style ?? 'classic');
       posts.unshift(p);
       const used = ideas.find((x) => x.id === input.ideaId);
       if (used) used.usedPostId = p.id;
@@ -114,11 +138,13 @@ export function createMockSocial() {
       if (input.title !== undefined) p.title = input.title;
       if (input.angle !== undefined) p.angle = input.angle;
       if (input.master) p.master = input.master;
+      if (input.style !== undefined) p.style = input.style;
+      if (input.premium !== undefined) { p.premium = input.premium; for (const v of Object.values(p.videos)) if (v.status === 'ready') v.stale = true; }
       if (input.copies) p.copies = { ...p.copies, ...input.copies };
       return refresh(p);
     },
     async deleteSocialPost(id: string) { const i = posts.findIndex((x) => x.id === id); if (i >= 0) posts.splice(i, 1); },
-    async writeSocialMaster(id: string) { await wait(1200); const p = get(id); reopenIfApproved(p); p.master = structuredClone(SAMPLE_MASTER); return refresh(p); },
+    async writeSocialMaster(id: string) { await wait(1200); const p = get(id); reopenIfApproved(p); p.master = structuredClone(p.style === 'jingle' ? SAMPLE_JINGLE : { ...SAMPLE_MASTER, ctaButton: '', ctaUrl: '', scenes: SAMPLE_MASTER.scenes.map((x) => ({ ...x, shout: false, intensity: 1 })) }); return refresh(p); },
     async writeSocialCopies(id: string, channels?: SocialChannel[]) {
       await wait(1200);
       const p = get(id);

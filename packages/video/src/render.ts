@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { makeCancelSignal, renderMedia, renderStill, selectComposition } from '@remotion/renderer';
-import type { SlideVideoSpec, SocialVideoSpec, VideoSpec, WordMark } from '@scorm/contracts';
-import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID, SOCIAL_VIDEO_ID } from './Root.js';
+import type { SlideVideoSpec, SocialJingleSpec, SocialVideoSpec, VideoSpec, WordMark } from '@scorm/contracts';
+import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID, SOCIAL_JINGLE_ID, SOCIAL_VIDEO_ID } from './Root.js';
 import type { SocialCoverProps } from './components/SocialCover.js';
 
 
@@ -115,6 +115,22 @@ export async function renderSocialVideo(input: { spec: SocialVideoSpec; audio?: 
     const inputProps = { spec: input.spec, audioSrc, words: input.words };
     const composition = await selectComposition({ serveUrl, id: SOCIAL_VIDEO_ID, inputProps });
     await withRenderTimeout((cancelSignal) => renderMedia({ composition, serveUrl, codec: 'h264', outputLocation: outPath, inputProps, cancelSignal }));
+    return { bytes: new Uint8Array(await readFile(outPath)), durationSec: composition.durationInFrames / composition.fps };
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Tormentone (vedi SocialJingle) in MP4, in-process. */
+export async function renderSocialJingle(input: { spec: SocialJingleSpec; audio: Uint8Array; audioContentType?: string; words: WordMark[] }): Promise<RenderPillolaResult> {
+  const serveUrl = await getBundle();
+  const dir = await mkdtemp(join(tmpdir(), 'jingle-'));
+  const outPath = join(dir, 'out.mp4');
+  try {
+    const audioSrc = `data:${input.audioContentType ?? 'audio/mpeg'};base64,${Buffer.from(input.audio).toString('base64')}`;
+    const inputProps = { spec: input.spec, audioSrc, words: input.words };
+    const composition = await selectComposition({ serveUrl, id: SOCIAL_JINGLE_ID, inputProps });
+    await withRenderTimeout((cancelSignal) => renderMedia({ composition, serveUrl, codec: 'h264', crf: 18, outputLocation: outPath, inputProps, cancelSignal }));
     return { bytes: new Uint8Array(await readFile(outPath)), durationSec: composition.durationInFrames / composition.fps };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);

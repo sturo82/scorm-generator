@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/components/ui/toast';
 import { errText } from '@/components/podcasts/podcast-labels';
 import { CreditCost } from '@/components/ui/credit-cost';
-import { useSocialEstimate, useSocialPostActions } from '@/lib/api/hooks';
+import { useSocialCapabilities, useSocialEstimate, useSocialPostActions } from '@/lib/api/hooks';
 import { WORK_LABEL } from './social-labels';
 import { ChannelChip, StepIntro } from './social-ui';
 
@@ -24,7 +24,15 @@ const RATIO: Record<SocialFormat, { css: string; width: string }> = {
 export function PostPreview({ post, channels, busy }: { post: SocialPostView; channels: SocialChannel[]; busy: boolean }) {
   const toast = useToast();
   const act = useSocialPostActions(post.id);
+  const caps = useSocialCapabilities().data;
   const [zones, setZones] = React.useState(true);
+  async function setPremium(on: boolean) {
+    try {
+      await act.update.mutateAsync({ premium: on });
+    } catch (e) {
+      toast.show(errText(e), 'error');
+    }
+  }
   const formats = Object.keys(post.videos) as SocialFormat[];
   const version = `${post.updatedAt}|${formats.map((f) => post.videos[f]?.status).join(',')}`;
   const est = useSocialEstimate(post.id, version);
@@ -67,6 +75,17 @@ export function PostPreview({ post, channels, busy }: { post: SocialPostView; ch
               </Button>
             </CardContent>
           </Card>
+          {post.style === 'jingle' && caps?.premiumImages && (
+            <Card>
+              <CardContent className="space-y-1.5 p-4">
+                <Checkbox checked={post.premium} onChange={setPremium} disabled={busy || act.update.isPending} label="Immagini Premium (Stable Image Ultra)" />
+                <p className="text-xs text-muted-foreground">
+                  Immagini più fotografiche e pulite, soprattutto negli sfondi degli urli. Ogni immagine Premium costa 3,5 immagini normali
+                  <CreditCost items={[{ feature: 'image_generation', units: 3.5 }]} prefix=" (" suffix=" l'una)" />. Vale per le immagini ancora da fare: quelle già pronte restano finché non le rigeneri. Se il modello Premium non risponde si usa quello normale, al prezzo normale.
+                </p>
+              </CardContent>
+            </Card>
+          )}
           <Checkbox checked={zones} onChange={setZones} label="Mostra le zone coperte dall'interfaccia (in rosso)" />
           <div className="flex flex-wrap items-start gap-6">
             {formats.map((f) => {

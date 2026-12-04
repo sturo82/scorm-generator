@@ -2,8 +2,9 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, Clapperboard, Lightbulb, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { SOCIAL_CHANNELS, type CreateSocialSeries } from '@scorm/contracts';
+import { ArrowRight, Check, Clapperboard, Lightbulb, Loader2, Megaphone, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { SOCIAL_CHANNELS, type CreateSocialSeries, type SocialStyle } from '@scorm/contracts';
+import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,11 @@ import { errText } from '@/components/podcasts/podcast-labels';
 import { useCreateSocialPost, useDeleteSocialIdea, useDeleteSocialSeries, useSocialIdeas, useSocialIdeasList, useSocialPosts, useSocialSeries, useUpdateSocialSeries } from '@/lib/api/hooks';
 import { POST_STATUS, WORK_LABEL, videosSummary } from './social-labels';
 import { SeriesDialog } from './series-dialog';
+
+const STYLES: Array<{ id: SocialStyle; label: string; hint: string; icon: typeof Clapperboard }> = [
+  { id: 'classic', label: 'Classico', hint: 'Una voce che spiega a battute rapide, 20-40 secondi.', icon: Clapperboard },
+  { id: 'jingle', label: 'Tormentone', hint: 'Problema, poi il nome del brand urlato con il logo a tutto schermo, sempre più forte. 15-25 secondi.', icon: Megaphone },
+];
 
 /** Pagina di un filone: le sue uscite, le idee proposte dall'AI e le impostazioni. */
 export function SeriesDetail() {
@@ -34,6 +40,7 @@ export function SeriesDetail() {
   const [editing, setEditing] = React.useState(false);
   const [title, setTitle] = React.useState('');
   const [angle, setAngle] = React.useState('');
+  const [style, setStyle] = React.useState<SocialStyle>('classic');
   const [focus, setFocus] = React.useState('');
   const ideasList = useSocialIdeasList(id ?? null);
   const ideas = ideasList.data ?? [];
@@ -53,7 +60,7 @@ export function SeriesDetail() {
 
   async function open(input: { title: string; angle: string; ideaId?: string }) {
     try {
-      const p = await create.mutateAsync(input);
+      const p = await create.mutateAsync({ ...input, style });
       router.push(`/social/uscita?id=${p.id}`);
     } catch (e) {
       toast.show(errText(e), 'error');
@@ -115,6 +122,29 @@ export function SeriesDetail() {
               <Textarea id="np-angle" rows={1} value={angle} onChange={(e) => setAngle(e.target.value)} placeholder="Gancio e cosa impara chi guarda" />
             </div>
           </div>
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium">Format</legend>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Format dell'uscita">
+              {STYLES.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={style === o.id}
+                  onClick={() => setStyle(o.id)}
+                  className={cn('flex items-start gap-2.5 rounded-lg border bg-background p-3 text-left transition', style === o.id ? 'border-primary ring-1 ring-primary' : 'hover:bg-accent/30')}
+                >
+                  <o.icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{o.label}</span>
+                    <span className="block text-xs text-muted-foreground">{o.hint}</span>
+                  </span>
+                  {style === o.id && <Check className="ml-auto size-3.5 shrink-0 text-primary" aria-hidden />}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">Vale anche per le idee che usi qui sotto. Puoi cambiarlo dopo dal copione.</p>
+          </fieldset>
           <Button disabled={!title.trim() || create.isPending} onClick={() => open({ title: title.trim(), angle: angle.trim() })}>
             {create.isPending && <Loader2 className="animate-spin" />} Crea uscita
           </Button>
@@ -224,6 +254,7 @@ export function SeriesDetail() {
                         )}
                         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
                           <Badge variant={st.variant} className="shadow-sm">{st.label}</Badge>
+                          {p.style === 'jingle' && <Badge variant="secondary" className="shadow-sm">Tormentone</Badge>}
                         </div>
                         {seconds !== null && (
                           <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">{Math.round(seconds)} s</span>

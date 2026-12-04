@@ -8,8 +8,10 @@ import {
   SocialChannel,
   SocialCopy,
   SocialMaster,
+  SocialStyle,
   SocialVoice,
   SavedSocialIdea,
+  SOCIAL_CLASSIC_MAX_SCENES,
   formatsForChannels,
   jsonSchemaOf,
   type CreateSocialPost,
@@ -33,7 +35,8 @@ import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { AuditService } from '../observability/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LLM_PROVIDER, OBJECT_STORAGE } from '../providers/provider.constants.js';
-import { copiesPrompt, ideasPrompt, masterPrompt, type SeriesBrief } from './social-prompts.js';
+import { copiesPrompt, ideasPrompt, jinglePrompt, masterPrompt, type SeriesBrief } from './social-prompts.js';
+import { JingleOut, buildJingleMaster } from './social-jingle.js';
 
 const URL_TTL_SEC = 6 * 3600;
 const MAX_CONTEXT_CHARS = 14_000;
@@ -58,6 +61,7 @@ const MasterOut = z.object({
 });
 const CopiesOut = z.object({ copies: z.record(z.string(), z.object({ title: z.string().default(''), text: z.string().default(''), hashtags: z.array(z.string()).default([]), firstComment: z.string().default('') })) });
 const IDEAS_SCHEMA = jsonSchemaOf(IdeasOut, 'Ideas');
+const JINGLE_SCHEMA = jsonSchemaOf(JingleOut, 'Jingle');
 const MASTER_SCHEMA = jsonSchemaOf(MasterOut, 'Master');
 const COPIES_SCHEMA = jsonSchemaOf(CopiesOut, 'Copies');
 
@@ -72,12 +76,24 @@ export function masterHash(master: unknown): string {
  * Impronta dei video: copione e brand scelto (brand, logo, scheda iniziale). Senza brand coincide con quella del
  * copione, così i video già fatti non risultano da rifare.
  */
-export function videoHash(master: unknown, series: { brandId: string | null; brandLogo: boolean; brandIntro: boolean }): string {
+export function videoHash(
+  master: unknown,
+  series: { brandId: string | null; brandLogo: boolean; brandIntro: boolean; madeWith?: boolean },
+  post?: { style?: string; premium?: boolean },
+): string {
   const base = masterHash(master);
+  // Tormentone: contano anche immagini Premium e firma K.Coach (i classici restano come prima: nessun video da rifare).
+  if (post?.style === 'jingle') {
+    const sig = createHash('sha1').update(`j|${series.brandId ?? ''}|${series.brandLogo ? 1 : 0}|${post.premium ? 1 : 0}|${series.madeWith === false ? 0 : 1}`).digest('hex').slice(0, 6);
+    return `${base}-${sig}`;
+  }
   if (!series.brandId) return base;
   const sig = createHash('sha1').update(`${series.brandId}|${series.brandLogo ? 1 : 0}|${series.brandIntro ? 1 : 0}`).digest('hex').slice(0, 6);
   return `${base}-${sig}`;
 }
+
+/** Riga di firma in fondo ai testi dei post dei tormentoni. */
+export const MADE_WITH_LINE = 'Creato con K.Coach';
 /** Chiave dell'immagine di una battuta: cambia se cambia ciò che deve mostrare. */
 export function mediaKey(s: { media?: string; stockQuery?: string; visual?: string; text: string }): string {
   return createHash('sha1').update(s.media === 'stock' && s.stockQuery ? `stock:${s.stockQuery}` : s.visual || s.text).digest('hex').slice(0, 12);
@@ -133,6 +149,7 @@ export class SocialService {
         brandId: input.brandId ?? null,
         brandLogo: input.brandLogo,
         brandIntro: input.brandIntro,
+        madeWith: input.madeWith,
         voice: input.voice ? (input.voice as object) : Prisma.DbNull,
       },
     });
@@ -159,6 +176,7 @@ export class SocialService {
         ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
         ...(input.brandLogo !== undefined ? { brandLogo: input.brandLogo } : {}),
         ...(input.brandIntro !== undefined ? { brandIntro: input.brandIntro } : {}),
+        ...(input.madeWith !== undefined ? { madeWith: input.madeWith } : {}),
         ...(input.voice !== undefined ? { voice: input.voice ? (input.voice as object) : Prisma.DbNull } : {}),
       },
     });
@@ -188,7 +206,7 @@ export class SocialService {
 
   async createPost(tenantId: string, seriesId: string, input: CreateSocialPost): Promise<SocialPostView> {
     const series = await this.requireSeries(tenantId, seriesId);
-    const row = await this.prisma.socialPost.create({ data: { tenantId, seriesId, title: input.title, angle: input.angle } });
+    const row = await this.prisma.socialPost.create({ data: { tenantId, seriesId, title: input.title, angle: input.angle, style: input.style } });
     if (input.ideaId) {
       const ideas = savedIdeas(series.ideas).map((i) => (i.id === input.ideaId ? { ...i, usedPostId: row.id } : i));
       await this.prisma.socialSeries.update({ where: { id: seriesId }, data: { ideas: ideas as object } }).catch(() => undefined);
@@ -203,13 +221,17 @@ export class SocialService {
     const post = await this.requirePost(tenantId, id);
     this.assertIdle(post);
     const series = await this.requireSeries(tenantId, post.seriesId);
-    const contentChanged = input.master !== undefined || input.copies !== undefined;
+    const contentChanged = input.master !== undefined || input.copies !== undefined || (input.style !== undefined && input.style !== post.style);
     const copies = input.copies ? { ...(post.copies as object), ...input.copies } : undefined;
+    const style = input.style ?? post.style;
+    if (input.master) this.assertMasterFits(input.master, style);
     const row = await this.prisma.socialPost.update({
       where: { id },
       data: {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.angle !== undefined ? { angle: input.angle } : {}),
+        ...(input.style !== undefined ? { style: input.style } : {}),
+        ...(input.premium !== undefined ? { premium: input.premium } : {}),
         ...(input.master !== undefined ? { master: input.master as object } : {}),
         ...(copies ? { copies: copies as object } : {}),
         ...(contentChanged && post.status === 'APPROVED' ? { status: 'DRAFT', approvedAt: null, approvedBy: null } : {}),
@@ -309,6 +331,19 @@ export class SocialService {
     return this.withWork(post, 'writing', async () => {
       const master = await this.billing.run(tenantId, `kscorm:social-master:${id}:${randomUUID()}`, [{ feature: 'text_standard', units: 1 }], async () => {
         const context = await this.contextOf(tenantId, series, `${post.title}. ${post.angle}`);
+        if (post.style === 'jingle') {
+          // L'urlo resta quello già scelto (se l'utente l'ha cambiato), altrimenti il nome del brand o del filone.
+          const prev = post.master ? SocialMaster.safeParse(post.master) : null;
+          const shout = (prev?.success ? prev.data.shout : undefined) ?? (await this.defaultShout(tenantId, series));
+          const { system, user } = jinglePrompt(this.briefOf(series), post, context, { shout: shout.text });
+          const raw = await this.callLlm(tenantId, 'social_jingle', system, user, JINGLE_SCHEMA, 2000, 0.8);
+          const built = buildJingleMaster(JingleOut.parse(JSON.parse(raw)), shout);
+          if (prev?.success && prev.data.ctaUrl) built.ctaUrl = prev.data.ctaUrl;
+          if (prev?.success && prev.data.shout?.spoken) built.shout = { ...built.shout!, spoken: prev.data.shout.spoken };
+          const parsed = SocialMaster.safeParse(built);
+          if (!parsed.success) throw new BadRequestException('Il tormentone proposto non è valido: riprova.');
+          return { result: parsed.data };
+        }
         const { system, user } = masterPrompt(this.briefOf(series), post, context, { stockVideo: this.stockVideoEnabled() });
         const raw = await this.callLlm(tenantId, 'social_master', system, user, MASTER_SCHEMA, 2500, 0.7);
         const out = MasterOut.parse(JSON.parse(raw));
@@ -367,6 +402,15 @@ export class SocialService {
           });
         }
         if (Object.keys(result).length === 0) throw new BadRequestException('Nessun testo proposto: riprova.');
+        // Firma dei tormentoni: una riga in fondo al testo, solo se ci sta nel limite della piattaforma.
+        if (post.style === 'jingle' && series.madeWith) {
+          for (const c of Object.keys(result) as SocialChannel[]) {
+            const copy = result[c]!;
+            const tags = copy.hashtags.map((h) => `#${h}`).join(' ');
+            const text = copy.text.includes(MADE_WITH_LINE) ? copy.text : `${copy.text}\n\n${MADE_WITH_LINE}`;
+            if ([text, tags].filter(Boolean).join('\n\n').length <= SOCIAL_CHANNELS[c].textMax) result[c] = { ...copy, text };
+          }
+        }
         return { result };
       });
       return this.prisma.socialPost.update({
@@ -377,6 +421,24 @@ export class SocialService {
         },
       });
     }).then((row) => this.postView(row, series));
+  }
+
+  /** Urlo di default di un tormentone: il nome del brand del filone, o il titolo del filone. */
+  async defaultShout(tenantId: string, series: SeriesRow): Promise<{ text: string; spoken: string }> {
+    const brand = series.brandId ? await this.prisma.brand.findFirst({ where: { id: series.brandId, tenantId }, select: { name: true } }) : null;
+    const name = (brand?.name || series.title).trim().slice(0, 38);
+    return { text: /[!?]$/.test(name) ? name : `${name}!`, spoken: '' };
+  }
+
+  /** Un copione classico ha al massimo 8 scene; un tormentone deve avere l'urlo e almeno una battuta urlo. */
+  assertMasterFits(master: SocialMaster, style: string): void {
+    if (style === 'jingle') {
+      if (!master.shout) throw new BadRequestException('Manca il testo dell’urlo del tormentone.');
+      if (!master.scenes.some((s) => s.shout)) throw new BadRequestException('Il tormentone deve avere almeno un urlo.');
+      if (!master.scenes.some((s) => !s.shout)) throw new BadRequestException('Il tormentone deve avere almeno una battuta.');
+    } else if (master.scenes.length > SOCIAL_CLASSIC_MAX_SCENES) {
+      throw new BadRequestException(`Il copione classico ha al massimo ${SOCIAL_CLASSIC_MAX_SCENES} scene.`);
+    }
   }
 
   /** Spezzoni video reali disponibili (serve la chiave Pexels): altrimenti tutte le battute usano illustrazioni. */
@@ -446,7 +508,7 @@ export class SocialService {
   }
 
   async postView(r: PostRow, series: SeriesRow): Promise<SocialPostView> {
-    const hash = r.master ? videoHash(r.master, series) : null;
+    const hash = r.master ? videoHash(r.master, series, r) : null;
     const channels = channelsOf(series);
     const rawVideos = (r.videos ?? {}) as Record<string, { status?: string; key?: string; durationSec?: number; error?: string; of?: string }>;
     const videos: Partial<Record<SocialFormat, SocialVideoState>> = {};
@@ -481,6 +543,8 @@ export class SocialService {
       seriesId: r.seriesId,
       title: r.title,
       angle: r.angle,
+      style: SocialStyle.catch('classic').parse(r.style),
+      premium: r.premium,
       status: r.status.toLowerCase() as SocialPostView['status'],
       work: (r.work as SocialPostView['work']) ?? 'idle',
       workError: r.workError,
@@ -544,6 +608,7 @@ export class SocialService {
       brandId: r.brandId,
       brandLogo: r.brandLogo,
       brandIntro: r.brandIntro,
+      madeWith: r.madeWith,
       voice: SocialVoice.nullable().catch(null).parse(r.voice ?? null),
       postCount: posts.length,
       approvedCount: posts.filter((p) => p.status === 'APPROVED').length,

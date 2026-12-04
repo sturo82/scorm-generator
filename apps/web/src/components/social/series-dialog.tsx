@@ -153,6 +153,10 @@ export function SeriesDialog({ open, onClose, series, onSave }: { open: boolean;
             </div>
           </fieldset>
         )}
+        <div className="space-y-1">
+          <Checkbox checked={form.madeWith} onChange={(v) => set('madeWith', v)} label="Firma «Creato con K.Coach» nei tormentoni" />
+          <p className="text-xs text-muted-foreground">Una firma piccola nella chiusura del video e una riga in fondo ai testi dei post (solo se ci sta nei limiti della piattaforma). Vale per le uscite in formato Tormentone.</p>
+        </div>
         <div className="dialog-footer flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Annulla</Button>
           <Button onClick={save} disabled={!valid || saving}>
@@ -243,6 +247,6 @@ function BrandSection({ form, set }: { form: CreateSocialSeries; set: <K extends
 
 function blank(s?: SocialSeriesView): CreateSocialSeries {
   return s
-    ? { title: s.title, objective: s.objective, audience: s.audience, tone: s.tone, language: s.language, channels: s.channels, sourceCourseId: s.sourceCourseId, knowledgeDocIds: s.knowledgeDocIds, brandId: s.brandId, brandLogo: s.brandLogo, brandIntro: s.brandIntro, voice: s.voice }
-    : { title: '', objective: '', audience: '', tone: '', language: 'it', channels: ['linkedin', 'instagram'], sourceCourseId: null, knowledgeDocIds: [], brandId: null, brandLogo: true, brandIntro: true, voice: null };
+    ? { title: s.title, objective: s.objective, audience: s.audience, tone: s.tone, language: s.language, channels: s.channels, sourceCourseId: s.sourceCourseId, knowledgeDocIds: s.knowledgeDocIds, brandId: s.brandId, brandLogo: s.brandLogo, brandIntro: s.brandIntro, madeWith: s.madeWith, voice: s.voice }
+    : { title: '', objective: '', audience: '', tone: '', language: 'it', channels: ['linkedin', 'instagram'], sourceCourseId: null, knowledgeDocIds: [], brandId: null, brandLogo: true, brandIntro: true, madeWith: true, voice: null };
 }

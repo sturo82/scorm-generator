@@ -11,8 +11,11 @@ import { PillolaVideo } from './PillolaVideo.js';
 import { SocialVideo } from './SocialVideo.js';
 import { SocialVideoSpec as SocialVideoSpecSchema, socialVideoTimeline, type SocialVideoSpec } from '@scorm/contracts';
 import { SlideAvatarVideo } from './SlideAvatarVideo.js';
+import { SocialJingle } from './SocialJingle.js';
+import { SocialJingleSpec as SocialJingleSpecSchema, socialJingleTimeline, type SocialJingleSpec } from '@scorm/contracts';
 
 export const SLIDE_COMPOSITION_ID = 'SlideAvatarVideo';
+export const SOCIAL_JINGLE_ID = 'SocialJingle';
 
 /** Id della composizione, usato dal renderer in fase di selezione. */
 export const COMPOSITION_ID = 'PillolaVideo';
@@ -98,6 +101,22 @@ export const RemotionRoot: React.FC = () => {
         const spec = SocialVideoSpecSchema.parse(p.spec);
         const fps = spec.canvas.fps;
         return { durationInFrames: Math.max(1, socialVideoTimeline(spec, p.words ?? [], fps).totalFrames), fps, width: spec.canvas.width, height: spec.canvas.height };
+      }}
+    />
+    <Composition
+      id={SOCIAL_JINGLE_ID}
+      component={SocialJingle as unknown as React.FC<Record<string, unknown>>}
+      durationInFrames={30}
+      fps={30}
+      width={1080}
+      height={1920}
+      defaultProps={{ spec: undefined as unknown as SocialJingleSpec, words: [] as WordMark[] }}
+      calculateMetadata={({ props }) => {
+        const p = props as unknown as { spec?: unknown };
+        if (!p.spec) return { durationInFrames: 30, fps: 30, width: 1080, height: 1920 };
+        const spec = SocialJingleSpecSchema.parse(p.spec);
+        const fps = spec.canvas.fps;
+        return { durationInFrames: Math.max(1, socialJingleTimeline(spec, fps).totalFrames), fps, width: spec.canvas.width, height: spec.canvas.height };
       }}
     />
     <Composition

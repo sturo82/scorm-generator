@@ -19,10 +19,15 @@ import {
   type SocialChannel,
   type SocialFormat,
   type SocialPostView,
+  type SocialScene,
+  type SocialJingleSpec,
   type SocialVideoSpec,
   BRAND_STORAGE_PREFIX,
   type WordMark,
 } from '@scorm/contracts';
+import { AUDIO_WEIGHT } from '../podcasts/podcast-audio.js';
+import { ffmpegAvailable } from '../podcasts/podcast-mix.js';
+import { assembleJingle, jingleChars, jingleSceneTimes, lineWords, shoutImagePrompt, shoutTtsText, type JingleClip } from './social-jingle.js';
 import type { AppConfig } from '../config/configuration.js';
 import { BillingService, type BillItem, type Reservation } from '../billing/billing.service.js';
 import { ttsLocale } from '../generation/media.service.js';
@@ -32,7 +37,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { IMAGE_PROVIDER, LLM_PROVIDER, OBJECT_STORAGE, SPEECH_PROVIDER } from '../providers/provider.constants.js';
 import { SocialService, channelsOf, masterHash, mediaKey, videoHash, type PostRow } from './social.service.js';
 import { DEFAULT_PALETTE, brandForVideo, brandLook, type BrandLook } from './social-brand.js';
-import { SOCIAL_HEYGEN_SPEECH, SOCIAL_DEFAULT_VOICE } from './social.constants.js';
+import { PREMIUM_IMAGE_WEIGHT, SOCIAL_HEYGEN_SPEECH, SOCIAL_DEFAULT_VOICE, SOCIAL_PREMIUM_IMAGES } from './social.constants.js';
 import { buildSrt, sceneWordRanges } from './social-timing.js';
 
 /** Stile delle immagini dei social: acceso e contrastato (non quello sobrio delle lezioni), pensato per il verticale. */
@@ -85,7 +90,41 @@ export class SocialMediaService implements OnModuleInit {
     @Inject(IMAGE_PROVIDER) private readonly images: ImageProvider,
     @Inject(LLM_PROVIDER) private readonly llm: LLMProvider,
     @Optional() @Inject(SOCIAL_HEYGEN_SPEECH) private readonly heygenSpeech: SpeechProvider | null = null,
+    @Optional() @Inject(SOCIAL_PREMIUM_IMAGES) private readonly premiumImages: ImageProvider | null = null,
   ) {}
+
+  /** C'è il modello delle immagini Premium (l'accordo AWS va comunque attivo: se fallisce si ripiega). */
+  premiumAvailable(): boolean {
+    return Boolean(this.premiumImages);
+  }
+
+  /**
+   * Immagine di una battuta: Premium se richiesto e disponibile, altrimenti il modello normale (anche se Premium
+   * fallisce). Dice quale modello l'ha fatta, per addebito e misura.
+   */
+  private async makeImage(tenantId: string, prompt: string, premium: boolean): Promise<{ bytes: Uint8Array; contentType: string; premium: boolean }> {
+    const input = { prompt, negativePrompt: NEGATIVE, width: 1024, height: 1536 } as Parameters<ImageProvider['generate']>[0];
+    if (premium && this.premiumImages) {
+      try {
+        const res = await this.premiumImages.generate(input);
+        void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_IMAGE', model: this.config.get('media', { infer: true }).premiumImageModelId, unit: 'IMAGES', quantity: 1, source: 'social_image' });
+        return { ...res, premium: true };
+      } catch (err) {
+        this.logger.warn(`Immagine Premium non riuscita, uso il modello normale: ${msg(err)}`);
+      }
+    }
+    const res = await this.images.generate(input);
+    void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_IMAGE', model: this.config.get('media', { infer: true }).imageModelId, unit: 'IMAGES', quantity: 1, source: 'social_image' });
+    return { ...res, premium: false };
+  }
+
+  /** Prompt dell'immagine di ogni scena: gli urli hanno uno sfondo d'impatto fisso, le battute la descrizione tradotta. */
+  private async scenePrompts(tenantId: string, lang: string, scenes: SocialScene[], accent: string): Promise<string[]> {
+    const lines = scenes.filter((s) => !s.shout);
+    const translated = lines.length ? await this.imagePrompts(tenantId, lang, lines.map((s) => s.visual || s.text)) : [];
+    let k = 0;
+    return scenes.map((s) => (s.shout ? shoutImagePrompt(s.visual, accent) : `${translated[k++]}${SOCIAL_STYLE_SUFFIX}`));
+  }
 
   /** Dopo un riavvio: libera le riserve dei lavori rimasti appesi e li segna come interrotti. */
   async onModuleInit(): Promise<void> {
@@ -136,7 +175,7 @@ export class SocialMediaService implements OnModuleInit {
   private plan(post: PostRow, series: Awaited<ReturnType<SocialService['requireSeries']>>, only?: SocialFormat[]): { formats: SocialFormat[]; needAudio: boolean; items: BillItem[] } {
     const master = post.master ? SocialMaster.safeParse(post.master) : null;
     if (!master?.success) throw new BadRequestException('Scrivi prima il copione (master) dell’uscita.');
-    const hash = videoHash(post.master, series);
+    const hash = videoHash(post.master, series, post);
     const wanted = formatsForChannels(channelsOf(series));
     const formats = (only?.length ? only.filter((f) => wanted.includes(f)) : wanted).filter((f) => {
       if (only?.length) return true;
@@ -145,17 +184,22 @@ export class SocialMediaService implements OnModuleInit {
     });
     if (formats.length === 0) throw new BadRequestException('Video già aggiornati: niente da rifare.');
     const text = voiceText(master.data);
-    const needAudio = !post.audioKey || post.audioOf !== hash || !post.audioKey.includes(`-${voiceTag(this.voiceOf(series))}`);
+    const jingle = post.style === 'jingle';
+    if (jingle) this.social.assertMasterFits(master.data, 'jingle');
+    const voice = this.voiceOf(series);
+    const needAudio = !post.audioKey || post.audioOf !== masterHash(post.master) || !post.audioKey.includes(`-${voiceTag(voice)}`);
     const illust = (post.illustrations ?? {}) as Record<string, string>;
     // Si prenota un'immagine per ogni battuta senza ancora un'immagine o uno spezzone (gli spezzoni non costano:
-    // la prenotazione in più si libera alla fine).
+    // la prenotazione in più si libera alla fine). Le Premium valgono 3,5 immagini.
     const missingImages = master.data.scenes.filter((s) => !illust[mediaKey(s)]).length;
+    const imageWeight = jingle && post.premium && this.premiumImages ? PREMIUM_IMAGE_WEIGHT : 1;
     // Durata massima prevista: ~0,45 s per parola + coda. Si addebita poi quella reale (a minuti iniziati).
     const words = text.split(/\s+/).filter(Boolean).length;
     const maxMinutes = (formats.length * (words * 0.45 + 5)) / 60;
+    const audioUnits = jingle ? jingleAudioUnits(master.data, voice) : text.length / 1000;
     const items: BillItem[] = [
-      ...(needAudio ? [{ feature: 'audio_narration', units: Math.max(0.1, text.length / 1000) }] : []),
-      ...(missingImages ? [{ feature: 'image_generation', units: missingImages }] : []),
+      ...(needAudio ? [{ feature: 'audio_narration', units: Math.max(0.1, audioUnits) }] : []),
+      ...(missingImages ? [{ feature: 'image_generation', units: missingImages * imageWeight }] : []),
       { feature: 'video_cartoon', units: Math.max(0.1, maxMinutes) },
     ];
     return { formats, needAudio, items };
@@ -186,9 +230,11 @@ export class SocialMediaService implements OnModuleInit {
       const master = SocialMaster.parse(initial.master);
       const hash = masterHash(initial.master);
       // Impronta dei video: copione + brand (cambiando brand o interruttori i video risultano da rifare).
-      const vh = videoHash(initial.master, series);
+      const vh = videoHash(initial.master, series, initial);
       const brandCtx = await this.brandOf(tenantId, series);
-      const introMs = brandCtx.brand && brandCtx.intro ? SOCIAL_VIDEO_TIMING.introMs : 0;
+      const jingle = initial.style === 'jingle';
+      // Il tormentone parte subito dal gancio: niente scheda iniziale.
+      const introMs = !jingle && brandCtx.brand && brandCtx.intro ? SOCIAL_VIDEO_TIMING.introMs : 0;
       const text = voiceText(master);
       const lang = series.language;
 
@@ -199,7 +245,33 @@ export class SocialMediaService implements OnModuleInit {
       let audioKey = initial.audioKey;
       let audioSec = initial.audioSec ?? 0;
       let srtKey = initial.srtKey;
-      if (needAudio) {
+      if (needAudio && jingle) {
+        // Tormentone: una clip per frase (con i tempi) e una per urlo (ElevenLabs v3 con l'intensità), poi il montaggio.
+        if (!(await ffmpegAvailable())) throw new Error('Il tormentone richiede ffmpeg sul server.');
+        const clips: JingleClip[] = [];
+        for (const s of master.scenes) {
+          if (s.shout) {
+            const bytes = await this.synthesizeShout(tenantId, master.shout?.spoken || s.text, s.intensity, lang, voice);
+            clips.push({ shout: true, intensity: s.intensity, bytes, text: s.text, marks: [] });
+          } else {
+            const tts = await this.synthesize(tenantId, s.text, lang, voice);
+            clips.push({ shout: false, intensity: 1, bytes: tts.bytes, text: s.text, marks: tts.marks });
+          }
+        }
+        const mixed = await assembleJingle(clips);
+        audio = mixed.mp3;
+        marks = mixed.words;
+        audioSec = mixed.durationSec;
+        const oldAudio = audioKey;
+        audioKey = `social/${tenantId}/${id}/voce-${hash}-${voiceTag(voice)}-j.mp3`;
+        await this.storage.putObject(audioKey, audio, { contentType: 'audio/mpeg' });
+        if (oldAudio && oldAudio !== audioKey) await this.storage.deleteObject(oldAudio).catch(() => undefined);
+        actual['audio_narration'] = jingleAudioUnits(master, voice);
+        await this.prisma.socialPost.update({
+          where: { id },
+          data: { audioKey, audioMarks: marks as object, audioSec, audioOf: hash, work: 'rendering' },
+        });
+      } else if (needAudio) {
         const tts = await this.synthesize(tenantId, text, lang, voice);
         audio = Buffer.from(tts.bytes);
         // I tempi della voce non hanno la punteggiatura: si rimettono le parole del copione (sottotitoli che vanno a capo sulle frasi).
@@ -256,17 +328,17 @@ export class SocialMediaService implements OnModuleInit {
       }
       const todo = master.scenes.filter((s) => !media[mediaKey(s)]);
       if (todo.length) {
-        const prompts = await this.imagePrompts(tenantId, lang, todo.map((s) => s.visual || s.text));
+        const prompts = await this.scenePrompts(tenantId, lang, todo, brandCtx.palette[1]);
+        const premium = jingle && initial.premium;
         for (let i = 0; i < todo.length; i++) {
           const s = todo[i]!;
           try {
-            const res = await this.images.generate({ prompt: `${prompts[i]}${SOCIAL_STYLE_SUFFIX}`, negativePrompt: NEGATIVE, width: 1024, height: 1536 } as Parameters<ImageProvider['generate']>[0]);
+            const res = await this.makeImage(tenantId, prompts[i]!, premium);
             const ext = res.contentType.includes('jpeg') ? 'jpg' : 'png';
             const key = `social/${tenantId}/${id}/img-${mediaKey(s)}.${ext}`;
             await this.storage.putObject(key, Buffer.from(res.bytes), { contentType: res.contentType });
             media[mediaKey(s)] = key;
-            actual['image_generation'] = (actual['image_generation'] ?? 0) + 1;
-            void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_IMAGE', model: this.config.get('media', { infer: true }).imageModelId, unit: 'IMAGES', quantity: 1, source: 'social_image' });
+            actual['image_generation'] = (actual['image_generation'] ?? 0) + (res.premium ? PREMIUM_IMAGE_WEIGHT : 1);
           } catch (err) {
             this.logger.warn(`Illustrazione non generata (uscita ${id}): ${msg(err)}`);
           }
@@ -284,8 +356,47 @@ export class SocialMediaService implements OnModuleInit {
       const palette = brandCtx.palette;
       const ranges = sceneWordRanges(master.scenes.map((s) => s.text), marks.length);
       let videos = { ...((await this.prisma.socialPost.findUniqueOrThrow({ where: { id }, select: { videos: true } })).videos as Record<string, StoredVideo>) };
+      // Tormentone: tempi delle scene dalle parole (ogni scena ha tante parole quante il suo testo), fine del parlato.
+      const jingleTiming = jingle
+        ? (() => {
+            const speechEndMs = (marks.length ? marks[marks.length - 1]!.endMs : 1000) + 350;
+            return { speechEndMs, times: jingleSceneTimes(master, marks, speechEndMs), words: lineWords(master, marks) };
+          })()
+        : null;
       for (const f of formats) {
         try {
+          if (jingleTiming) {
+            const jspec: SocialJingleSpec = {
+              version: 1,
+              canvas: { ...SOCIAL_FORMAT_SIZE[f], fps: FPS },
+              palette,
+              ...(brandCtx.brand ? { brand: brandCtx.brand } : {}),
+              shoutText: (master.shout?.text ?? '').slice(0, 40),
+              hook: master.hook.slice(0, 120),
+              segments: master.scenes.map((s, i) => ({
+                kind: s.shout ? ('shout' as const) : ('line' as const),
+                startMs: jingleTiming.times[i]!.startMs,
+                endMs: jingleTiming.times[i]!.endMs,
+                media: sceneMedia[i],
+                onScreen: s.onScreen,
+                emphasis: s.emphasis,
+                level: s.intensity,
+              })),
+              speechEndMs: jingleTiming.speechEndMs,
+              cta: { line: master.cta, button: master.ctaButton, url: master.ctaUrl },
+              madeWith: series.madeWith,
+            };
+            const out = await this.renderJingle({ spec: jspec, audio: new Uint8Array(audio), audioContentType: 'audio/mpeg', words: jingleTiming.words });
+            const key = `social/${tenantId}/${id}/video-${f.replace(':', 'x')}-${vh}.mp4`;
+            await this.storage.putObject(key, Buffer.from(out.bytes), { contentType: 'video/mp4' });
+            const prev = videos[f]?.key;
+            if (prev && prev !== key) await this.storage.deleteObject(prev).catch(() => undefined);
+            videos = { ...videos, [f]: { status: 'ready', key, durationSec: out.durationSec, of: vh } };
+            actual['video_cartoon'] = (actual['video_cartoon'] ?? 0) + out.durationSec / 60;
+            void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_VIDEO', model: 'remotion-code-to-video', unit: 'SECONDS', quantity: Math.max(1, Math.ceil(out.durationSec)), source: 'social_video', region: 'global' });
+            await this.prisma.socialPost.update({ where: { id }, data: { videos: videos as object } });
+            continue;
+          }
           const spec: SocialVideoSpec = {
             version: 1,
             canvas: { ...SOCIAL_FORMAT_SIZE[f], fps: FPS },
@@ -364,14 +475,17 @@ export class SocialMediaService implements OnModuleInit {
       key = `social/${tenantId}/${postId}/img-${k}-${randomUUID().slice(0, 8)}.${ext}`;
       await this.storage.putObject(key, upload.bytes, { contentType: upload.contentType });
     } else {
-      key = await this.billing.run(tenantId, `kscorm:social-image:${postId}:${randomUUID()}`, [{ feature: 'image_generation', units: 1 }], async () => {
-        const [prompt] = await this.imagePrompts(tenantId, series.language, [scene.visual || scene.text]);
-        const res = await this.images.generate({ prompt: `${prompt}${SOCIAL_STYLE_SUFFIX}`, negativePrompt: NEGATIVE, width: 1024, height: 1536 } as Parameters<ImageProvider['generate']>[0]);
+      const premium = post.style === 'jingle' && post.premium && Boolean(this.premiumImages);
+      const units = premium ? PREMIUM_IMAGE_WEIGHT : 1;
+      key = await this.billing.run(tenantId, `kscorm:social-image:${postId}:${randomUUID()}`, [{ feature: 'image_generation', units }], async () => {
+        const accent = (await this.brandOf(tenantId, series)).palette[1];
+        const [prompt] = await this.scenePrompts(tenantId, series.language, [scene], accent);
+        const res = await this.makeImage(tenantId, prompt!, premium);
         const ext = res.contentType.includes('jpeg') ? 'jpg' : 'png';
         const k2 = `social/${tenantId}/${postId}/img-${k}-${randomUUID().slice(0, 8)}.${ext}`;
         await this.storage.putObject(k2, Buffer.from(res.bytes), { contentType: res.contentType });
-        void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_IMAGE', model: this.config.get('media', { infer: true }).imageModelId, unit: 'IMAGES', quantity: 1, source: 'social_image' });
-        return { result: k2 };
+        // Se Premium ha ripiegato sul modello normale si addebita il prezzo normale.
+        return { result: k2, ...(premium && !res.premium ? { actual: { image_generation: 1 } } : {}) };
       });
     }
     const media = { ...((post.illustrations ?? {}) as Record<string, string>) };
@@ -416,6 +530,33 @@ export class SocialMediaService implements OnModuleInit {
       return video.renderSocialVideoOnLambda(input, { region: cfg.lambdaRegion, functionName: cfg.lambdaFunctionName, serveUrl: cfg.lambdaServeUrl });
     }
     return video.renderSocialVideo(input);
+  }
+
+  private async renderJingle(input: { spec: SocialJingleSpec; audio: Uint8Array; audioContentType: string; words: WordMark[] }): Promise<{ bytes: Uint8Array; durationSec: number }> {
+    const cfg = this.config.get('cartoonVideo', { infer: true });
+    const video = await import('@scorm/video');
+    if (cfg.renderMode === 'lambda') {
+      return video.renderSocialJingleOnLambda(input, { region: cfg.lambdaRegion, functionName: cfg.lambdaFunctionName, serveUrl: cfg.lambdaServeUrl });
+    }
+    return video.renderSocialJingle(input);
+  }
+
+  /**
+   * Urlo del tormentone: con una voce HeyGen lo legge ElevenLabs v3 con il tag dell'intensità (se la voce non lo
+   * supporta HeyGen ripiega da solo sul suo modello); con la voce di riserva si legge il testo semplice.
+   */
+  private async synthesizeShout(tenantId: string, spoken: string, level: number, lang: string, voice: SocialVoice): Promise<Uint8Array> {
+    const text = shoutTtsText(spoken, level);
+    if (voice.provider === 'heygen' && this.heygenSpeech) {
+      const tts = await this.heygenSpeech.synthesize({ text, language: lang, voice: voice.id, voiceEngine: 'elevenlabs_v3' });
+      void this.meter.record({ tenantId, courseId: null, provider: 'HEYGEN', model: 'heygen-elevenlabs-v3', unit: 'CHARACTERS', quantity: text.length, source: 'social_voice', region: 'global' });
+      return tts.bytes;
+    }
+    const engine = this.config.get('media', { infer: true }).speechEngine;
+    const plain = `${spoken.replace(/[!?.]+$/, '')}!`;
+    const tts = await this.speech.synthesize({ text: plain, language: ttsLocale(lang), engine });
+    void this.meter.record({ tenantId, courseId: null, provider: 'POLLY', model: `polly-${engine}`, unit: 'CHARACTERS', quantity: plain.length, source: 'social_voice' });
+    return tts.bytes;
   }
 
   /** Voce scelta nel filone, o quella predefinita (HeyGen se disponibile, altrimenti Polly). */
@@ -522,6 +663,13 @@ export class SocialMediaService implements OnModuleInit {
 /** Testo letto dalla voce: le scene una dopo l'altra (il gancio e l'invito finale sono già dentro). */
 export function voiceText(master: SocialMaster): string {
   return master.scenes.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ');
+}
+
+/** Unità `audio_narration` di un tormentone: gli urli con ElevenLabs (voce HeyGen) pesano come nei podcast. */
+function jingleAudioUnits(master: SocialMaster, voice: SocialVoice): number {
+  const { lines, shouts } = jingleChars(master);
+  const w = voice.provider === 'heygen' ? AUDIO_WEIGHT.elevenlabs : 1;
+  return (lines + shouts * w) / 1000;
 }
 
 /** Parte del nome del file della voce che dipende dalla voce scelta (cambiando voce, la voce si rifà). */

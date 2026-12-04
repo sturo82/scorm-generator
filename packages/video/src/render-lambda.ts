@@ -15,12 +15,14 @@ import {
   computeAllSceneBounds,
   slideVideoSegments,
   type SlideVideoSpec,
+  type SocialJingleSpec,
   type SocialVideoSpec,
+  socialJingleTimeline,
   socialVideoTimeline,
   type VideoSpec,
   type WordMark,
 } from '@scorm/contracts';
-import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID, SOCIAL_VIDEO_ID } from './Root.js';
+import { COMPOSITION_ID, SLIDE_COMPOSITION_ID, SOCIAL_COVER_ID, SOCIAL_JINGLE_ID, SOCIAL_VIDEO_ID } from './Root.js';
 import type { SocialCoverProps } from './components/SocialCover.js';
 import type { RenderPillolaInput, RenderPillolaResult } from './render.js';
 
@@ -238,6 +240,48 @@ export async function renderSocialVideoOnLambda(
     await retryTransient(() => downloadMedia({ region, bucketName, renderId, outPath }));
     const fps = input.spec.canvas.fps;
     return { bytes: new Uint8Array(await readFile(outPath)), durationSec: socialVideoTimeline(input.spec, input.words, fps).totalFrames / fps };
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Tormentone su Lambda (serve un sito Remotion pubblicato con la composizione SocialJingle). */
+export async function renderSocialJingleOnLambda(
+  input: { spec: SocialJingleSpec; audio: Uint8Array; audioContentType?: string; words: WordMark[] },
+  opts: LambdaRenderOptions,
+): Promise<RenderPillolaResult> {
+  await ensureRemotionCredentials();
+  const region = opts.region as AwsRegion;
+  const inputProps = { spec: input.spec, audioSrc: toDataUrl(input.audio, input.audioContentType ?? 'audio/mpeg'), words: input.words };
+  const { renderId, bucketName } = await renderMediaOnLambda({
+    region,
+    functionName: opts.functionName,
+    serveUrl: opts.serveUrl,
+    composition: SOCIAL_JINGLE_ID,
+    inputProps,
+    codec: 'h264',
+    crf: 18,
+    offthreadVideoCacheSizeInBytes: SLIDE_VIDEO_CACHE_BYTES,
+  });
+  const pollInterval = opts.pollIntervalMs ?? 2000;
+  const deadline = Date.now() + (opts.timeoutMs ?? 20 * 60_000);
+  for (;;) {
+    if (Date.now() > deadline) throw new Error('Render Lambda: timeout');
+    const progress = await progressWithRetry({ renderId, bucketName, functionName: opts.functionName, region });
+    if (progress === null) {
+      await sleep(pollInterval * 2);
+      continue;
+    }
+    if (progress.fatalErrorEncountered) throw new Error(`Render Lambda fallito: ${progress.errors?.[0]?.message ?? 'errore sconosciuto'}`);
+    if (progress.done) break;
+    await sleep(pollInterval);
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'jingle-lambda-'));
+  const outPath = join(dir, 'out.mp4');
+  try {
+    await retryTransient(() => downloadMedia({ region, bucketName, renderId, outPath }));
+    const fps = input.spec.canvas.fps;
+    return { bytes: new Uint8Array(await readFile(outPath)), durationSec: socialJingleTimeline(input.spec, fps).totalFrames / fps };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

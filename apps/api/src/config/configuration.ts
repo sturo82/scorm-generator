@@ -159,6 +159,8 @@ export interface AppConfig {
   media: {
     region: string;
     imageModelId: string;
+    /** Modello delle immagini «Premium» dei social (vuoto = opzione spenta). */
+    premiumImageModelId: string;
     /** Formato immagine di output: png|jpeg|webp (jpeg più leggero per SCORM). */
     imageFormat: 'png' | 'jpeg' | 'webp';
     /** Larghezza/altezza richieste; mappate all'aspect ratio supportato. */
@@ -403,6 +405,8 @@ export function loadConfiguration(): AppConfig {
     media: {
       region: env('MEDIA_REGION', env('BEDROCK_REGION', env('AWS_REGION', 'us-west-2'))),
       imageModelId: env('IMAGE_MODEL_ID', 'stability.stable-image-core-v1:1'),
+      // Stable Image Ultra: serve l'accordo AWS Marketplace attivo sull'account. Vuoto = niente «Premium».
+      premiumImageModelId: env('PREMIUM_IMAGE_MODEL_ID', 'stability.stable-image-ultra-v1:1'),
       imageFormat: env('IMAGE_FORMAT', 'jpeg') as AppConfig['media']['imageFormat'],
       imageWidth: Number(env('IMAGE_WIDTH', '1024')),
       imageHeight: Number(env('IMAGE_HEIGHT', '768')),

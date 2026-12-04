@@ -106,6 +106,17 @@ export function formatsForChannels(channels: SocialChannel[]): SocialFormat[] {
   return [...new Set(channels.map((c) => SOCIAL_CHANNELS[c].format))];
 }
 
+/**
+ * Format dell'uscita: «classic» (voce che spiega a scene rapide) o «jingle», il tormentone: a ogni problema di chi
+ * guarda risponde lo stesso urlo del brand, sempre più forte, con il logo a tutto schermo.
+ */
+export const SocialStyle = z.enum(['classic', 'jingle']);
+export type SocialStyle = z.infer<typeof SocialStyle>;
+
+/** Massimo di battute di un tormentone (problemi, urli e risposta); il classico ne usa al massimo 8. */
+export const SOCIAL_MAX_SCENES = 12;
+export const SOCIAL_CLASSIC_MAX_SCENES = 8;
+
 /** Una scena del master: cosa dice la voce e cosa mostra l'illustrazione. */
 export const SocialScene = z.object({
   id: z.string().min(1),
@@ -121,16 +132,33 @@ export const SocialScene = z.object({
   media: z.enum(['stock', 'illustration']).default('illustration'),
   /** Ricerca in inglese per lo spezzone video (2-5 parole concrete), se `media` è «stock». */
   stockQuery: z.string().trim().max(80).default(''),
+  /** Solo tormentone: battuta «urlo» (dice l'urlo del brand, mostra il logo). Il testo è quello dell'urlo. */
+  shout: z.boolean().default(false),
+  /** Solo urli: intensità da 1 (sicuro) a 4 (urlato). */
+  intensity: z.number().int().min(1).max(4).default(1),
 });
 export type SocialScene = z.infer<typeof SocialScene>;
+
+/** Urlo del tormentone: come si scrive (sottotitoli e testi) e come lo pronuncia la voce (es. «Kei Coach»). */
+export const SocialShout = z.object({
+  text: z.string().trim().min(1).max(40),
+  spoken: z.string().trim().max(60).default(''),
+});
+export type SocialShout = z.infer<typeof SocialShout>;
 
 /** Master dell'uscita: la fonte unica di video e testi. */
 export const SocialMaster = z.object({
   /** Gancio: la prima frase, quella che ferma lo scorrimento (detta nella prima scena). */
   hook: z.string().trim().min(1).max(200),
-  scenes: z.array(SocialScene).min(2).max(8),
+  scenes: z.array(SocialScene).min(2).max(SOCIAL_MAX_SCENES),
   /** Chiusura con l'invito all'azione. */
   cta: z.string().trim().max(200).default(''),
+  /** Solo tormentone: l'urlo ripetuto. */
+  shout: SocialShout.optional(),
+  /** Solo tormentone: testo del pulsante nella chiusura (es. «Crea il tuo corso →»). */
+  ctaButton: z.string().trim().max(40).default(''),
+  /** Solo tormentone: indirizzo mostrato sotto il pulsante (il video non è cliccabile). */
+  ctaUrl: z.string().trim().max(120).default(''),
 });
 export type SocialMaster = z.infer<typeof SocialMaster>;
 
@@ -227,6 +255,8 @@ export const SocialSeriesView = z.object({
   brandLogo: z.boolean().default(true),
   /** Scheda iniziale di brand prima del gancio (se c'è un brand). */
   brandIntro: z.boolean().default(true),
+  /** Firma «Creato con K.Coach» nei tormentoni (chiusura del video e testi dei post). */
+  madeWith: z.boolean().default(true),
   voice: SocialVoice.nullable(),
   postCount: z.number().int(),
   approvedCount: z.number().int(),
@@ -246,6 +276,9 @@ export const SocialPostView = z.object({
   seriesId: z.string(),
   title: z.string(),
   angle: z.string(),
+  style: SocialStyle.default('classic'),
+  /** Immagini Premium (modello migliore, costa di più). */
+  premium: z.boolean().default(false),
   status: SocialPostStatus,
   work: SocialWork,
   workError: z.string().nullable(),
@@ -277,6 +310,7 @@ export const CreateSocialSeries = z.object({
   brandId: z.string().nullable().optional(),
   brandLogo: z.boolean().default(true),
   brandIntro: z.boolean().default(true),
+  madeWith: z.boolean().default(true),
   voice: SocialVoice.nullable().optional(),
 });
 export type CreateSocialSeries = z.infer<typeof CreateSocialSeries>;
@@ -300,12 +334,15 @@ export const CreateSocialPost = z.object({
   angle: z.string().trim().max(1000).default(''),
   /** Idea salvata da cui nasce l'uscita (la si segna come usata). */
   ideaId: z.string().optional(),
+  style: SocialStyle.default('classic'),
 });
 export type CreateSocialPost = z.infer<typeof CreateSocialPost>;
 
 export const UpdateSocialPost = z.object({
   title: z.string().trim().min(1).max(140).optional(),
   angle: z.string().trim().max(1000).optional(),
+  style: SocialStyle.optional(),
+  premium: z.boolean().optional(),
   master: SocialMaster.optional(),
   copies: z.record(SocialChannel, SocialCopy).optional(),
 });

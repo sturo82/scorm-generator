@@ -947,6 +947,8 @@ model SocialSeries {
   // Logo piccolo e scheda iniziale del brand nei video.
   brandLogo       Boolean      @default(true)
   brandIntro      Boolean      @default(true)
+  // Firma «Creato con K.Coach» nei tormentoni.
+  madeWith        Boolean      @default(true)
   // Voce dei video ({ provider, id, name }); vuoto = voce predefinita.
   voice           Json?
   // Idee proposte dall'AI, salvate finché l'utente non le cancella (SavedSocialIdea[]).
@@ -972,6 +974,9 @@ model SocialPost {
   series      SocialSeries     @relation(fields: [seriesId], references: [id], onDelete: Cascade)
   title       String
   angle       String           @default("")
+  // Format: classic | jingle (tormentone). Immagini Premium (modello migliore).
+  style       String           @default("classic")
+  premium     Boolean          @default(false)
   status      SocialPostStatus @default(DRAFT)
   // Lavoro in corso (idle | writing | voicing | rendering | packaging) e scadenza del lavoro.
   work        String           @default("idle")

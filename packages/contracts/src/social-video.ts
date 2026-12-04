@@ -107,6 +107,51 @@ export function socialVideoTimeline(spec: SocialVideoSpec, words: WordMark[], fp
 }
 
 /**
+ * Tormentone: battute (frase con immagine, frase a schermo e sottotitoli) e urli (immagine d'impatto e logo a
+ * schiaffo, intensità 1-4). I tempi sono in millisecondi dall'inizio dell'audio.
+ */
+export const SocialJingleSegment = z.object({
+  kind: z.enum(['line', 'shout']),
+  startMs: z.number().nonnegative(),
+  endMs: z.number().nonnegative(),
+  media: SocialBeatMedia.optional(),
+  onScreen: z.string().max(60).default(''),
+  emphasis: z.array(z.string()).max(6).default([]),
+  level: z.number().int().min(1).max(4).default(1),
+});
+export type SocialJingleSegment = z.infer<typeof SocialJingleSegment>;
+
+export const SocialJingleSpec = z.object({
+  version: z.literal(1),
+  canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().int().positive().max(60).default(30) }),
+  palette: z.tuple([z.string(), z.string()]),
+  brand: SocialVideoBrand.optional(),
+  /** Testo dell'urlo: compare al posto del logo se il brand non ha un logo. */
+  shoutText: z.string().max(40),
+  hook: z.string().max(120),
+  segments: z.array(SocialJingleSegment).min(1).max(16),
+  /** Fine del parlato (ms): da qui parte la chiusura. */
+  speechEndMs: z.number().nonnegative(),
+  cta: z.object({ line: z.string().max(200).default(''), button: z.string().max(40).default(''), url: z.string().max(120).default('') }),
+  /** Firma «Creato con K.Coach» nella chiusura. */
+  madeWith: z.boolean().default(true),
+});
+export type SocialJingleSpec = z.infer<typeof SocialJingleSpec>;
+
+export const SOCIAL_JINGLE_TIMING = {
+  /** Il gancio resta a tutto schermo per questo tempo. */
+  hookMs: 1600,
+  /** Durata della chiusura con logo, pulsante e indirizzo. */
+  endMs: 3200,
+} as const;
+
+/** Durata del tormentone in frame: parlato più chiusura. */
+export function socialJingleTimeline(spec: SocialJingleSpec, fps: number): { speechEndFrame: number; totalFrames: number } {
+  const speechEndFrame = Math.max(1, Math.round((spec.speechEndMs / 1000) * fps));
+  return { speechEndFrame, totalFrames: speechEndFrame + Math.round((SOCIAL_JINGLE_TIMING.endMs / 1000) * fps) };
+}
+
+/**
  * I tempi parola per parola della voce non hanno la punteggiatura: se le parole del testo e quelle della voce sono
  * tante quante, si mostrano quelle del testo (con virgole e punti), così i sottotitoli vanno a capo sulle frasi.
  */

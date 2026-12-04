@@ -79,6 +79,41 @@ export function masterPrompt(s: SeriesBrief, post: { title: string; angle: strin
   };
 }
 
+/**
+ * Tormentone: problemi brevi di chi guarda, ognuno «risolto» dallo stesso urlo del brand, poi la risposta e l'urlo
+ * finale. L'urlo è scelto qui (nome del brand o del prodotto) e non lo inventa il modello.
+ */
+export function jinglePrompt(s: SeriesBrief, post: { title: string; angle: string }, context: string, opts: { shout: string }): { system: string; user: string } {
+  return {
+    system:
+      `Sei un autore di jingle e tormentoni pubblicitari per Reels, TikTok e Shorts, nello stile di un presentatore televisivo trascinante. ${languageDirective(s.language)}`,
+    user: [
+      brief(s),
+      `Uscita: ${post.title}`,
+      post.angle ? `Taglio: ${post.angle}` : '',
+      `Urlo del tormentone (è fisso, non cambiarlo): «${opts.shout}»`,
+      '',
+      `Scrivi un tormentone di 15-25 secondi in ${languageName(s.language)}. Struttura a botta e risposta: un problema concreto di chi guarda, poi l'urlo; un altro problema, l'urlo; e così via. Alla fine una risposta breve su cosa ottiene chi lo usa, e l'urlo finale.`,
+      '- "hook": la prima domanda-problema, massimo 7 parole. È anche il testo del primo problema.',
+      '- "problems": 3 problemi (al massimo 4), uno per battuta. Per ognuno:',
+      '  - "text": una domanda o esclamazione parlata, diretta (dai del tu), 4-10 parole, che finisce con «?!» o «!». Il primo è il gancio.',
+      '  - "onScreen": 2-4 parole MAIUSCOLE da mostrare in alto (la parola chiave del problema).',
+      '  - "emphasis": 1-2 parole prese ESATTAMENTE dal "text".',
+      '  - "visual": la scena del problema, concreta (persone, oggetti, luoghi), senza testo scritto.',
+      '- "payoff": 1-2 battute brevi dopo l\u2019ultimo problema: cosa fa per te, con ritmo («Carichi, generi, fatto!»). Stessi campi dei problemi, 4-14 parole ciascuna.',
+      '- "spoken": come la voce deve pronunciare l\u2019urlo, scritto come si legge in italiano (es. «K.Coach» → «Kei Coach»). Se si legge già bene, ripetilo uguale.',
+      '- "cta": invito finale breve (massimo 6 parole) mostrato nella chiusura, es. «Carichi. Clicchi. Fatto.».',
+      '- "ctaButton": testo del pulsante, massimo 4 parole con una freccia finale, es. «Provalo ora →».',
+      'NON ripetere l\u2019urlo dentro i testi: lo aggiunge il montaggio dopo ogni battuta. Niente introduzioni, niente spiegazioni lunghe.',
+      RULES_COMMON,
+      '',
+      context ? `Materiale di riferimento:\n${context}` : '',
+    ]
+      .filter((x) => x !== '')
+      .join('\n'),
+  };
+}
+
 export function copiesPrompt(s: SeriesBrief, post: { title: string }, master: SocialMaster, channels: SocialChannel[]): { system: string; user: string } {
   const rules = channels
     .map((c) => {
