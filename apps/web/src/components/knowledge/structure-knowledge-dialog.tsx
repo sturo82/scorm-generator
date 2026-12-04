@@ -85,7 +85,7 @@ export function StructureKnowledgeDialog({
             ))}
           </ul>
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="dialog-footer flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Annulla
           </Button>

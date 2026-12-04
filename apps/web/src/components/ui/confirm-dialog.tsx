@@ -29,7 +29,7 @@ export function ConfirmDialog({
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       <p className="text-sm text-muted-foreground">{message}</p>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="dialog-footer flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose} disabled={loading}>
           {cancelLabel}
         </Button>

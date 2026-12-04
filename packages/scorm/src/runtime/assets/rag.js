@@ -511,6 +511,28 @@
     return wrap;
   }
 
+  /**
+   * Testo con gli indirizzi web resi come link brevi (dominio + inizio del percorso): un URL lungo non allarga il
+   * riquadro e resta cliccabile.
+   */
+  function linkified(text) {
+    var frag = document.createDocumentFragment();
+    String(text || '').split(/(https?:\/\/[^\s)>\]]+)/g).forEach(function (p) {
+      if (!/^https?:\/\//.test(p)) { if (p) frag.appendChild(document.createTextNode(p)); return; }
+      var url = p.replace(/[.,;:!?]+$/, '');
+      var tail = p.slice(url.length);
+      var label = url;
+      try {
+        var u = new URL(url);
+        var path = u.pathname.length > 1 ? (u.pathname.length > 18 ? u.pathname.slice(0, 16) + '\u2026' : u.pathname) : '';
+        label = u.hostname.replace(/^www\./, '') + path;
+      } catch (e) { label = url.length > 32 ? url.slice(0, 30) + '\u2026' : url; }
+      var a = el('a', { class: 'rag-link', href: url, target: '_blank', rel: 'noreferrer', title: url }, [label]);
+      frag.appendChild(a);
+      if (tail) frag.appendChild(document.createTextNode(tail));
+    });
+    return frag;
+  }
   function sourceLabel(h) {
     if (h.ref && h.ref.kind === 'lesson') {
       return 'Trattato in: Modulo ' + h.ref.moduleIndex + ' › Lezione ' + h.ref.lessonIndex +
@@ -527,12 +549,18 @@
     var onJump = options && options.onJump; // (ref) => void, per il salto alla lezione
 
     var panel = el('div', { class: 'rag-panel', hidden: 'hidden', role: 'dialog', 'aria-label': 'Chiedi al corso' });
-    var head = el('div', { class: 'rag-head' }, [el('span', { class: 'rag-title' }, ['Chiedi al corso'])]);
+    var head = el('div', { class: 'rag-head' }, [
+      el('span', { class: 'rag-head-icon', 'aria-hidden': 'true' }, ['?']),
+      el('div', { class: 'rag-head-text' }, [
+        el('span', { class: 'rag-title' }, ['Chiedi al corso']),
+        el('span', { class: 'rag-subtitle' }, ['Risposte dai contenuti e dalle fonti del corso']),
+      ]),
+    ]);
     var closeBtn = el('button', { class: 'rag-close', type: 'button', 'aria-label': 'Chiudi' }, ['\u00d7']);
     head.appendChild(closeBtn);
     var form = el('form', { class: 'rag-form' });
     var input = el('input', { class: 'rag-input', type: 'text', placeholder: 'Fai una domanda sul corso…', 'aria-label': 'Domanda' });
-    var submit = el('button', { class: 'rag-submit', type: 'submit' }, ['Cerca']);
+    var submit = el('button', { class: 'rag-submit', type: 'submit', 'aria-label': 'Cerca' }, ['\u2192']);
     form.appendChild(input);
     form.appendChild(submit);
     var results = el('div', { class: 'rag-results' });
@@ -555,7 +583,9 @@
 
     function renderHit(h) {
       var card = el('div', { class: 'rag-result' });
-      card.appendChild(el('p', { class: 'rag-result-text' }, [h.snippet || clip(h.text, 360)]));
+      var textP = el('p', { class: 'rag-result-text' });
+      textP.appendChild(linkified(h.snippet || clip(h.text, 360)));
+      card.appendChild(textP);
       var srcText = sourceLabel(h);
       if (h.ref && h.ref.kind === 'lesson' && onJump) {
         var link = el('button', { class: 'rag-result-src rag-result-link', type: 'button' }, [srcText + ' →']);
@@ -613,7 +643,9 @@
           var meaningful = clean.replace(/[^a-zA-Z0-9\u00C0-\u024F]/g, '').length >= 10;
           if (meaningful && !isRefusal(clean)) {
             body.innerHTML = '';
-            body.appendChild(el('p', { class: 'rag-answer-text' }, [clean]));
+            var ansP = el('p', { class: 'rag-answer-text' });
+            ansP.appendChild(linkified(clean));
+            body.appendChild(ansP);
             body.appendChild(el('p', { class: 'rag-answer-disclaimer' }, [
               'Generata dall\u2019AI del browser dai passaggi qui sotto. Verifica sulle fonti.',
             ]));

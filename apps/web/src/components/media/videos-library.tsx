@@ -497,7 +497,7 @@ function ExternalVideoDialog({
           <Label htmlFor="ext-channel">Canale (facoltativo)</Label>
           <Input id="ext-channel" value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="Es. Canale aziendale" />
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="dialog-footer flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             <X className="size-4" /> Annulla
           </Button>

@@ -286,3 +286,24 @@
   color: hsl(var(--muted-foreground));
   pointer-events: none;
 }
+
+/* Pulsanti d'azione dei modali: sempre visibili in fondo, anche con contenuti lunghi e su mobile. */
+.dialog-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin-top: 1.25rem;
+  padding-top: 0.875rem;
+  padding-bottom: 0.125rem;
+  background: hsl(var(--card));
+  border-top: 1px solid hsl(var(--border));
+  box-shadow: 0 -10px 16px -14px rgb(0 0 0 / 0.25);
+}
+@media (max-width: 640px) {
+  .dialog-footer {
+    flex-wrap: wrap;
+  }
+  .dialog-footer > * {
+    flex: 1 1 auto;
+  }
+}

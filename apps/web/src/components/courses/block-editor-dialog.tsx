@@ -196,7 +196,7 @@ export function BlockEditorDialog({
         </div>
       </div>
 
-      <div className="mt-4 flex justify-end gap-2 border-t pt-4">
+      <div className="dialog-footer flex justify-end gap-2">
         <Button variant="ghost" onClick={() => void requestClose()} disabled={saving}>
           Annulla
         </Button>

@@ -203,7 +203,7 @@ export function NewEpisodeDialog({
           </p>
         )}
       </div>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <div className="dialog-footer flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onClose} disabled={busy}>
           Annulla
         </Button>

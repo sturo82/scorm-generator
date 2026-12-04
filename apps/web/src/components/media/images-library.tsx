@@ -337,7 +337,7 @@ function EditImageDialog({ image, onClose }: { image: ImageAssetView; onClose: (
           <Input id="img-alt" value={alt} onChange={(e) => setAlt(e.target.value)} maxLength={400} placeholder="Cosa mostra, in una frase (per chi non vede l’immagine)" />
           <p className="text-xs text-muted-foreground">Si usa come descrizione quando inserisci l’immagine in un blocco che non ne ha già una.</p>
         </div>
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="dialog-footer flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Annulla
           </Button>

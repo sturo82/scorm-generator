@@ -26,7 +26,7 @@ export function InsufficientCreditsDialog() {
             La tua azienda non ha un wallet attivo, quindi non puoi generare con i suoi crediti. Puoi usare il tuo
             wallet personale oppure chiedere al titolare di attivare il wallet aziendale.
           </p>
-          <div className="flex justify-end gap-2">
+          <div className="dialog-footer flex justify-end gap-2">
             <Button variant="outline" onClick={() => setDetail(null)}>
               Chiudi
             </Button>
@@ -64,7 +64,7 @@ export function InsufficientCreditsDialog() {
             )}
           </div>
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="dialog-footer flex justify-end gap-2">
           <Button variant="outline" onClick={() => setDetail(null)}>
             Chiudi
           </Button>

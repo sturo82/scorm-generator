@@ -163,7 +163,7 @@ export function TranscriptEditorDialog({
         </div>
       </div>
 
-      <div className="mt-4 flex justify-end gap-2 border-t pt-3">
+      <div className="dialog-footer flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
           <X className="size-4" /> Annulla
         </Button>

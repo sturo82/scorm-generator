@@ -35,7 +35,7 @@ export function Dialog({
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 animate-fade-in" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SIZE[size]} rounded-xl border bg-card p-6 shadow-float focus:outline-none`}
+          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SIZE[size]} rounded-xl border bg-card p-4 shadow-float sm:p-6 focus:outline-none`}
         >
           <div className="mb-4 flex shrink-0 items-center justify-between gap-2">
             <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
@@ -45,7 +45,7 @@ export function Dialog({
               </Button>
             </DialogPrimitive.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">{children}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

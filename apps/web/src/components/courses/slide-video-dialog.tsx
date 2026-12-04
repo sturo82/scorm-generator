@@ -1244,7 +1244,7 @@ const avatars = useVideoAvatars(courseId, !started, { source });
               slide, regia, riepiloghi e quiz restano invariati; al termine rimonta i video dal passo 3 per applicarlo.
             </p>
           )}
-          <div className="flex justify-end gap-2">
+          <div className="dialog-footer flex justify-end gap-2">
             {changing && (
               <Button variant="ghost" onClick={() => setChanging(false)}>
                 Annulla

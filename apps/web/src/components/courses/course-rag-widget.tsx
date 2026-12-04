@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { MessageCircleQuestion, X, Search, Sparkles, BookOpen, Loader2 } from 'lucide-react';
+import { MessageCircleQuestion, X, Search, Sparkles, BookOpen, Loader2, Send } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { buildSemanticIndex, tokenize, normalize, type SemanticIndex } from '@scorm/scorm/semantic-index';
 import { useRagChunks, useRagEmbeddings } from '@/lib/api/hooks';
@@ -484,6 +484,19 @@ export function CourseRagWidget({
   // calcola gli embeddings, può durare qualche minuto) e non sono ancora
   // disponibili. Serve a mostrare un indicatore invece di lasciare l'utente nel
   // dubbio che la chat non funzioni (intanto il lessicale è già utilizzabile).
+  // Domande d'esempio dai titoli delle sezioni del corso: fanno capire subito cosa si può chiedere.
+  const suggestions = React.useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const c of chunks) {
+      const t = (c.section ?? '').replace(/\s+/g, ' ').trim();
+      if (t.length < 6 || t.length > 70 || seen.has(t.toLowerCase())) continue;
+      seen.add(t.toLowerCase());
+      out.push(`Cosa dice il corso su «${t}»?`);
+      if (out.length >= 3) break;
+    }
+    return out;
+  }, [chunks]);
   const neuralPreparing = (embQuery.isLoading || embQuery.isFetching) && !neural;
   const [query, setQuery] = React.useState('');
   const [results, setResults] = React.useState<Hit[] | null>(null);
@@ -604,31 +617,49 @@ export function CourseRagWidget({
         <div
           role="dialog"
           aria-label="Chiedi al corso"
-          className={`brand-chat-scope fixed right-5 z-40 flex ${controlled ? 'top-20' : 'bottom-5'} max-h-[min(560px,calc(100vh-6rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-float`}
+          className={`brand-chat-scope fixed right-5 z-40 flex ${controlled ? 'top-20' : 'bottom-5'} max-h-[min(620px,calc(100dvh-6rem))] w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-float ring-1 ring-black/5 max-sm:right-3`}
         >
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <span className="font-bold">Chiedi al corso</span>
-            <button type="button" aria-label="Chiudi" onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground">
+          <div className="flex items-center gap-3 border-b bg-gradient-to-br from-primary/10 via-card to-card px-4 py-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+              <MessageCircleQuestion className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold leading-tight">Chiedi al corso</p>
+              <p className="truncate text-xs text-muted-foreground">Risposte dai contenuti e dalle fonti del corso</p>
+            </div>
+            <button type="button" aria-label="Chiudi" onClick={() => setOpen(false)} className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
               <X className="size-4" />
             </button>
           </div>
-          <form onSubmit={onSubmit} className="flex gap-2 px-4 py-3">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <form onSubmit={onSubmit} className="px-4 py-3">
+            <div className="flex items-center gap-1 rounded-xl border bg-background p-1 pl-3 shadow-sm transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30">
+              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <input
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Fai una domanda sul corso…"
                 aria-label="Domanda"
-                className="w-full rounded-lg border bg-background py-2 pl-8 pr-2 text-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground"
               />
+              <button type="submit" disabled={!query.trim()} aria-label="Cerca" className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-opacity disabled:opacity-40">
+                <Send className="size-4" />
+              </button>
             </div>
-            <button type="submit" className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">
-              Cerca
-            </button>
           </form>
-          <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-2">
+          <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 pb-3 [overflow-wrap:anywhere]">
+            {results === null && !searching && !answering && suggestions.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Per esempio</p>
+                <div className="flex flex-col gap-1.5">
+                  {suggestions.map((sug) => (
+                    <button key={sug} type="button" onClick={() => setQuery(sug)} className="rounded-lg border bg-background px-3 py-2 text-left text-sm transition-colors hover:border-primary/40 hover:bg-primary/5">
+                      {sug}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {/* Avviso AI locale non pronta: la ricerca funziona comunque, ma la
                 SINTESI della risposta richiede l'AI on-device del browser. Qui
                 spieghiamo come attivarla (Chrome) per prestazioni migliori. */}
@@ -734,7 +765,7 @@ export function CourseRagWidget({
                     )
                   ) : (
                     <>
-                      <p className="text-sm leading-relaxed">{answer}</p>
+                      <p className="text-sm leading-relaxed"><Linkified text={answer ?? ''} /></p>
                       <p className="mt-2 text-xs italic text-muted-foreground">
                         Generata dall’AI del browser dai passaggi qui sotto. Verifica sulle fonti.
                       </p>
@@ -757,18 +788,23 @@ export function CourseRagWidget({
                   </span>
                 </div>
                 {results.map((h, i) => (
-                  <div key={i} className="rounded-xl border bg-background p-3">
-                    <p className="mb-1.5 text-sm leading-relaxed">{h.snippet}</p>
+                  <div key={i} className="relative overflow-hidden rounded-xl border bg-background p-3 pl-4">
+                    <span className="absolute inset-y-0 left-0 w-1 bg-primary/60" aria-hidden />
+                    <p className="mb-2 text-sm leading-relaxed">
+                      <Linkified text={h.snippet} />
+                    </p>
                     {h.ref && h.ref.kind === 'lesson' && onJump ? (
                       <button
                         type="button"
                         onClick={() => { setOpen(false); onJump(h.ref!); }}
-                        className="m-0 inline-flex items-center gap-1 text-left text-xs font-semibold text-primary hover:underline"
+                        className="m-0 inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-left text-xs font-semibold text-primary hover:bg-primary/15"
                       >
-                        {sourceLabel(h)} →
+                        <BookOpen className="size-3 shrink-0" aria-hidden /> <span className="truncate">{sourceLabel(h)}</span> →
                       </button>
                     ) : (
-                      <p className="m-0 text-xs font-medium text-muted-foreground">{sourceLabel(h)}</p>
+                      <p className="m-0 flex max-w-full items-center gap-1 text-xs font-medium text-muted-foreground">
+                        <BookOpen className="size-3 shrink-0" aria-hidden /> <span className="truncate" title={sourceLabel(h)}>{sourceLabel(h)}</span>
+                      </p>
                     )}
                   </div>
                 ))}
@@ -809,5 +845,38 @@ function TypingDots() {
       <span className="size-1.5 rounded-full bg-primary animate-typing-dot [animation-delay:0.18s]" />
       <span className="size-1.5 rounded-full bg-primary animate-typing-dot [animation-delay:0.36s]" />
     </span>
+  );
+}
+
+/**
+ * Testo con gli indirizzi web resi come link brevi (dominio e un pezzo di percorso): un URL lungo non allarga più
+ * il riquadro e resta cliccabile.
+ */
+function Linkified({ text }: { text: string }) {
+  const parts = String(text || '').split(/(https?:\/\/[^\s)>\]]+)/g);
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (!/^https?:\/\//.test(p)) return <React.Fragment key={i}>{p}</React.Fragment>;
+        const url = p.replace(/[.,;:!?]+$/, '');
+        const tail = p.slice(url.length);
+        let label = url;
+        try {
+          const u = new URL(url);
+          const path = u.pathname.length > 1 ? (u.pathname.length > 18 ? `${u.pathname.slice(0, 16)}…` : u.pathname) : '';
+          label = `${u.hostname.replace(/^www\./, '')}${path}`;
+        } catch {
+          label = url.length > 32 ? `${url.slice(0, 30)}…` : url;
+        }
+        return (
+          <React.Fragment key={i}>
+            <a href={url} target="_blank" rel="noreferrer" title={url} className="break-all font-medium text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary">
+              {label}
+            </a>
+            {tail}
+          </React.Fragment>
+        );
+      })}
+    </>
   );
 }

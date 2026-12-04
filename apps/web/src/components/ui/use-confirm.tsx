@@ -31,7 +31,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       {children}
       <Dialog open={Boolean(state)} onClose={() => close(false)} title={o?.title ?? ''}>
         <div className="text-sm text-muted-foreground">{o?.message}</div>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="dialog-footer flex justify-end gap-2">
           <Button variant="ghost" onClick={() => close(false)}>
             {o?.cancelLabel ?? 'Annulla'}
           </Button>

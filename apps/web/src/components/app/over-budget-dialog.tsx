@@ -38,7 +38,7 @@ export function OverBudgetDialog() {
               </p>
             </div>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="dialog-footer flex justify-end gap-2">
             <Button variant="outline" onClick={() => answer(false)}>
               Annulla
             </Button>
