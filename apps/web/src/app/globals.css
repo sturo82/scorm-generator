@@ -307,3 +307,31 @@
     flex: 1 1 auto;
   }
 }
+
+/* ── Home per chi non ha fatto l'accesso ─────────────────────────────── */
+.landing-grid {
+  background-image:
+    linear-gradient(to right, hsl(0 0% 100% / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(0 0% 100% / 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 20%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 20%, #000 40%, transparent 100%);
+}
+.landing-aurora {
+  background:
+    radial-gradient(ellipse 55% 70% at 50% 0%, hsl(var(--platform-accent) / 0.30), transparent 70%),
+    radial-gradient(ellipse 30% 50% at 85% 10%, hsl(190 80% 45% / 0.18), transparent 70%),
+    radial-gradient(ellipse 30% 50% at 15% 15%, hsl(var(--brand-accent) / 0.14), transparent 70%);
+}
+.landing-glow {
+  background: radial-gradient(ellipse at 50% 30%, hsl(var(--platform-accent) / 0.35), transparent 65%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-aurora {
+    animation: landing-breathe 10s ease-in-out infinite alternate;
+  }
+}
+@keyframes landing-breathe {
+  from { opacity: 0.75; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(14px); }
+}
