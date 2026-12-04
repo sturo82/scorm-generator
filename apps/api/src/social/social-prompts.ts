@@ -44,7 +44,7 @@ export function ideasPrompt(s: SeriesBrief, opts: { count: number; existing: str
   };
 }
 
-export function masterPrompt(s: SeriesBrief, post: { title: string; angle: string }, context: string): { system: string; user: string } {
+export function masterPrompt(s: SeriesBrief, post: { title: string; angle: string }, context: string, opts: { stockVideo?: boolean } = {}): { system: string; user: string } {
   return {
     system:
       `Sei un autore di short video virali per Reels, TikTok, Shorts e LinkedIn: scrivi per chi scorre col pollice, non per chi segue una lezione. ${languageDirective(s.language)}`,
@@ -62,8 +62,12 @@ export function masterPrompt(s: SeriesBrief, post: { title: string; angle: strin
       '  - "onScreen": la frase forte a schermo, 2-5 parole MAIUSCOLE che aggiungono qualcosa al parlato (un numero, un contrasto, «STOP», la parola chiave); può essere vuota in al massimo due battute.',
       '  - "emphasis": 1-2 parole prese ESATTAMENTE dal "text", quelle da colorare nei sottotitoli.',
       '  - "visual": cosa si vede, in una frase concreta (persone, azioni, luoghi), senza testo scritto nell\u2019immagine.',
-      '  - "media": "stock" se la scena si può filmare nella realtà (persone al lavoro, mani, ufficio, città, oggetti), "illustration" se è un concetto astratto.',
-      '  - "stockQuery": per le battute "stock", 2-5 parole in INGLESE per cercare lo spezzone video (es. "frustrated employee laptop"); altrimenti vuoto.',
+      ...(opts.stockVideo
+        ? [
+            '  - "media": "stock" se la scena si può filmare nella realtà (persone al lavoro, mani, ufficio, città, oggetti), "illustration" se è un concetto astratto.',
+            '  - "stockQuery": per le battute "stock", 2-5 parole in INGLESE per cercare lo spezzone video (es. "frustrated employee laptop"); altrimenti vuoto.',
+          ]
+        : ['  - "media": sempre "illustration"; "stockQuery": vuoto.']),
       '- "cta": l\u2019invito finale, massimo 10 parole, detto nell\u2019ultima battuta (es. «Salvalo per il prossimo onboarding»).',
       'In tutto 55-100 parole parlate. Ritmo serrato: frasi corte, verbi forti, zero riempitivi.',
       RULES_COMMON,

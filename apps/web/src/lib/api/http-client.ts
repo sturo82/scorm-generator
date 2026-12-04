@@ -927,6 +927,9 @@ export class HttpApiClient implements ApiClient {
     return this.request<SlideImportView>(`/courses/${courseId}/slides/imports/${importId}/chapters`, { method: 'PUT', body: JSON.stringify({ chapters }) });
   }
   // --- Social ----------------------------------------------------------------
+  getSocialCapabilities() {
+    return this.request<{ stockVideo: boolean }>('/social/capabilities');
+  }
   listSocialVoices(language: string) {
     return this.request<SocialVoiceOption[]>(`/social/voices?language=${encodeURIComponent(language)}`);
   }

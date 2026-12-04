@@ -61,6 +61,12 @@ export class SocialController {
     return this.publish.test(ctx);
   }
 
+  /** Cosa è disponibile su questa installazione (es. spezzoni video reali). */
+  @Get('capabilities')
+  capabilities() {
+    return { stockVideo: this.social.stockVideoEnabled() };
+  }
+
   /** Voci per i video, con l'ascolto di prova. */
   @Get('voices')
   listVoices(@Query('language') language?: string) {

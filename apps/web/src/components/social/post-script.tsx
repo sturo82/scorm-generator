@@ -8,7 +8,7 @@ import { CreditCost } from '@/components/ui/credit-cost';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useConfirm } from '@/components/ui/use-confirm';
-import { useSocialPostActions } from '@/lib/api/hooks';
+import { useSocialCapabilities, useSocialPostActions } from '@/lib/api/hooks';
 import { errText } from '@/components/podcasts/podcast-labels';
 import { useToast } from '@/components/ui/toast';
 
@@ -24,6 +24,7 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
   const toast = useToast();
   const confirm = useConfirm();
   const act = useSocialPostActions(post.id);
+  const stockVideo = useSocialCapabilities().data?.stockVideo === true;
   const serverKey = JSON.stringify(post.master);
   const [draft, setDraft] = React.useState<SocialMaster | null>(post.master);
   const [title, setTitle] = React.useState(post.title);
@@ -133,7 +134,7 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
                         <p className="text-xs text-muted-foreground">Senza testi scritti: i sottotitoli li aggiunge il video.</p>
                       </div>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <div className={stockVideo ? "grid gap-3 md:grid-cols-3" : "grid gap-3 md:grid-cols-2"}>
                       <div className="space-y-1.5">
                         <Label htmlFor={`sc-o-${i}`}>Frase a schermo</Label>
                         <Input id={`sc-o-${i}`} maxLength={60} value={s.onScreen} placeholder="es. ZERO URGENZA" onChange={(e) => setScene(i, { onScreen: e.target.value.toUpperCase() })} disabled={busy} />
@@ -150,7 +151,7 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
                         />
                         <p className="text-xs text-muted-foreground">Separate da virgola, prese dal parlato.</p>
                       </div>
-                      <div className="space-y-1.5">
+                      {stockVideo && <div className="space-y-1.5">
                         <Label htmlFor={`sc-m-${i}`}>Immagine</Label>
                         <Select id={`sc-m-${i}`} value={s.media} onChange={(e) => setScene(i, { media: e.target.value as 'stock' | 'illustration' })} disabled={busy}>
                           <option value="illustration">Illustrazione AI</option>
@@ -159,7 +160,7 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
                         {s.media === 'stock' && (
                           <Input aria-label={`Ricerca dello spezzone della scena ${i + 1} (in inglese)`} maxLength={80} value={s.stockQuery} placeholder="ricerca in inglese, es. team meeting" onChange={(e) => setScene(i, { stockQuery: e.target.value })} disabled={busy} />
                         )}
-                      </div>
+                      </div>}
                     </div>
                   </CardContent>
                 </Card>

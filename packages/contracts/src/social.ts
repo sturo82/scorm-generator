@@ -226,6 +226,12 @@ export const SocialSeriesView = z.object({
   voice: SocialVoice.nullable(),
   postCount: z.number().int(),
   approvedCount: z.number().int(),
+  /** Uscite già inviate o pubblicate su almeno un canale. */
+  publishedCount: z.number().int().default(0),
+  /** Anteprime per la card: fino a tre immagini delle uscite più recenti. */
+  previewUrls: z.array(z.string()).default([]),
+  /** Ultima modifica a un'uscita. */
+  lastPostAt: z.string().nullable().default(null),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

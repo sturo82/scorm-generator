@@ -2,7 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lightbulb, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Clapperboard, Lightbulb, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { SOCIAL_CHANNELS, type CreateSocialSeries, type SocialIdea } from '@scorm/contracts';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -148,26 +148,49 @@ export function SeriesDetail() {
       <section aria-label="Uscite" className="space-y-2">
         <h2 className="font-semibold">Uscite ({list.length})</h2>
         {posts.isLoading ? (
-          <Skeleton className="h-24" />
+          <Skeleton className="h-64" />
         ) : list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nessuna uscita: creane una qui sopra o parti da un&apos;idea.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {list.map((p) => {
               const st = POST_STATUS[p.status];
               const vs = videosSummary(p);
+              const cover = Object.values(p.covers).find((c) => c?.url)?.url ?? null;
+              const seconds = Object.values(p.videos).find((v) => v.durationSec)?.durationSec ?? null;
+              const published = Object.values(p.deliveries).filter((d) => d.status === 'published' || d.status === 'sent').length;
               return (
                 <li key={p.id}>
-                  <Link href={`/social/uscita?id=${p.id}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <Card className="transition-shadow hover:shadow-elevate">
-                      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{p.title}</p>
-                          {p.work !== 'idle' && <p className="text-xs text-amber-700 dark:text-amber-300">{WORK_LABEL[p.work]}</p>}
+                  <Link href={`/social/uscita?id=${p.id}`} className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Card className="flex h-full flex-col overflow-hidden transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevate">
+                      <div className="relative aspect-[4/5] overflow-hidden bg-gradient-to-br from-primary/20 via-accent/50 to-primary/5">
+                        {cover ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico (no next/image)
+                          <img src={cover} alt={`Copertina: ${p.title}`} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        ) : (
+                          <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+                            <Clapperboard className="size-6 text-primary/40" aria-hidden />
+                            <span className="text-xs text-muted-foreground">{p.master ? 'Video da generare' : 'Copione da scrivere'}</span>
+                          </div>
+                        )}
+                        <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+                          <Badge variant={st.variant} className="shadow-sm">{st.label}</Badge>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <Badge variant={st.variant}>{st.label}</Badge>
+                        {seconds !== null && (
+                          <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">{Math.round(seconds)} s</span>
+                        )}
+                        {p.work !== 'idle' && (
+                          <div className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-amber-500/90 px-2 py-1 text-[11px] font-medium text-amber-950">
+                            <Loader2 className="size-3 animate-spin" aria-hidden /> {WORK_LABEL[p.work]}
+                          </div>
+                        )}
+                      </div>
+                      <CardContent className="flex flex-1 flex-col gap-1.5 p-3">
+                        <p className="line-clamp-2 text-sm font-semibold leading-snug">{p.title}</p>
+                        {p.angle && <p className="line-clamp-2 text-xs text-muted-foreground">{p.angle}</p>}
+                        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
                           <Badge variant={vs.variant}>{vs.label}</Badge>
+                          {published > 0 && <Badge variant="success">Pubblicata su {published}</Badge>}
                         </div>
                       </CardContent>
                     </Card>

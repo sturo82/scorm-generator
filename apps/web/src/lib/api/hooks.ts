@@ -1634,6 +1634,9 @@ export function useMovePodcast() {
 }
 
 // --- Social ------------------------------------------------------------------
+export function useSocialCapabilities() {
+  return useQuery({ queryKey: ['social', 'capabilities'], queryFn: () => api.getSocialCapabilities(), staleTime: 30 * 60_000 });
+}
 export function useSocialVoices(language: string) {
   return useQuery({ queryKey: ['social', 'voices', language], queryFn: () => api.listSocialVoices(language), staleTime: 10 * 60_000 });
 }

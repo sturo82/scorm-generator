@@ -23,6 +23,8 @@ import {
   type UpdateSocialSeries,
 } from '@scorm/contracts';
 import type { AuthContext } from '../auth/auth-context.js';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../config/configuration.js';
 import { BillingService } from '../billing/billing.service.js';
 import { generateJson } from '../common/llm-json.js';
 import { formatContext } from '../generation/prompts.js';
@@ -85,6 +87,7 @@ export class SocialService {
     private readonly billing: BillingService,
     private readonly meter: UsageMeterService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
   // --- Filoni ---------------------------------------------------------------
@@ -256,7 +259,7 @@ export class SocialService {
     return this.withWork(post, 'writing', async () => {
       const master = await this.billing.run(tenantId, `kscorm:social-master:${id}:${randomUUID()}`, [{ feature: 'text_standard', units: 1 }], async () => {
         const context = await this.contextOf(tenantId, series, `${post.title}. ${post.angle}`);
-        const { system, user } = masterPrompt(this.briefOf(series), post, context);
+        const { system, user } = masterPrompt(this.briefOf(series), post, context, { stockVideo: this.stockVideoEnabled() });
         const raw = await this.callLlm(tenantId, 'social_master', system, user, MASTER_SCHEMA, 2500, 0.7);
         const out = MasterOut.parse(JSON.parse(raw));
         const parsed = SocialMaster.safeParse({
@@ -272,8 +275,8 @@ export class SocialService {
               visual: s.visual.trim().slice(0, 400),
               onScreen: s.onScreen.trim().slice(0, 60),
               emphasis: s.emphasis.map((e) => e.trim()).filter((e) => e && e.toLowerCase().split(/\s+/).every((w) => said.has(w.replace(/[^\p{L}\p{N}]+/gu, '')))).slice(0, 4),
-              media: s.media,
-              stockQuery: s.media === 'stock' ? s.stockQuery.trim().slice(0, 80) : '',
+              media: this.stockVideoEnabled() ? s.media : ('illustration' as const),
+              stockQuery: this.stockVideoEnabled() && s.media === 'stock' ? s.stockQuery.trim().slice(0, 80) : '',
             };
           }),
         });
@@ -324,6 +327,11 @@ export class SocialService {
         },
       });
     }).then((row) => this.postView(row, series));
+  }
+
+  /** Spezzoni video reali disponibili (serve la chiave Pexels): altrimenti tutte le battute usano illustrazioni. */
+  stockVideoEnabled(): boolean {
+    return Boolean(this.config.get('stock', { infer: true }).pexelsApiKey);
   }
 
   // --- Interni condivisi ----------------------------------------------------
@@ -440,11 +448,23 @@ export class SocialService {
   }
 
   private async seriesView(r: SeriesRow): Promise<SocialSeriesView> {
-    const [count, approved, course] = await Promise.all([
-      this.prisma.socialPost.count({ where: { seriesId: r.id } }),
-      this.prisma.socialPost.count({ where: { seriesId: r.id, status: 'APPROVED' } }),
+    const [posts, course] = await Promise.all([
+      this.prisma.socialPost.findMany({
+        where: { seriesId: r.id },
+        orderBy: { updatedAt: 'desc' },
+        select: { status: true, deliveries: true, illustrations: true, updatedAt: true },
+      }),
       r.sourceCourseId ? this.prisma.course.findFirst({ where: { id: r.sourceCourseId, tenantId: r.tenantId }, select: { title: true } }) : null,
     ]);
+    // Anteprime della card: un'immagine per uscita (la prima illustrazione), dalle più recenti.
+    const previewKeys: string[] = [];
+    for (const p of posts) {
+      const key = Object.values((p.illustrations ?? {}) as Record<string, string>).find((k) => typeof k === 'string' && !k.endsWith('.mp4'));
+      if (key) previewKeys.push(key);
+      if (previewKeys.length >= 3) break;
+    }
+    const previewUrls = (await Promise.all(previewKeys.map((k) => this.sign(k)))).filter((u): u is string => Boolean(u));
+    const published = posts.filter((p) => Object.values((p.deliveries ?? {}) as Record<string, { status?: string }>).some((d) => d?.status === 'published' || d?.status === 'sent')).length;
     return {
       id: r.id,
       title: r.title,
@@ -458,8 +478,11 @@ export class SocialService {
       knowledgeDocIds: z.array(z.string()).catch([]).parse(r.knowledgeDocIds),
       brandId: r.brandId,
       voice: SocialVoice.nullable().catch(null).parse(r.voice ?? null),
-      postCount: count,
-      approvedCount: approved,
+      postCount: posts.length,
+      approvedCount: posts.filter((p) => p.status === 'APPROVED').length,
+      publishedCount: published,
+      previewUrls,
+      lastPostAt: posts[0]?.updatedAt.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     };

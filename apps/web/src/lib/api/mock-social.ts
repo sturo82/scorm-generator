@@ -30,7 +30,7 @@ function sampleCopy(c: SocialChannel): SocialCopy {
 
 export function createMockSocial() {
   const series: SocialSeriesView[] = [
-    { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, voice: null, postCount: 1, approvedCount: 0, createdAt: now(), updatedAt: now() },
+    { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, voice: null, postCount: 1, approvedCount: 0, publishedCount: 0, previewUrls: [], lastPostAt: null, createdAt: now(), updatedAt: now() },
   ];
   const posts: SocialPostView[] = [];
   let webhook: SocialWebhookView = { url: null, active: true, secretHint: null, lastStatus: null, lastAt: null };
@@ -67,6 +67,9 @@ export function createMockSocial() {
   };
 
   return {
+    async getSocialCapabilities() {
+      return { stockVideo: false };
+    },
     async listSocialVoices() {
       return [
         { provider: 'heygen' as const, id: 'oscar', name: 'Oscar engaging (ita)', gender: 'male' as const, previewUrl: null, mine: true, accent: false },
@@ -76,8 +79,8 @@ export function createMockSocial() {
     },
     async listSocialSeries() { await wait(150); series.forEach((s) => { s.postCount = posts.filter((x) => x.seriesId === s.id).length; }); return structuredClone(series); },
     async getSocialSeries(id: string) { const s = series.find((x) => x.id === id); if (!s) throw new Error('Filone non trovato'); return structuredClone(s); },
-    async createSocialSeries(input: Omit<SocialSeriesView, 'id' | 'postCount' | 'approvedCount' | 'createdAt' | 'updatedAt' | 'sourceCourseTitle' | 'voice'> & { sourceCourseId?: string | null; brandId?: string | null; voice?: SocialSeriesView['voice'] }) {
-      const s: SocialSeriesView = { ...input, sourceCourseId: input.sourceCourseId ?? null, sourceCourseTitle: null, brandId: input.brandId ?? null, voice: input.voice ?? null, id: uid('ser'), postCount: 0, approvedCount: 0, createdAt: now(), updatedAt: now() };
+    async createSocialSeries(input: Omit<SocialSeriesView, 'id' | 'postCount' | 'approvedCount' | 'publishedCount' | 'previewUrls' | 'lastPostAt' | 'createdAt' | 'updatedAt' | 'sourceCourseTitle' | 'voice'> & { sourceCourseId?: string | null; brandId?: string | null; voice?: SocialSeriesView['voice'] }) {
+      const s: SocialSeriesView = { ...input, sourceCourseId: input.sourceCourseId ?? null, sourceCourseTitle: null, brandId: input.brandId ?? null, voice: input.voice ?? null, id: uid('ser'), postCount: 0, approvedCount: 0, publishedCount: 0, previewUrls: [], lastPostAt: null, createdAt: now(), updatedAt: now() };
       series.unshift(s);
       return structuredClone(s);
     },
