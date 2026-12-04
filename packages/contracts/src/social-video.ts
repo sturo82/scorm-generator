@@ -30,6 +30,22 @@ export const SocialVideoBeat = z.object({
 });
 export type SocialVideoBeat = z.infer<typeof SocialVideoBeat>;
 
+export const SocialVideoBrand = z.object({
+  name: z.string().max(80),
+  /** Colore del testo sopra il colore principale (scheda iniziale e chiusura). */
+  onPrimary: z.string().default('#ffffff'),
+  /** Colore del testo sopra il colore d'accento (frase a schermo, parola detta). */
+  onAccent: z.string().default('#111111'),
+  /** Logo adatto al colore principale (scheda iniziale e chiusura). */
+  logoSrc: z.string().optional(),
+  /** Il logo non si legge sul colore principale: va su una targhetta bianca. */
+  logoPlate: z.boolean().default(false),
+  /** Logo adatto a stare sopra le immagini del video. */
+  watermarkSrc: z.string().optional(),
+  watermarkPlate: z.boolean().default(false),
+});
+export type SocialVideoBrand = z.infer<typeof SocialVideoBrand>;
+
 export const SocialVideoSpec = z.object({
   version: z.literal(1),
   canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().int().positive().max(60).default(30) }),
@@ -40,8 +56,12 @@ export const SocialVideoSpec = z.object({
   beats: z.array(SocialVideoBeat).min(1).max(12),
   /** Chiusura: invito all'azione e riga piccola sopra (es. il nome del filone o del brand). */
   cta: z.object({ text: z.string().max(120), kicker: z.string().max(60).default('') }).optional(),
-  /** Logo da mostrare nella chiusura (data URL o URL firmato). */
-  logoSrc: z.string().optional(),
+  /** Identità del brand: colori del testo e logo (URL firmati). Senza brand il video usa i colori di base. */
+  brand: SocialVideoBrand.optional(),
+  /** Scheda iniziale di brand (colore e logo) prima del gancio: sposta tutto il video di `introMs`. */
+  intro: z.boolean().default(false),
+  /** Logo piccolo in alto a sinistra durante il video (non nella scheda iniziale e nella chiusura, che hanno già il logo grande). */
+  watermark: z.boolean().default(false),
   /** Video del presentatore (avatar): se c'è, la sua voce è l'audio del video. */
   presenterSrc: z.string().optional(),
 });
@@ -51,6 +71,8 @@ export type SocialVideoSpec = z.infer<typeof SocialVideoSpec>;
 export const SOCIAL_VIDEO_TIMING = {
   /** Il gancio resta a tutto schermo per questo tempo. */
   hookMs: 1600,
+  /** Scheda iniziale di brand (solo se attiva). */
+  introMs: 1000,
   /** Pausa dopo l'ultima parola prima della chiusura. */
   tailMs: 350,
   /** Durata della chiusura con l'invito all'azione. */
@@ -66,8 +88,9 @@ export interface SocialBeatBounds {
  * Inizio e fine (in frame) di ogni battuta e durata totale. Una battuta comincia quando la voce ne dice la prima
  * parola (la prima battuta da 0) e finisce dove comincia la successiva: lo stacco cade sempre sul parlato.
  */
-export function socialVideoTimeline(spec: SocialVideoSpec, words: WordMark[], fps: number): { beats: SocialBeatBounds[]; speechEndFrame: number; totalFrames: number } {
+export function socialVideoTimeline(spec: SocialVideoSpec, words: WordMark[], fps: number): { beats: SocialBeatBounds[]; speechEndFrame: number; totalFrames: number; introFrames: number } {
   const msToFrame = (ms: number): number => Math.max(0, Math.round((ms / 1000) * fps));
+  const introFrames = spec.intro ? msToFrame(SOCIAL_VIDEO_TIMING.introMs) : 0;
   const lastWordEnd = words.length ? words[words.length - 1]!.endMs : 1000;
   const speechEndFrame = msToFrame(lastWordEnd + SOCIAL_VIDEO_TIMING.tailMs);
   const starts = spec.beats.map((b, i) => {
@@ -78,8 +101,9 @@ export function socialVideoTimeline(spec: SocialVideoSpec, words: WordMark[], fp
   // Inizi crescenti (difesa contro tempi strani): ogni battuta dura almeno mezzo secondo.
   for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i]!, starts[i - 1]! + Math.round(fps / 2));
   const beats = starts.map((s, i) => ({ startFrame: s, endFrame: i < starts.length - 1 ? starts[i + 1]! : Math.max(s + 1, speechEndFrame) }));
-  const totalFrames = Math.max(beats[beats.length - 1]!.endFrame, speechEndFrame) + (spec.cta ? msToFrame(SOCIAL_VIDEO_TIMING.ctaMs) : 0);
-  return { beats, speechEndFrame: Math.max(speechEndFrame, beats[beats.length - 1]!.endFrame), totalFrames };
+  const totalFrames = introFrames + Math.max(beats[beats.length - 1]!.endFrame, speechEndFrame) + (spec.cta ? msToFrame(SOCIAL_VIDEO_TIMING.ctaMs) : 0);
+  // Gli istanti delle battute e della voce sono relativi all'inizio del parlato; la scheda iniziale li sposta in avanti di `introFrames`.
+  return { beats, speechEndFrame: Math.max(speechEndFrame, beats[beats.length - 1]!.endFrame), totalFrames, introFrames };
 }
 
 /**

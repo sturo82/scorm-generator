@@ -20,45 +20,124 @@ const norm = (w: string): string => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, 
  * a 1-3 parole con le parole chiave colorate, frase forte a schermo, barra di avanzamento e chiusura con invito.
  */
 export const SocialVideo: React.FC<{ spec: SocialVideoSpec; audioSrc?: string; words: WordMark[] }> = ({ spec, audioSrc, words }) => {
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const tl = socialVideoTimeline(spec, words, fps);
   const [primary, accent] = spec.palette;
+  const brand = spec.brand;
+  const onAccent = brand?.onAccent ?? '#111111';
   const hookFrames = Math.round((SOCIAL_VIDEO_TIMING.hookMs / 1000) * fps);
+  const showMark = Boolean(spec.watermark && brand?.watermarkSrc);
+  const z = safeZone(width, height);
+  // Con il logo in alto a sinistra la frase a schermo scende sotto di lui.
+  const topExtra = showMark ? logoBoxHeight(width, height) + height * 0.015 : 0;
   return (
     <AbsoluteFill style={{ backgroundColor: '#0b0b0f', fontFamily: FONT }}>
-      {spec.presenterSrc ? <Audio src={spec.presenterSrc} /> : audioSrc ? <Audio src={audioSrc} /> : null}
-      {spec.beats.map((beat, i) => {
-        const b = tl.beats[i]!;
-        return (
-          <Sequence key={beat.id} from={b.startFrame} durationInFrames={Math.max(1, b.endFrame - b.startFrame)}>
-            <BeatView beat={beat} index={i} accent={accent} primary={primary} presenterSrc={spec.presenterSrc} startFrame={b.startFrame} />
-          </Sequence>
-        );
-      })}
-      <Sequence from={0} durationInFrames={tl.speechEndFrame}>
-        <Captions words={words} beats={spec.beats} accent={accent} hideUntilFrame={hookFrames} />
-      </Sequence>
-      <Sequence from={0} durationInFrames={hookFrames}>
-        <Hook text={spec.hook} accent={accent} />
-      </Sequence>
-      {spec.cta && (
-        <Sequence from={tl.speechEndFrame}>
-          <EndCard text={spec.cta.text} kicker={spec.cta.kicker} primary={primary} accent={accent} logoSrc={spec.logoSrc} />
+      {tl.introFrames > 0 && brand && (
+        <Sequence from={0} durationInFrames={tl.introFrames}>
+          <BrandIntro brand={brand} primary={primary} accent={accent} />
         </Sequence>
       )}
-      <ProgressBar total={tl.totalFrames} accent={accent} />
+      {/* Tutto il video comincia dopo la scheda iniziale (se c'è): voce, immagini e sottotitoli restano sincronizzati. */}
+      <Sequence from={tl.introFrames}>
+        {spec.presenterSrc ? <Audio src={spec.presenterSrc} /> : audioSrc ? <Audio src={audioSrc} /> : null}
+        {spec.beats.map((beat, i) => {
+          const b = tl.beats[i]!;
+          return (
+            <Sequence key={beat.id} from={b.startFrame} durationInFrames={Math.max(1, b.endFrame - b.startFrame)}>
+              <BeatView beat={beat} index={i} accent={accent} onAccent={onAccent} primary={primary} presenterSrc={spec.presenterSrc} startFrame={b.startFrame} topExtra={topExtra} />
+            </Sequence>
+          );
+        })}
+        <Sequence from={0} durationInFrames={tl.speechEndFrame}>
+          <Captions words={words} beats={spec.beats} accent={accent} onAccent={onAccent} hideUntilFrame={hookFrames} />
+        </Sequence>
+        {showMark && brand && (
+          <Sequence from={0} durationInFrames={tl.speechEndFrame}>
+            <Watermark src={brand.watermarkSrc!} plate={brand.watermarkPlate} left={z.left} top={z.top} />
+          </Sequence>
+        )}
+        <Sequence from={0} durationInFrames={hookFrames}>
+          <Hook text={spec.hook} accent={accent} />
+        </Sequence>
+        {spec.cta && (
+          <Sequence from={tl.speechEndFrame}>
+            <EndCard text={spec.cta.text} kicker={spec.cta.kicker} primary={primary} accent={accent} brand={brand} />
+          </Sequence>
+        )}
+        <ProgressBar total={tl.totalFrames - tl.introFrames} accent={accent} />
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
+
+/** Altezza del riquadro del logo piccolo: discreta, mai più alta della frase a schermo. */
+const logoBoxHeight = (width: number, height: number): number => Math.round(height / width >= 1.5 ? height * 0.04 : height * 0.075);
+
+/** Logo di brand piccolo e fermo in alto a sinistra: elegante, sempre dentro la zona libera dall'interfaccia delle app. */
+const Watermark: React.FC<{ src: string; plate: boolean; left: number; top: number }> = ({ src, plate, left, top }) => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const h = logoBoxHeight(width, height);
+  const pad = plate ? Math.round(h * 0.18) : 0;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left,
+        top,
+        opacity: interpolate(frame, [6, 18], [0, 0.92], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+        background: plate ? 'rgba(255,255,255,0.94)' : 'transparent',
+        padding: pad,
+        borderRadius: Math.round(h * 0.28),
+        filter: plate ? 'none' : 'drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
+        boxShadow: plate ? '0 4px 16px rgba(0,0,0,0.3)' : 'none',
+      }}
+    >
+      <Img src={src} style={{ display: 'block', height: h, maxWidth: width * 0.3, objectFit: 'contain' }} />
+    </div>
+  );
+};
+
+/**
+ * Scheda iniziale: colore del brand a tutto schermo con il logo (o il nome) che entra piano e una linea d'accento.
+ * È anche il primo fotogramma del video, quello che molte piattaforme usano come anteprima.
+ */
+const BrandIntro: React.FC<{ brand: NonNullable<SocialVideoSpec['brand']>; primary: string; accent: string }> = ({ brand, primary, accent }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height, durationInFrames } = useVideoConfig();
+  const s = spring({ frame, fps, config: { damping: 18, stiffness: 120, mass: 0.8 } });
+  const out = interpolate(frame, [durationInFrames - 4, durationInFrames], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const vertical = height / width >= 1.5;
+  const lineColor = accent.toLowerCase() === primary.toLowerCase() ? brand.onPrimary : accent;
+  const boxH = Math.round(height * (vertical ? 0.11 : 0.22));
+  const pad = brand.logoPlate ? Math.round(boxH * 0.16) : 0;
+  return (
+    <AbsoluteFill style={{ backgroundColor: primary, justifyContent: 'center', alignItems: 'center', opacity: out }}>
+      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 38%, rgba(255,255,255,0.14), rgba(0,0,0,0.22) 85%)' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', transform: `scale(${interpolate(s, [0, 1], [0.88, 1])})`, opacity: interpolate(s, [0, 0.6], [0, 1], { extrapolateRight: 'clamp' }) }}>
+        {brand.logoSrc ? (
+          <div style={{ background: brand.logoPlate ? 'rgba(255,255,255,0.96)' : 'transparent', padding: pad, borderRadius: Math.round(boxH * 0.22), boxShadow: brand.logoPlate ? '0 12px 40px rgba(0,0,0,0.25)' : 'none' }}>
+            <Img src={brand.logoSrc} style={{ display: 'block', height: boxH, maxWidth: width * 0.62, objectFit: 'contain' }} />
+          </div>
+        ) : (
+          <div style={{ color: brand.onPrimary, fontWeight: 800, fontSize: Math.round(width * (vertical ? 0.085 : 0.06)), letterSpacing: '0.08em', textTransform: 'uppercase', textAlign: 'center', maxWidth: width * 0.8, lineHeight: 1.1 }}>{brand.name}</div>
+        )}
+        <div style={{ marginTop: Math.round(boxH * 0.4), width: Math.round(width * 0.16), height: Math.max(6, Math.round(width * 0.008)), background: lineColor, borderRadius: 99, transform: `scaleX(${s})` }} />
+      </div>
     </AbsoluteFill>
   );
 };
 
 /** Una battuta: sfondo (spezzone, immagine o presentatore) con stacco a scatto, velo per la leggibilità, frase a schermo. */
-const BeatView: React.FC<{ beat: SocialVideoBeat; index: number; accent: string; primary: string; presenterSrc?: string; startFrame: number }> = ({
+const BeatView: React.FC<{ beat: SocialVideoBeat; index: number; accent: string; onAccent: string; primary: string; presenterSrc?: string; startFrame: number; topExtra: number }> = ({
   beat,
   index,
   accent,
+  onAccent,
   primary,
   presenterSrc,
   startFrame,
+  topExtra,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames } = useVideoConfig();
@@ -91,14 +170,14 @@ const BeatView: React.FC<{ beat: SocialVideoBeat; index: number; accent: string;
       )}
       {/* Velo: più scuro in alto (frase a schermo) e al centro-basso (sottotitoli). */}
       <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.05) 32%, rgba(0,0,0,0.10) 55%, rgba(0,0,0,0.6) 100%)' }} />
-      {beat.onScreen && <OnScreen text={beat.onScreen} accent={accent} top={z.top + height * 0.02} left={z.left} right={z.right} vertical={z.vertical} />}
+      {beat.onScreen && <OnScreen text={beat.onScreen} accent={accent} onAccent={onAccent} top={z.top + topExtra + height * 0.02} left={z.left} right={z.right} vertical={z.vertical} />}
       <AbsoluteFill style={{ backgroundColor: '#fff', opacity: flash }} />
     </AbsoluteFill>
   );
 };
 
 /** Frase forte in alto: un cartello colorato che entra a scatto, leggermente ruotato. */
-const OnScreen: React.FC<{ text: string; accent: string; top: number; left: number; right: number; vertical: boolean }> = ({ text, accent, top, left, right, vertical }) => {
+const OnScreen: React.FC<{ text: string; accent: string; onAccent: string; top: number; left: number; right: number; vertical: boolean }> = ({ text, accent, onAccent, top, left, right, vertical }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
   const s = spring({ frame: frame - 3, fps, config: { damping: 12, stiffness: 180 } });
@@ -111,7 +190,7 @@ const OnScreen: React.FC<{ text: string; accent: string; top: number; left: numb
           transformOrigin: 'left center',
           opacity: interpolate(s, [0, 0.4], [0, 1], { extrapolateRight: 'clamp' }),
           background: accent,
-          color: '#111',
+          color: onAccent,
           fontWeight: 900,
           fontSize: size,
           lineHeight: 1.05,
@@ -145,7 +224,7 @@ function captionPages(words: WordMark[], maxWords = 3): Array<{ from: number; to
 }
 
 /** Sottotitoli grandi al centro: 1-3 parole alla volta, la parola detta in quel momento «salta», le parole chiave colorate. */
-const Captions: React.FC<{ words: WordMark[]; beats: SocialVideoBeat[]; accent: string; hideUntilFrame: number }> = ({ words, beats, accent, hideUntilFrame }) => {
+const Captions: React.FC<{ words: WordMark[]; beats: SocialVideoBeat[]; accent: string; onAccent: string; hideUntilFrame: number }> = ({ words, beats, accent, onAccent, hideUntilFrame }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   if (frame < hideUntilFrame || words.length === 0) return null;
@@ -190,7 +269,7 @@ const Captions: React.FC<{ words: WordMark[]; beats: SocialVideoBeat[]; accent: 
               borderRadius: Math.round(size * 0.14),
               // Parola detta in questo momento: un riquadro colorato (stile TikTok); parole chiave sempre nel colore d'accento.
               background: active ? (key ? '#fff' : accent) : 'transparent',
-              color: active ? '#111' : key ? accent : '#fff',
+              color: active ? (key ? '#111' : onAccent) : key ? accent : '#fff',
               WebkitTextStroke: active ? '0px' : `${Math.max(2, Math.round(size * 0.05))}px #000`,
               paintOrder: 'stroke fill',
               textShadow: active ? 'none' : '0 6px 18px rgba(0,0,0,0.55)',
@@ -237,20 +316,28 @@ const Hook: React.FC<{ text: string; accent: string }> = ({ text, accent }) => {
   );
 };
 
-/** Chiusura: invito all'azione su fondo pieno, con il logo se c'è. */
-const EndCard: React.FC<{ text: string; kicker?: string; primary: string; accent: string; logoSrc?: string }> = ({ text, kicker, primary, accent, logoSrc }) => {
+/** Chiusura: invito all'azione su fondo pieno, con il logo del brand se c'è. */
+const EndCard: React.FC<{ text: string; kicker?: string; primary: string; accent: string; brand?: SocialVideoSpec['brand'] }> = ({ text, kicker, primary, accent, brand }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const z = safeZone(width, height);
   const s = spring({ frame, fps, config: { damping: 14, stiffness: 160 } });
   const size = Math.round(width * (z.vertical ? 0.08 : 0.05));
+  // Con un brand il fondo è il suo colore pieno e il testo il suo «sopra colore»: leggibile qualunque sia il colore.
+  const text1 = brand ? brand.onPrimary : '#fff';
+  const bar = brand && accent.toLowerCase() === primary.toLowerCase() ? brand.onPrimary : accent;
+  const logoH = Math.round(height * (z.vertical ? 0.07 : 0.14));
   return (
-    <AbsoluteFill style={{ background: `linear-gradient(160deg, ${primary}, #0b0b0f)`, justifyContent: 'center', alignItems: 'center', opacity: interpolate(frame, [0, 6], [0, 1], { extrapolateRight: 'clamp' }) }}>
+    <AbsoluteFill style={{ background: brand ? primary : `linear-gradient(160deg, ${primary}, #0b0b0f)`, justifyContent: 'center', alignItems: 'center', opacity: interpolate(frame, [0, 6], [0, 1], { extrapolateRight: 'clamp' }) }}>
       <div style={{ margin: `0 ${z.right}px 0 ${z.left}px`, textAlign: 'center', transform: `translateY(${interpolate(s, [0, 1], [40, 0])}px)` }}>
-        {kicker && <div style={{ color: accent, fontWeight: 800, letterSpacing: 4, textTransform: 'uppercase', fontSize: Math.round(size * 0.38), marginBottom: Math.round(size * 0.4) }}>{kicker}</div>}
-        <div style={{ color: '#fff', fontWeight: 900, fontSize: size, lineHeight: 1.08, textTransform: 'uppercase' }}>{text}</div>
-        <div style={{ margin: `${Math.round(size * 0.45)}px auto 0`, width: Math.round(width * 0.22), height: Math.max(8, Math.round(size * 0.12)), background: accent, borderRadius: 99, transform: `scaleX(${s})` }} />
-        {logoSrc && <Img src={logoSrc} style={{ marginTop: Math.round(size * 0.8), maxWidth: width * 0.4, maxHeight: height * 0.08, objectFit: 'contain' }} />}
+        {kicker && <div style={{ color: brand ? text1 : accent, opacity: brand ? 0.85 : 1, fontWeight: 800, letterSpacing: 4, textTransform: 'uppercase', fontSize: Math.round(size * 0.38), marginBottom: Math.round(size * 0.4) }}>{kicker}</div>}
+        <div style={{ color: text1, fontWeight: 900, fontSize: size, lineHeight: 1.08, textTransform: 'uppercase' }}>{text}</div>
+        <div style={{ margin: `${Math.round(size * 0.45)}px auto 0`, width: Math.round(width * 0.22), height: Math.max(8, Math.round(size * 0.12)), background: bar, borderRadius: 99, transform: `scaleX(${s})` }} />
+        {brand?.logoSrc && (
+          <div style={{ display: 'inline-block', marginTop: Math.round(size * 0.8), background: brand.logoPlate ? 'rgba(255,255,255,0.96)' : 'transparent', padding: brand.logoPlate ? Math.round(logoH * 0.16) : 0, borderRadius: Math.round(logoH * 0.22) }}>
+            <Img src={brand.logoSrc} style={{ display: 'block', height: logoH, maxWidth: width * 0.5, objectFit: 'contain' }} />
+          </div>
+        )}
       </div>
     </AbsoluteFill>
   );

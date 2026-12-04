@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
-import { Loader2, Pause, Play } from 'lucide-react';
+import { Check, Loader2, Pause, Play } from 'lucide-react';
+import Link from 'next/link';
 import { SOCIAL_CHANNELS, SocialChannel, type CreateSocialSeries, type SocialSeriesView } from '@scorm/contracts';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,6 +9,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
+import { cn } from '@/lib/cn';
 import { PODCAST_LANGUAGES, errText } from '@/components/podcasts/podcast-labels';
 import { useBrands, useCourses, useKnowledge, useSocialVoices } from '@/lib/api/hooks';
 
@@ -17,7 +19,6 @@ const CHANNELS = SocialChannel.options;
 export function SeriesDialog({ open, onClose, series, onSave }: { open: boolean; onClose: () => void; series?: SocialSeriesView; onSave: (input: CreateSocialSeries) => Promise<unknown> }) {
   const toast = useToast();
   const courses = useCourses();
-  const brands = useBrands();
   const docs = useKnowledge();
   const [playing, setPlaying] = React.useState<string | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
@@ -85,16 +86,8 @@ export function SeriesDialog({ open, onClose, series, onSave }: { open: boolean;
               ))}
             </Select>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sf-brand">Brand (colori dei video)</Label>
-            <Select id="sf-brand" value={form.brandId ?? ''} onChange={(e) => set('brandId', e.target.value || null)}>
-              <option value="">Nessuno</option>
-              {(brands.data ?? []).map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </Select>
-          </div>
         </div>
+        <BrandSection form={form} set={set} />
         <div className="space-y-1.5">
           <Label htmlFor="sf-voice">Voce dei video</Label>
           <div className="flex gap-2">
@@ -171,8 +164,85 @@ export function SeriesDialog({ open, onClose, series, onSave }: { open: boolean;
   );
 }
 
+/** Brand dei video: colori, scheda iniziale e logo, con un'anteprima di come si apre il video. */
+function BrandSection({ form, set }: { form: CreateSocialSeries; set: <K extends keyof CreateSocialSeries>(k: K, v: CreateSocialSeries[K]) => void }) {
+  const brands = useBrands();
+  const list = brands.data ?? [];
+  const chosen = list.find((b) => b.id === form.brandId);
+  const primary = chosen?.colors?.primary ?? '#0f766e';
+  const accent = chosen?.colors?.secondary ?? '#facc15';
+  return (
+    <fieldset className="space-y-3 rounded-xl border bg-muted/20 p-4">
+      <legend className="px-1 text-sm font-medium">Brand dei video</legend>
+      <p className="text-xs text-muted-foreground">
+        Il brand dà i colori ai video e alle copertine (frasi a schermo, parole evidenziate, chiusura). Puoi aprire il video con una scheda del brand e mostrare il logo in modo discreto. Senza brand si usano i colori di base e nessun logo.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" aria-pressed={!form.brandId} onClick={() => set('brandId', null)} className={cn('flex items-center gap-3 rounded-lg border bg-background p-3 text-left text-sm font-medium transition', !form.brandId ? 'border-primary ring-1 ring-primary' : 'hover:bg-accent/30')}>
+          <span className="size-6 shrink-0 rounded-full border bg-gradient-to-br from-teal-700 to-yellow-400" aria-hidden />
+          Nessun brand
+          {!form.brandId && <Check className="ml-auto size-3.5 text-primary" />}
+        </button>
+        {list.map((b) => {
+          const on = form.brandId === b.id;
+          return (
+            <button key={b.id} type="button" aria-pressed={on} onClick={() => set('brandId', b.id)} className={cn('flex items-center gap-3 rounded-lg border bg-background p-3 text-left text-sm font-medium transition', on ? 'border-primary ring-1 ring-primary' : 'hover:bg-accent/30')}>
+              <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+                <span className="size-6 rounded-full border-2 border-background" style={{ background: b.colors?.primary ?? '#888' }} />
+                {b.colors?.secondary && <span className="size-6 rounded-full border-2 border-background" style={{ background: b.colors.secondary }} />}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{b.name}</span>
+              {on && <Check className="size-3.5 shrink-0 text-primary" />}
+            </button>
+          );
+        })}
+      </div>
+      {list.length === 0 && !brands.isLoading && (
+        <p className="text-xs text-muted-foreground">
+          Non hai ancora un brand: <Link href="/brands/new" className="underline">creane uno</Link> (colori e logo) e poi sceglilo qui.
+        </p>
+      )}
+      {chosen && (
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="space-y-2">
+            <Checkbox checked={form.brandIntro} onChange={(v) => set('brandIntro', v)} label="Apri il video con la scheda del brand" />
+            <Checkbox checked={form.brandLogo} onChange={(v) => set('brandLogo', v)} label="Mostra il logo nel video" />
+            <p className="max-w-sm text-xs text-muted-foreground">
+              {form.brandIntro ? 'Il primo secondo è una scheda con il colore e il logo del brand (diventa anche l’anteprima del video su molte piattaforme); poi parte il gancio. ' : 'Il video parte subito dal gancio. '}
+              {form.brandLogo ? 'Il logo resta piccolo in alto a sinistra, ricompare nella chiusura e sulla copertina.' : 'Nessun logo: nella scheda iniziale compare il nome del brand.'}{' '}
+              {chosen.logoDisplayUrl ? '' : 'Questo brand non ha un logo caricato: aggiungilo nella sezione «Brand».'}
+            </p>
+          </div>
+          <div className="flex gap-2" aria-label="Anteprima della scheda iniziale e del video">
+            <div className="relative grid aspect-[9/16] w-[72px] place-items-center overflow-hidden rounded-md border text-center" style={{ background: form.brandIntro ? primary : '#0b0b0f' }}>
+              {form.brandIntro ? (
+                form.brandLogo && chosen.logoDisplayUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
+                  <img src={chosen.logoDisplayUrl} alt="" className="max-h-8 max-w-[56px] rounded-sm bg-white/90 object-contain p-0.5" />
+                ) : (
+                  <span className="px-1 text-[8px] font-bold uppercase leading-tight tracking-wider text-white">{chosen.name}</span>
+                )
+              ) : (
+                <span className="px-1 text-[8px] font-extrabold uppercase leading-tight text-white">Gancio</span>
+              )}
+              <span className="absolute bottom-3 h-[3px] w-6 rounded-full" style={{ background: accent }} />
+            </div>
+            <div className="relative grid aspect-[9/16] w-[72px] place-items-center overflow-hidden rounded-md border bg-neutral-800">
+              {form.brandLogo && chosen.logoDisplayUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- URL firmato dinamico
+                <img src={chosen.logoDisplayUrl} alt="" className="absolute left-1.5 top-2 max-h-3 max-w-[28px] rounded-[2px] bg-white/90 object-contain" />
+              )}
+              <span className="rounded px-1 py-0.5 text-[7px] font-black uppercase" style={{ background: accent, color: '#111' }}>Frase</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 function blank(s?: SocialSeriesView): CreateSocialSeries {
   return s
-    ? { title: s.title, objective: s.objective, audience: s.audience, tone: s.tone, language: s.language, channels: s.channels, sourceCourseId: s.sourceCourseId, knowledgeDocIds: s.knowledgeDocIds, brandId: s.brandId, voice: s.voice }
-    : { title: '', objective: '', audience: '', tone: '', language: 'it', channels: ['linkedin', 'instagram'], sourceCourseId: null, knowledgeDocIds: [], brandId: null, voice: null };
+    ? { title: s.title, objective: s.objective, audience: s.audience, tone: s.tone, language: s.language, channels: s.channels, sourceCourseId: s.sourceCourseId, knowledgeDocIds: s.knowledgeDocIds, brandId: s.brandId, brandLogo: s.brandLogo, brandIntro: s.brandIntro, voice: s.voice }
+    : { title: '', objective: '', audience: '', tone: '', language: 'it', channels: ['linkedin', 'instagram'], sourceCourseId: null, knowledgeDocIds: [], brandId: null, brandLogo: true, brandIntro: true, voice: null };
 }

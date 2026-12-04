@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { useToast } from '@/components/ui/toast';
 import { errText } from '@/components/podcasts/podcast-labels';
-import { useSocialPost, useSocialPostActions, useSocialSeries } from '@/lib/api/hooks';
+import { useBrands, useSocialPost, useSocialPostActions, useSocialSeries } from '@/lib/api/hooks';
 import { PostCopies } from './post-copies';
 import { PostPreview } from './post-preview';
 import { PostPublish } from './post-publish';
@@ -27,12 +27,12 @@ function videosHint(p: SocialPostView): string {
   const v = Object.values(p.videos);
   if (v.some((x) => x.status === 'rendering')) return 'In preparazione…';
   if (videosReady(p)) return `${v.length} ${v.length === 1 ? 'video pronto' : 'video pronti'}`;
-  if (v.some((x) => x.stale)) return 'Da rifare: il copione è cambiato';
+  if (v.some((x) => x.stale)) return 'Da rifare: copione o brand cambiati';
   return `${v.length} ${v.length === 1 ? 'formato' : 'formati'} da generare`;
 }
 
 /** Cosa si ottiene da questa uscita, piattaforma per piattaforma. */
-function OutputSummary({ post, channels }: { post: SocialPostView; channels: SocialChannel[] }) {
+function OutputSummary({ post, channels, brand }: { post: SocialPostView; channels: SocialChannel[]; brand: { name: string; intro: boolean; logo: boolean } | null }) {
   return (
     <section aria-label="Cosa otterrai" className="rounded-xl border bg-card p-4">
       <p className="mb-3 text-sm font-semibold">Cosa otterrai da questa uscita</p>
@@ -59,7 +59,12 @@ function OutputSummary({ post, channels }: { post: SocialPostView; channels: Soc
           );
         })}
       </ul>
-      <p className="mt-3 text-xs text-muted-foreground">Nel kit da scaricare trovi, per ogni piattaforma, una cartella con video, copertina, sottotitoli (.srt) e testo pronto da incollare.</p>
+      <p className="mt-3 text-xs text-muted-foreground">
+        {brand
+          ? `Brand «${brand.name}»: colori del brand${brand.intro ? ', scheda iniziale del brand' : ''}${brand.logo ? ', logo nel video e sulla copertina' : ', senza logo'}. Lo cambi dalle impostazioni del filone.`
+          : 'Nessun brand: colori di base e niente logo. Puoi sceglierne uno dalle impostazioni del filone.'}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">Nel kit da scaricare trovi, per ogni piattaforma, una cartella con video, copertina, sottotitoli (.srt) e testo pronto da incollare.</p>
     </section>
   );
 }
@@ -76,6 +81,7 @@ export function PostDetail() {
   const post = useSocialPost(id ?? null);
   const series = useSocialSeries(post.data?.seriesId ?? null);
   const act = useSocialPostActions(id ?? '');
+  const brands = useBrands();
   const [tab, setTab] = React.useState<Tab>('content');
 
   if (id === undefined || (id && (post.isLoading || (post.data && series.isLoading)))) return <Skeleton className="h-64" />;
@@ -90,6 +96,8 @@ export function PostDetail() {
   const s = series.data;
   const busy = p.work !== 'idle';
   const st = POST_STATUS[p.status];
+  const brandRow = s.brandId ? (brands.data ?? []).find((b) => b.id === s.brandId) : undefined;
+  const brandInfo = brandRow ? { name: brandRow.name, intro: s.brandIntro, logo: s.brandLogo } : null;
   const missing = p.master ? s.channels.filter((c) => !p.copies[c]?.text.trim()) : s.channels;
 
   async function approve() {
@@ -149,7 +157,7 @@ export function PostDetail() {
         </p>
       )}
       {!busy && p.workError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{p.workError}</p>}
-      <OutputSummary post={p} channels={s.channels} />
+      <OutputSummary post={p} channels={s.channels} brand={brandInfo} />
       <FlowSteps<Tab>
         current={tab}
         onGo={setTab}

@@ -11,6 +11,7 @@ import {
   SOCIAL_CHANNELS,
   SOCIAL_FORMAT_SIZE,
   SocialMaster,
+  SOCIAL_VIDEO_TIMING,
   SocialVoice,
   alignWordsToText,
   formatsForChannels,
@@ -19,6 +20,7 @@ import {
   type SocialFormat,
   type SocialPostView,
   type SocialVideoSpec,
+  BRAND_STORAGE_PREFIX,
   type WordMark,
 } from '@scorm/contracts';
 import type { AppConfig } from '../config/configuration.js';
@@ -28,7 +30,8 @@ import { languageName } from '../generation/prompts.js';
 import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { IMAGE_PROVIDER, LLM_PROVIDER, OBJECT_STORAGE, SPEECH_PROVIDER } from '../providers/provider.constants.js';
-import { SocialService, channelsOf, masterHash, mediaKey, type PostRow } from './social.service.js';
+import { SocialService, channelsOf, masterHash, mediaKey, videoHash, type PostRow } from './social.service.js';
+import { DEFAULT_PALETTE, brandForVideo, brandLook, type BrandLook } from './social-brand.js';
 import { SOCIAL_HEYGEN_SPEECH, SOCIAL_DEFAULT_VOICE } from './social.constants.js';
 import { buildSrt, sceneWordRanges } from './social-timing.js';
 
@@ -39,8 +42,6 @@ export const SOCIAL_STYLE_SUFFIX =
 const NEGATIVE = 'text, letters, words, captions, labels, watermark, signature, typography';
 const LEASE_MS = 10 * 60_000;
 const FPS = 30;
-/** Colore principale e d'accento di default: l'accento giallo risalta su ogni immagine. */
-const DEFAULT_PALETTE: [string, string] = ['#0f766e', '#facc15'];
 /** Le parole dei social si dicono un po' più veloci del parlato normale. */
 const VOICE_SPEED = 1.08;
 /** Gli indirizzi dei file passati al render devono valere per tutto il montaggio. */
@@ -135,7 +136,7 @@ export class SocialMediaService implements OnModuleInit {
   private plan(post: PostRow, series: Awaited<ReturnType<SocialService['requireSeries']>>, only?: SocialFormat[]): { formats: SocialFormat[]; needAudio: boolean; items: BillItem[] } {
     const master = post.master ? SocialMaster.safeParse(post.master) : null;
     if (!master?.success) throw new BadRequestException('Scrivi prima il copione (master) dell’uscita.');
-    const hash = masterHash(post.master);
+    const hash = videoHash(post.master, series);
     const wanted = formatsForChannels(channelsOf(series));
     const formats = (only?.length ? only.filter((f) => wanted.includes(f)) : wanted).filter((f) => {
       if (only?.length) return true;
@@ -184,6 +185,10 @@ export class SocialMediaService implements OnModuleInit {
       const series = await this.social.requireSeries(tenantId, initial.seriesId);
       const master = SocialMaster.parse(initial.master);
       const hash = masterHash(initial.master);
+      // Impronta dei video: copione + brand (cambiando brand o interruttori i video risultano da rifare).
+      const vh = videoHash(initial.master, series);
+      const brandCtx = await this.brandOf(tenantId, series);
+      const introMs = brandCtx.brand && brandCtx.intro ? SOCIAL_VIDEO_TIMING.introMs : 0;
       const text = voiceText(master);
       const lang = series.language;
 
@@ -202,21 +207,27 @@ export class SocialMediaService implements OnModuleInit {
         const ms = Math.max(mp3DurationMs(audio) || 0, marks.length ? marks[marks.length - 1]!.endMs : 0);
         audioSec = ms / 1000;
         const oldAudio = audioKey;
-        const oldSrt = srtKey;
         audioKey = `social/${tenantId}/${id}/voce-${hash}-${voiceTag(voice)}.mp3`;
-        srtKey = `social/${tenantId}/${id}/sottotitoli-${hash}.srt`;
         await this.storage.putObject(audioKey, audio, { contentType: tts.contentType || 'audio/mpeg' });
-        await this.storage.putObject(srtKey, Buffer.from(buildSrt(marks), 'utf8'), { contentType: 'application/x-subrip' });
-        for (const old of [oldAudio, oldSrt]) if (old && old !== audioKey && old !== srtKey) await this.storage.deleteObject(old).catch(() => undefined);
+        if (oldAudio && oldAudio !== audioKey) await this.storage.deleteObject(oldAudio).catch(() => undefined);
         actual['audio_narration'] = text.length / 1000;
         await this.prisma.socialPost.update({
           where: { id },
-          data: { audioKey, audioMarks: marks as object, audioSec, audioOf: hash, srtKey, work: 'rendering' },
+          data: { audioKey, audioMarks: marks as object, audioSec, audioOf: hash, work: 'rendering' },
         });
       } else {
         audio = await this.storage.getObject(audioKey!);
         marks = (initial.audioMarks ?? []) as unknown as WordMark[];
         await this.prisma.socialPost.update({ where: { id }, data: { work: 'rendering' } });
+      }
+      // Sottotitoli (.srt) del kit: con la scheda iniziale di brand partono dopo di lei, quindi cambiano se si accende o spegne.
+      const wantSrt = `social/${tenantId}/${id}/sottotitoli-${hash}${introMs ? `-i${introMs}` : ''}.srt`;
+      if (srtKey !== wantSrt) {
+        const shifted = marks.map((m) => ({ ...m, startMs: m.startMs + introMs, endMs: m.endMs + introMs }));
+        await this.storage.putObject(wantSrt, Buffer.from(buildSrt(shifted), 'utf8'), { contentType: 'application/x-subrip' });
+        if (srtKey) await this.storage.deleteObject(srtKey).catch(() => undefined);
+        srtKey = wantSrt;
+        await this.prisma.socialPost.update({ where: { id }, data: { srtKey } });
       }
 
       // 2. Immagine di ogni battuta: uno spezzone reale per le scene filmabili (se la ricerca video è attiva),
@@ -270,7 +281,7 @@ export class SocialMediaService implements OnModuleInit {
       }
 
       // 3. Un video per formato.
-      const palette = await this.paletteOf(tenantId, series.brandId);
+      const palette = brandCtx.palette;
       const ranges = sceneWordRanges(master.scenes.map((s) => s.text), marks.length);
       let videos = { ...((await this.prisma.socialPost.findUniqueOrThrow({ where: { id }, select: { videos: true } })).videos as Record<string, StoredVideo>) };
       for (const f of formats) {
@@ -288,14 +299,17 @@ export class SocialMediaService implements OnModuleInit {
               media: sceneMedia[i],
               presenter: false,
             })),
+            intro: Boolean(brandCtx.brand) && brandCtx.intro,
+            watermark: Boolean(brandCtx.brand) && brandCtx.watermark,
+            ...(brandCtx.brand ? { brand: brandCtx.brand } : {}),
             ...(master.cta ? { cta: { text: master.cta, kicker: series.title } } : {}),
           };
           const out = await this.render({ spec, audio: new Uint8Array(audio), audioContentType: 'audio/mpeg', words: marks });
-          const key = `social/${tenantId}/${id}/video-${f.replace(':', 'x')}-${hash}.mp4`;
+          const key = `social/${tenantId}/${id}/video-${f.replace(':', 'x')}-${vh}.mp4`;
           await this.storage.putObject(key, Buffer.from(out.bytes), { contentType: 'video/mp4' });
           const prev = videos[f]?.key;
           if (prev && prev !== key) await this.storage.deleteObject(prev).catch(() => undefined);
-          videos = { ...videos, [f]: { status: 'ready', key, durationSec: out.durationSec, of: hash } };
+          videos = { ...videos, [f]: { status: 'ready', key, durationSec: out.durationSec, of: vh } };
           actual['video_cartoon'] = (actual['video_cartoon'] ?? 0) + out.durationSec / 60;
           void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_VIDEO', model: 'remotion-code-to-video', unit: 'SECONDS', quantity: Math.max(1, Math.ceil(out.durationSec)), source: 'social_video', region: 'global' });
         } catch (err) {
@@ -308,7 +322,7 @@ export class SocialMediaService implements OnModuleInit {
 
       // 4. Copertine per canale (un fotogramma per formato). Non bloccano il resto.
       await this.prisma.socialPost.update({ where: { id }, data: { work: 'packaging' } });
-      await this.makeCovers(initial, series.title, channelsOf(series), sceneMedia.find((m) => m?.kind === 'image')?.src, palette, hash);
+      await this.makeCovers(initial, series.title, channelsOf(series), sceneMedia.find((m) => m?.kind === 'image')?.src, palette, vh, brandCtx.coverLogo);
     } catch (err) {
       failure = msg(err);
       this.logger.warn(`Produzione uscita ${id} fallita: ${failure}`);
@@ -371,7 +385,7 @@ export class SocialMediaService implements OnModuleInit {
   }
 
   /** Copertina di ogni canale: la stessa per i canali che condividono il formato. */
-  private async makeCovers(post: PostRow, kicker: string, channels: SocialChannel[], imageSrc: string | undefined, palette: string[], hash: string): Promise<void> {
+  private async makeCovers(post: PostRow, kicker: string, channels: SocialChannel[], imageSrc: string | undefined, palette: string[], hash: string, logo?: { src: string; plate: boolean }): Promise<void> {
     const covers = { ...((post.covers ?? {}) as Record<string, { key?: string; of?: string }>) };
     const byFormat = new Map<SocialFormat, string>();
     for (const c of channels) {
@@ -380,7 +394,7 @@ export class SocialMediaService implements OnModuleInit {
         let key = byFormat.get(f);
         if (!key) {
           const { width, height } = SOCIAL_FORMAT_SIZE[f];
-          const out = await this.renderCover({ width, height, imageSrc, title: post.title, kicker, palette });
+          const out = await this.renderCover({ width, height, imageSrc, title: post.title, kicker, palette, ...(logo ? { logoSrc: logo.src, logoPlate: logo.plate } : {}) });
           key = `social/${post.tenantId}/${post.id}/cover-${f.replace(':', 'x')}-${hash}.jpg`;
           await this.storage.putObject(key, Buffer.from(out.bytes), { contentType: out.contentType });
           byFormat.set(f, key);
@@ -430,7 +444,7 @@ export class SocialMediaService implements OnModuleInit {
     return key ? new PexelsVideoSearch({ apiKey: key }) : null;
   }
 
-  private async renderCover(props: { width: number; height: number; imageSrc?: string; title: string; kicker?: string; palette?: string[] }): Promise<{ bytes: Uint8Array; contentType: string }> {
+  private async renderCover(props: { width: number; height: number; imageSrc?: string; title: string; kicker?: string; palette?: string[]; logoSrc?: string; logoPlate?: boolean }): Promise<{ bytes: Uint8Array; contentType: string }> {
     const cfg = this.config.get('cartoonVideo', { infer: true });
     const video = await import('@scorm/video');
     if (cfg.renderMode === 'lambda') {
@@ -468,12 +482,40 @@ export class SocialMediaService implements OnModuleInit {
     }
   }
 
-  private async paletteOf(tenantId: string, brandId: string | null): Promise<[string, string]> {
-    if (!brandId) return DEFAULT_PALETTE;
-    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, tenantId }, select: { definition: true } });
-    const colors = (brand?.definition as { colors?: { primary?: string; secondary?: string } } | undefined)?.colors;
-    if (!colors?.primary) return DEFAULT_PALETTE;
-    return [colors.primary, colors.secondary ?? DEFAULT_PALETTE[1]!];
+  /**
+   * Brand del filone per il video: colori, scheda iniziale, logo piccolo e logo della copertina.
+   * Senza brand (o se il brand non c'è più) si usano i colori di base e niente logo.
+   * Con il logo spento non compare in nessun punto del video: la scheda iniziale mostra allora il nome del brand.
+   */
+  private async brandOf(
+    tenantId: string,
+    series: { brandId: string | null; brandLogo: boolean; brandIntro: boolean },
+  ): Promise<{ palette: [string, string]; brand?: SocialVideoSpec['brand']; intro: boolean; watermark: boolean; coverLogo?: { src: string; plate: boolean } }> {
+    const none = { palette: DEFAULT_PALETTE, intro: false, watermark: false };
+    if (!series.brandId) return none;
+    const row = await this.prisma.brand.findFirst({ where: { id: series.brandId, tenantId }, select: { name: true, definition: true } });
+    if (!row) return none;
+    const look: BrandLook = brandLook(row.definition as Parameters<typeof brandLook>[0]);
+    const sign = async (raw: string | undefined): Promise<string | undefined> => {
+      if (!raw) return undefined;
+      if (!raw.startsWith(BRAND_STORAGE_PREFIX)) return raw;
+      try {
+        return await this.storage.getSignedUrl(raw.slice(BRAND_STORAGE_PREFIX.length), { expiresInSec: RENDER_URL_TTL_SEC });
+      } catch (err) {
+        this.logger.warn(`Logo del brand non firmato (filone ${series.brandId}): ${msg(err)}`);
+        return undefined;
+      }
+    };
+    const withLogo = series.brandLogo;
+    const onPrimary = withLogo ? await sign(look.onPrimaryLogo?.raw) : undefined;
+    const onMedia = withLogo ? await sign(look.onMediaLogo?.raw) : undefined;
+    return {
+      palette: look.palette,
+      brand: brandForVideo(row.name, look, { onPrimary, onMedia }),
+      intro: series.brandIntro,
+      watermark: withLogo && Boolean(onMedia),
+      ...(onMedia ? { coverLogo: { src: onMedia, plate: look.onMediaLogo?.plate ?? false } } : {}),
+    };
   }
 }
 

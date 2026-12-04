@@ -223,6 +223,10 @@ export const SocialSeriesView = z.object({
   sourceCourseTitle: z.string().nullable(),
   knowledgeDocIds: z.array(z.string()),
   brandId: z.string().nullable(),
+  /** Logo piccolo del brand durante il video (se c'è un brand). */
+  brandLogo: z.boolean().default(true),
+  /** Scheda iniziale di brand prima del gancio (se c'è un brand). */
+  brandIntro: z.boolean().default(true),
   voice: SocialVoice.nullable(),
   postCount: z.number().int(),
   approvedCount: z.number().int(),
@@ -271,6 +275,8 @@ export const CreateSocialSeries = z.object({
   sourceCourseId: z.string().nullable().optional(),
   knowledgeDocIds: z.array(z.string()).max(20).default([]),
   brandId: z.string().nullable().optional(),
+  brandLogo: z.boolean().default(true),
+  brandIntro: z.boolean().default(true),
   voice: SocialVoice.nullable().optional(),
 });
 export type CreateSocialSeries = z.infer<typeof CreateSocialSeries>;

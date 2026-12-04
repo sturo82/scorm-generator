@@ -68,6 +68,16 @@ export function masterHash(master: unknown): string {
   return createHash('sha1').update(JSON.stringify(master ?? null)).digest('hex').slice(0, 16);
 }
 
+/**
+ * Impronta dei video: copione e brand scelto (brand, logo, scheda iniziale). Senza brand coincide con quella del
+ * copione, così i video già fatti non risultano da rifare.
+ */
+export function videoHash(master: unknown, series: { brandId: string | null; brandLogo: boolean; brandIntro: boolean }): string {
+  const base = masterHash(master);
+  if (!series.brandId) return base;
+  const sig = createHash('sha1').update(`${series.brandId}|${series.brandLogo ? 1 : 0}|${series.brandIntro ? 1 : 0}`).digest('hex').slice(0, 6);
+  return `${base}-${sig}`;
+}
 /** Chiave dell'immagine di una battuta: cambia se cambia ciò che deve mostrare. */
 export function mediaKey(s: { media?: string; stockQuery?: string; visual?: string; text: string }): string {
   return createHash('sha1').update(s.media === 'stock' && s.stockQuery ? `stock:${s.stockQuery}` : s.visual || s.text).digest('hex').slice(0, 12);
@@ -108,6 +118,7 @@ export class SocialService {
 
   async createSeries(tenantId: string, input: CreateSocialSeries): Promise<SocialSeriesView> {
     await this.assertSources(tenantId, input.sourceCourseId ?? null, input.knowledgeDocIds);
+    await this.assertBrand(tenantId, input.brandId);
     const row = await this.prisma.socialSeries.create({
       data: {
         tenantId,
@@ -120,6 +131,8 @@ export class SocialService {
         sourceCourseId: input.sourceCourseId ?? null,
         knowledgeDocIds: input.knowledgeDocIds,
         brandId: input.brandId ?? null,
+        brandLogo: input.brandLogo,
+        brandIntro: input.brandIntro,
         voice: input.voice ? (input.voice as object) : Prisma.DbNull,
       },
     });
@@ -128,6 +141,7 @@ export class SocialService {
 
   async updateSeries(tenantId: string, id: string, input: UpdateSocialSeries): Promise<SocialSeriesView> {
     const cur = await this.requireSeries(tenantId, id);
+    if (input.brandId !== undefined && input.brandId !== cur.brandId) await this.assertBrand(tenantId, input.brandId);
     if (input.sourceCourseId !== undefined || input.knowledgeDocIds !== undefined) {
       await this.assertSources(tenantId, input.sourceCourseId ?? cur.sourceCourseId, input.knowledgeDocIds ?? z.array(z.string()).catch([]).parse(cur.knowledgeDocIds));
     }
@@ -143,6 +157,8 @@ export class SocialService {
         ...(input.sourceCourseId !== undefined ? { sourceCourseId: input.sourceCourseId } : {}),
         ...(input.knowledgeDocIds !== undefined ? { knowledgeDocIds: input.knowledgeDocIds } : {}),
         ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
+        ...(input.brandLogo !== undefined ? { brandLogo: input.brandLogo } : {}),
+        ...(input.brandIntro !== undefined ? { brandIntro: input.brandIntro } : {}),
         ...(input.voice !== undefined ? { voice: input.voice ? (input.voice as object) : Prisma.DbNull } : {}),
       },
     });
@@ -430,7 +446,7 @@ export class SocialService {
   }
 
   async postView(r: PostRow, series: SeriesRow): Promise<SocialPostView> {
-    const hash = r.master ? masterHash(r.master) : null;
+    const hash = r.master ? videoHash(r.master, series) : null;
     const channels = channelsOf(series);
     const rawVideos = (r.videos ?? {}) as Record<string, { status?: string; key?: string; durationSec?: number; error?: string; of?: string }>;
     const videos: Partial<Record<SocialFormat, SocialVideoState>> = {};
@@ -526,6 +542,8 @@ export class SocialService {
       sourceCourseTitle: course?.title ?? null,
       knowledgeDocIds: z.array(z.string()).catch([]).parse(r.knowledgeDocIds),
       brandId: r.brandId,
+      brandLogo: r.brandLogo,
+      brandIntro: r.brandIntro,
       voice: SocialVoice.nullable().catch(null).parse(r.voice ?? null),
       postCount: posts.length,
       approvedCount: posts.filter((p) => p.status === 'APPROVED').length,
@@ -537,6 +555,11 @@ export class SocialService {
     };
   }
 
+  private async assertBrand(tenantId: string, brandId: string | null | undefined): Promise<void> {
+    if (!brandId) return;
+    const b = await this.prisma.brand.findFirst({ where: { id: brandId, tenantId }, select: { id: true } });
+    if (!b) throw new BadRequestException('Brand non trovato');
+  }
   private async assertSources(tenantId: string, courseId: string | null, docIds: string[]): Promise<void> {
     if (courseId) {
       const c = await this.prisma.course.findFirst({ where: { id: courseId, tenantId }, select: { id: true } });

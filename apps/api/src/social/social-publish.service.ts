@@ -20,7 +20,7 @@ import type { AppConfig } from '../config/configuration.js';
 import { AuditService } from '../observability/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OBJECT_STORAGE } from '../providers/provider.constants.js';
-import { SocialService, channelsOf, masterHash } from './social.service.js';
+import { SocialService, channelsOf, videoHash } from './social.service.js';
 
 interface StoredVideo {
   status?: string;
@@ -86,7 +86,7 @@ export class SocialPublishService {
     const tenantId = ctx.tenant.tenantId;
     const post = await this.social.requirePost(tenantId, postId);
     const series = await this.social.requireSeries(tenantId, post.seriesId);
-    const hash = post.master ? masterHash(post.master) : null;
+    const hash = post.master ? videoHash(post.master, series) : null;
     const videos = (post.videos ?? {}) as Record<string, StoredVideo>;
     const covers = (post.covers ?? {}) as Record<string, { key?: string }>;
     const copies = this.social.copiesOf(post);
@@ -117,7 +117,7 @@ export class SocialPublishService {
     }
     if (files === 0) throw new BadRequestException('Niente da scaricare: genera prima il video.');
     if (hash && Object.values(videos).some((v) => v.status === 'ready' && v.of !== hash)) {
-      zip.file('LEGGIMI.txt', 'Attenzione: il copione è cambiato dopo la creazione di alcuni video. Rigenera i video prima di pubblicare.\n');
+      zip.file('LEGGIMI.txt', 'Attenzione: il copione o il brand sono cambiati dopo la creazione di alcuni video. Rigenera i video prima di pubblicare.\n');
     }
     const key = `social/${tenantId}/${postId}/kit.zip`;
     await this.storage.putObject(key, await zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' }), { contentType: 'application/zip' });

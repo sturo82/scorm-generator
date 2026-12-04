@@ -944,6 +944,9 @@ model SocialSeries {
   sourceCourseId  String?
   knowledgeDocIds Json         @default("[]")
   brandId         String?
+  // Logo piccolo e scheda iniziale del brand nei video.
+  brandLogo       Boolean      @default(true)
+  brandIntro      Boolean      @default(true)
   // Voce dei video ({ provider, id, name }); vuoto = voce predefinita.
   voice           Json?
   // Idee proposte dall'AI, salvate finché l'utente non le cancella (SavedSocialIdea[]).

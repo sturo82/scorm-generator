@@ -56,7 +56,7 @@ export function PostPreview({ post, channels, busy }: { post: SocialPostView; ch
                   <p className="flex items-center gap-2 font-medium text-amber-700 dark:text-amber-300"><Loader2 className="size-4 animate-spin" /> {WORK_LABEL[post.work]}</p>
                 ) : (
                   <p className="text-muted-foreground">
-                    {allNone ? 'Voce, illustrazioni e un video per ogni formato. Costa in crediti la voce, le immagini e i minuti di video.' : anyStale ? 'Il copione è cambiato: rifai i video prima di pubblicare.' : 'Video aggiornati al copione.'}
+                    {allNone ? 'Voce, illustrazioni e un video per ogni formato. Costa in crediti la voce, le immagini e i minuti di video.' : anyStale ? 'Il copione o il brand sono cambiati: rifai i video prima di pubblicare.' : 'Video aggiornati a copione e brand.'}
                   </p>
                 )}
                 {post.workError && post.work === 'idle' && <p className="mt-1 text-destructive">{post.workError}</p>}
