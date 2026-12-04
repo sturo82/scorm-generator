@@ -4,6 +4,7 @@ import {
   type SpeechProvider,
   type SpeechSynthesizeInput,
   type SpeechSynthesizeResult,
+  type SpeechSynthesizeWithMarksResult,
   type SpeechVoice,
 } from '@scorm/domain';
 
@@ -215,6 +216,58 @@ export class HeygenSpeechProvider implements SpeechProvider {
       if (/voice|engine/i.test(err.message)) this.engineUnsupported.add(input.voice);
       return this.speak(input, undefined);
     }
+  }
+
+  /**
+   * Sintesi con i tempi di ogni parola (per i sottotitoli dei video): HeyGen Voice 1 li restituisce con la voce.
+   * Testi oltre 10.000 caratteri non servono qui (un video social ne ha poche centinaia).
+   */
+  async synthesizeWithMarks(input: SpeechSynthesizeInput): Promise<SpeechSynthesizeWithMarksResult> {
+    if (!input.voice) throw new ProviderUnavailableError('heygen-voice', new Error('manca la voce'), 'bad_input');
+    const speed = input.speed && Math.abs(input.speed - 1) > 0.01 ? { speed: Math.min(1.25, Math.max(0.75, input.speed)) } : {};
+    const body = JSON.stringify({
+      voice_id: input.voice,
+      text: input.text.slice(0, 10_000),
+      language: baseLang(input.language) || undefined,
+      model: this.model,
+      ...speed,
+      with_timestamps: true,
+      output_format: { encoding: 'mp3', sample_rate_hertz: 44100 },
+    });
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await this.pace();
+      let res: Response;
+      try {
+        res = await this.fetchImpl(`${this.baseUrl}/v3/models/audio/tts`, { method: 'POST', headers: this.headers(), body, signal: AbortSignal.timeout(120_000) });
+      } catch (err) {
+        if (attempt === 4) throw new ProviderUnavailableError('heygen-voice', err, 'timeout');
+        await sleep(3000 * (attempt + 1));
+        continue;
+      }
+      lastStatus = res.status;
+      if (res.status === 429 || res.status >= 500) {
+        const retryAfter = Number(res.headers.get('retry-after'));
+        await sleep((Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 4 * 2 ** attempt) * 1000);
+        continue;
+      }
+      if (res.status === 402) throw new ProviderUnavailableError('heygen-voice', new Error('insufficient credit'), 'quota');
+      if (!res.ok) {
+        const detail = (await res.text().catch(() => '')).slice(0, 200);
+        throw new ProviderUnavailableError('heygen-voice', new Error(`HTTP ${res.status} ${detail}`), /voice/i.test(detail) ? 'bad_input' : undefined);
+      }
+      const json = (await res.json()) as { data?: { audio_url?: string; original_words?: Array<{ text: string; start_time: number; end_time: number }> } };
+      const url = json.data?.audio_url;
+      if (!url) throw new ProviderUnavailableError('heygen-voice', new Error('risposta senza audio'));
+      const audio = await this.fetchImpl(url, { signal: AbortSignal.timeout(60_000) });
+      if (!audio.ok) throw new ProviderUnavailableError('heygen-voice', new Error(`download audio HTTP ${audio.status}`));
+      // I tag audio tra parentesi quadre ([excited]) non sono parole da mostrare nei sottotitoli.
+      const marks = (json.data?.original_words ?? [])
+        .filter((w) => w.text && !/^\[.*\]$/.test(w.text))
+        .map((w) => ({ word: w.text, startMs: Math.round(w.start_time * 1000), endMs: Math.round(w.end_time * 1000) }));
+      return { bytes: Buffer.from(await audio.arrayBuffer()), contentType: 'audio/mpeg', voice: input.voice, marks };
+    }
+    throw new ProviderUnavailableError('heygen-voice', new Error(`servizio occupato (HTTP ${lastStatus})`), 'rate_limited');
   }
 
   private async speak(input: SpeechSynthesizeInput, engine: string | undefined): Promise<SpeechSynthesizeResult> {

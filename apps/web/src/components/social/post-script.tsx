@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { CreditCost } from '@/components/ui/credit-cost';
 import { Input, Label, Textarea } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { useSocialPostActions } from '@/lib/api/hooks';
 import { errText } from '@/components/podcasts/podcast-labels';
@@ -14,7 +15,7 @@ import { useToast } from '@/components/ui/toast';
 const MAX_SCENES = 8;
 const MIN_SCENES = 2;
 /** Parole al secondo di una voce social (ritmo veloce). */
-const WORDS_PER_SEC = 2.6;
+const WORDS_PER_SEC = 2.9;
 
 const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
@@ -93,7 +94,7 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
           <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
             <Sparkles className="size-7 text-primary" aria-hidden />
             <p className="font-medium">Il copione non c&apos;è ancora</p>
-            <p className="max-w-md text-sm text-muted-foreground">L&apos;AI scrive un video di 30-55 secondi: un gancio, 4-7 scene con la voce e l&apos;illustrazione, e un invito finale. Poi lo correggi tu. Costa quanto un testo breve.</p>
+            <p className="max-w-md text-sm text-muted-foreground">L&apos;AI scrive un video verticale di 20-40 secondi: un gancio forte, 5-8 battute rapide con la frase a schermo e l&apos;immagine, e un invito finale. Poi lo correggi tu. Costa quanto un testo breve.</p>
             <Button onClick={write} disabled={busy || act.master.isPending}>
               {act.master.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Scrivi il copione<CreditCost items={[{ feature: 'text_standard', units: 1 }]} />
             </Button>
@@ -127,9 +128,37 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
                         <p className="text-xs text-muted-foreground">{wordCount(s.text)} parole</p>
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor={`sc-v-${i}`}>Cosa mostra l&apos;illustrazione</Label>
+                        <Label htmlFor={`sc-v-${i}`}>Cosa si vede</Label>
                         <Textarea id={`sc-v-${i}`} rows={3} maxLength={400} value={s.visual} onChange={(e) => setScene(i, { visual: e.target.value })} disabled={busy} />
                         <p className="text-xs text-muted-foreground">Senza testi scritti: i sottotitoli li aggiunge il video.</p>
+                      </div>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`sc-o-${i}`}>Frase a schermo</Label>
+                        <Input id={`sc-o-${i}`} maxLength={60} value={s.onScreen} placeholder="es. ZERO URGENZA" onChange={(e) => setScene(i, { onScreen: e.target.value.toUpperCase() })} disabled={busy} />
+                        <p className="text-xs text-muted-foreground">2-5 parole nel cartello giallo in alto.</p>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`sc-e-${i}`}>Parole da evidenziare</Label>
+                        <Input
+                          id={`sc-e-${i}`}
+                          value={s.emphasis.join(', ')}
+                          placeholder="es. urgenza"
+                          onChange={(e) => setScene(i, { emphasis: e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 4) })}
+                          disabled={busy}
+                        />
+                        <p className="text-xs text-muted-foreground">Separate da virgola, prese dal parlato.</p>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`sc-m-${i}`}>Immagine</Label>
+                        <Select id={`sc-m-${i}`} value={s.media} onChange={(e) => setScene(i, { media: e.target.value as 'stock' | 'illustration' })} disabled={busy}>
+                          <option value="illustration">Illustrazione AI</option>
+                          <option value="stock">Spezzone video reale</option>
+                        </Select>
+                        {s.media === 'stock' && (
+                          <Input aria-label={`Ricerca dello spezzone della scena ${i + 1} (in inglese)`} maxLength={80} value={s.stockQuery} placeholder="ricerca in inglese, es. team meeting" onChange={(e) => setScene(i, { stockQuery: e.target.value })} disabled={busy} />
+                        )}
                       </div>
                     </div>
                   </CardContent>
@@ -142,13 +171,13 @@ export function PostScript({ post, busy }: { post: SocialPostView; busy: boolean
               variant="outline"
               size="sm"
               disabled={draft.scenes.length >= MAX_SCENES || busy}
-              onClick={() => setDraft({ ...draft, scenes: [...draft.scenes, { id: `s${Date.now().toString(36)}`, text: '', visual: '' }] })}
+              onClick={() => setDraft({ ...draft, scenes: [...draft.scenes, { id: `s${Date.now().toString(36)}`, text: '', visual: '', onScreen: '', emphasis: [], media: 'illustration', stockQuery: '' }] })}
             >
               <Plus /> Aggiungi scena
             </Button>
             <span className="text-xs text-muted-foreground">
               {draft.scenes.length} scene · {words} parole · circa {seconds} secondi
-              {seconds > 60 && ' (oltre 60 s: YouTube Shorts non lo accetta)'}
+              {seconds > 45 && ' (sopra i 45 s il video perde ritmo: accorcia)'}
             </span>
           </div>
           <Card>

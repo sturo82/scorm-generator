@@ -8,6 +8,7 @@ import {
   SocialChannel,
   SocialCopy,
   SocialMaster,
+  SocialVoice,
   formatsForChannels,
   jsonSchemaOf,
   type CreateSocialPost,
@@ -111,6 +112,7 @@ export class SocialService {
         sourceCourseId: input.sourceCourseId ?? null,
         knowledgeDocIds: input.knowledgeDocIds,
         brandId: input.brandId ?? null,
+        voice: input.voice ? (input.voice as object) : Prisma.DbNull,
       },
     });
     return this.seriesView(row);
@@ -133,6 +135,7 @@ export class SocialService {
         ...(input.sourceCourseId !== undefined ? { sourceCourseId: input.sourceCourseId } : {}),
         ...(input.knowledgeDocIds !== undefined ? { knowledgeDocIds: input.knowledgeDocIds } : {}),
         ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
+        ...(input.voice !== undefined ? { voice: input.voice ? (input.voice as object) : Prisma.DbNull } : {}),
       },
     });
     return this.seriesView(row);
@@ -454,6 +457,7 @@ export class SocialService {
       sourceCourseTitle: course?.title ?? null,
       knowledgeDocIds: z.array(z.string()).catch([]).parse(r.knowledgeDocIds),
       brandId: r.brandId,
+      voice: SocialVoice.nullable().catch(null).parse(r.voice ?? null),
       postCount: count,
       approvedCount: approved,
       createdAt: r.createdAt.toISOString(),

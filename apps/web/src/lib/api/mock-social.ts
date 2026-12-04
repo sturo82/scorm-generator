@@ -7,14 +7,15 @@ let seq = 1;
 const uid = (p: string) => `${p}_${seq++}`;
 
 const SAMPLE_MASTER = {
-  hook: 'Il tuo corso lo finisce davvero qualcuno?',
+  hook: 'Il tuo corso parte dall’indice, non dal problema.',
   scenes: [
-    { id: 's1', text: 'Il tuo corso lo finisce davvero qualcuno? Quasi mai, e il motivo è semplice.', visual: 'Una scrivania con un laptop e un corso fermo al 12%' },
-    { id: 's2', text: 'Le persone non abbandonano per pigrizia: abbandonano perché non vedono a cosa serve.', visual: 'Un dipendente perplesso davanti a una lunga lista di moduli' },
-    { id: 's3', text: 'Parti da un problema reale del lavoro di ogni giorno, non dall’indice del manuale.', visual: 'Un collega che mostra una situazione concreta in ufficio' },
-    { id: 's4', text: 'Poi dai una sola cosa da fare subito. Il resto arriva dopo. Scrivici e ti mostriamo come.', visual: 'Un team che sorride davanti a una lavagna con una checklist' },
+    { id: 's1', text: 'Il tuo corso parte dall’indice, non dal problema.', visual: 'Mani che sfogliano un manuale spesso', onScreen: 'ERRORE COMUNE', emphasis: ['problema'], media: 'stock' as const, stockQuery: 'hands flipping manual pages' },
+    { id: 's2', text: 'Non è pigrizia: il corso non risponde a nessuna loro urgenza.', visual: 'Dipendente annoiato davanti allo schermo', onScreen: 'ZERO URGENZA', emphasis: ['urgenza'], media: 'stock' as const, stockQuery: 'bored employee computer' },
+    { id: 's3', text: 'Parti da un problema reale che hanno ogni giorno.', visual: 'Due colleghi davanti a una lavagna', onScreen: 'PROBLEMA REALE', emphasis: ['problema'], media: 'stock' as const, stockQuery: 'team whiteboard discussion' },
+    { id: 's4', text: 'Il contenuto viene dopo: prima viene il perché gli serve.', visual: 'Freccia da un punto interrogativo a un libro', onScreen: 'PRIMA IL PERCHÉ', emphasis: ['perché'], media: 'illustration' as const, stockQuery: '' },
+    { id: 's5', text: 'Salvalo prima di progettare il prossimo modulo.', visual: 'Una mano che salva un file', onScreen: 'SALVALO', emphasis: ['salvalo'], media: 'illustration' as const, stockQuery: '' },
   ],
-  cta: 'Scrivici e ti mostriamo come.',
+  cta: 'Salvalo prima di progettare il prossimo modulo.',
 };
 
 function sampleCopy(c: SocialChannel): SocialCopy {
@@ -29,7 +30,7 @@ function sampleCopy(c: SocialChannel): SocialCopy {
 
 export function createMockSocial() {
   const series: SocialSeriesView[] = [
-    { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, postCount: 1, approvedCount: 0, createdAt: now(), updatedAt: now() },
+    { id: 'ser_demo', title: 'Formazione che funziona', objective: 'Far capire perché i corsi non vengono finiti', audience: 'Responsabili HR', tone: 'Diretto, concreto', language: 'it', channels: ['linkedin', 'instagram', 'youtube_shorts'], sourceCourseId: null, sourceCourseTitle: null, knowledgeDocIds: [], brandId: null, voice: null, postCount: 1, approvedCount: 0, createdAt: now(), updatedAt: now() },
   ];
   const posts: SocialPostView[] = [];
   let webhook: SocialWebhookView = { url: null, active: true, secretHint: null, lastStatus: null, lastAt: null };
@@ -66,10 +67,17 @@ export function createMockSocial() {
   };
 
   return {
+    async listSocialVoices() {
+      return [
+        { provider: 'heygen' as const, id: 'oscar', name: 'Oscar engaging (ita)', gender: 'male' as const, previewUrl: null, mine: true, accent: false },
+        { provider: 'heygen' as const, id: 'giulia', name: 'Giulia engaging (ita)', gender: 'female' as const, previewUrl: null, mine: true, accent: false },
+        { provider: 'polly' as const, id: 'default', name: 'Voce standard (sintetica)', gender: 'female' as const, previewUrl: null, mine: false, accent: false },
+      ];
+    },
     async listSocialSeries() { await wait(150); series.forEach((s) => { s.postCount = posts.filter((x) => x.seriesId === s.id).length; }); return structuredClone(series); },
     async getSocialSeries(id: string) { const s = series.find((x) => x.id === id); if (!s) throw new Error('Filone non trovato'); return structuredClone(s); },
-    async createSocialSeries(input: Omit<SocialSeriesView, 'id' | 'postCount' | 'approvedCount' | 'createdAt' | 'updatedAt' | 'sourceCourseTitle'> & { sourceCourseId?: string | null; brandId?: string | null }) {
-      const s: SocialSeriesView = { ...input, sourceCourseId: input.sourceCourseId ?? null, sourceCourseTitle: null, brandId: input.brandId ?? null, id: uid('ser'), postCount: 0, approvedCount: 0, createdAt: now(), updatedAt: now() };
+    async createSocialSeries(input: Omit<SocialSeriesView, 'id' | 'postCount' | 'approvedCount' | 'createdAt' | 'updatedAt' | 'sourceCourseTitle' | 'voice'> & { sourceCourseId?: string | null; brandId?: string | null; voice?: SocialSeriesView['voice'] }) {
+      const s: SocialSeriesView = { ...input, sourceCourseId: input.sourceCourseId ?? null, sourceCourseTitle: null, brandId: input.brandId ?? null, voice: input.voice ?? null, id: uid('ser'), postCount: 0, approvedCount: 0, createdAt: now(), updatedAt: now() };
       series.unshift(s);
       return structuredClone(s);
     },

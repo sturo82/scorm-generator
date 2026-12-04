@@ -189,6 +189,28 @@ export const SocialDelivery = z.object({
 });
 export type SocialDelivery = z.infer<typeof SocialDelivery>;
 
+/** Voce dei video del filone: una voce HeyGen (naturale) o Polly (di riserva). */
+export const SocialVoice = z.object({
+  provider: z.enum(['heygen', 'polly']),
+  id: z.string().min(1).max(80),
+  name: z.string().max(80).default(''),
+});
+export type SocialVoice = z.infer<typeof SocialVoice>;
+
+/** Una voce tra cui scegliere, con l'ascolto di prova. */
+export const SocialVoiceOption = z.object({
+  provider: z.enum(['heygen', 'polly']),
+  id: z.string(),
+  name: z.string(),
+  gender: z.enum(['female', 'male', 'unknown']),
+  previewUrl: z.string().nullable(),
+  /** Voce propria dell'azienda (creata o clonata). */
+  mine: z.boolean(),
+  /** Non è madrelingua: può avere un accento. */
+  accent: z.boolean(),
+});
+export type SocialVoiceOption = z.infer<typeof SocialVoiceOption>;
+
 export const SocialSeriesView = z.object({
   id: z.string(),
   title: z.string(),
@@ -201,6 +223,7 @@ export const SocialSeriesView = z.object({
   sourceCourseTitle: z.string().nullable(),
   knowledgeDocIds: z.array(z.string()),
   brandId: z.string().nullable(),
+  voice: SocialVoice.nullable(),
   postCount: z.number().int(),
   approvedCount: z.number().int(),
   createdAt: z.string(),
@@ -240,6 +263,7 @@ export const CreateSocialSeries = z.object({
   sourceCourseId: z.string().nullable().optional(),
   knowledgeDocIds: z.array(z.string()).max(20).default([]),
   brandId: z.string().nullable().optional(),
+  voice: SocialVoice.nullable().optional(),
 });
 export type CreateSocialSeries = z.infer<typeof CreateSocialSeries>;
 

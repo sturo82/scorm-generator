@@ -1,4 +1,4 @@
-import type { SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
+import type { SocialVoiceOption, SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
 import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, Assessment, Block, Brief, BriefDraft, CreditQuoteItem, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteView, FeedCategory, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import { confirmOverBudget, notifyInsufficientCredits, parseOverBudget } from '../billing-events';
@@ -927,6 +927,9 @@ export class HttpApiClient implements ApiClient {
     return this.request<SlideImportView>(`/courses/${courseId}/slides/imports/${importId}/chapters`, { method: 'PUT', body: JSON.stringify({ chapters }) });
   }
   // --- Social ----------------------------------------------------------------
+  listSocialVoices(language: string) {
+    return this.request<SocialVoiceOption[]>(`/social/voices?language=${encodeURIComponent(language)}`);
+  }
   listSocialSeries() {
     return this.request<SocialSeriesView[]>('/social/series');
   }

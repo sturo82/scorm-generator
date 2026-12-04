@@ -15,6 +15,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { SocialMediaService } from './social-media.service.js';
 import { SocialPublishService } from './social-publish.service.js';
 import { SocialService } from './social.service.js';
+import { SocialVoicesService } from './social-voices.service.js';
 
 const Focus = z.object({ focus: z.string().trim().max(300).optional() });
 const Channels = z.object({ channels: z.array(SocialChannel).optional() });
@@ -31,6 +32,7 @@ export class SocialController {
     private readonly social: SocialService,
     private readonly media: SocialMediaService,
     private readonly publish: SocialPublishService,
+    private readonly voices: SocialVoicesService,
   ) {}
 
   // --- Integrazione (prima delle rotte con :id) -----------------------------
@@ -57,6 +59,12 @@ export class SocialController {
   @Roles('ADMIN')
   testWebhook(@CurrentContext() ctx: AuthContext) {
     return this.publish.test(ctx);
+  }
+
+  /** Voci per i video, con l'ascolto di prova. */
+  @Get('voices')
+  listVoices(@Query('language') language?: string) {
+    return this.voices.list(language ?? 'it');
   }
 
   // --- Filoni ---------------------------------------------------------------

@@ -1,4 +1,4 @@
-import type { SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
+import type { SocialVoiceOption, SocialSeriesView, SocialPostView, CreateSocialSeries, UpdateSocialSeries, CreateSocialPost, UpdateSocialPost, SocialIdea, SocialChannel, SocialFormat, SocialWebhookView, UpdateSocialWebhook } from '@scorm/contracts';
 import type { VoiceLibraryItem, VoiceStudioEstimate, PodcastVoiceProvider, CreatePodcast, CreatePodcastEpisode, PodcastIdea, SuggestPodcastIdeas, PodcastEstimateView, PodcastListItem, PodcastScript, PodcastView, PodcastVoiceOption, PodcastFeedVisibility, UpdatePodcast, UpdatePodcastEpisodes } from '@scorm/contracts';
 import type { StartSlidesAutopilot, DashboardSummary, AutopilotView, CourseCreditsView, CourseEstimateInput, CourseEstimateOptions, CourseEstimateView, LessonEstimateView, SlideImportEstimateView, CreditQuoteItem, CreditQuoteView, WalletTransactionsView, WalletView } from '@scorm/contracts';
 import type {
@@ -850,6 +850,7 @@ export interface ApiClient {
   trimImportVideo(courseId: string, importId: string, index: number, trim: { start: number; end: number } | null): Promise<SlideImportView>;
   // --- Social ----------------------------------------------------------------
   listSocialSeries(): Promise<SocialSeriesView[]>;
+  listSocialVoices(language: string): Promise<SocialVoiceOption[]>;
   getSocialSeries(id: string): Promise<SocialSeriesView>;
   createSocialSeries(input: CreateSocialSeries): Promise<SocialSeriesView>;
   updateSocialSeries(id: string, input: UpdateSocialSeries): Promise<SocialSeriesView>;

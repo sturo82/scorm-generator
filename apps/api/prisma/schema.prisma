@@ -944,6 +944,8 @@ model SocialSeries {
   sourceCourseId  String?
   knowledgeDocIds Json         @default("[]")
   brandId         String?
+  // Voce dei video ({ provider, id, name }); vuoto = voce predefinita.
+  voice           Json?
   posts           SocialPost[]
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt

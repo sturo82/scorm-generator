@@ -1,21 +1,24 @@
-import { BadRequestException, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, Optional, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { mp3DurationMs } from '@scorm/adapters/polly';
+import { PexelsVideoSearch } from '@scorm/adapters/stock';
 import type { ImageProvider, LLMProvider, ObjectStorage, SpeechProvider } from '@scorm/domain';
 import {
   SOCIAL_CHANNELS,
   SOCIAL_FORMAT_SIZE,
   SocialMaster,
+  SocialVoice,
+  alignWordsToText,
   formatsForChannels,
   jsonSchemaOf,
   type SocialChannel,
   type SocialFormat,
   type SocialPostView,
-  type VideoSpec,
+  type SocialVideoSpec,
   type WordMark,
 } from '@scorm/contracts';
 import type { AppConfig } from '../config/configuration.js';
@@ -26,18 +29,23 @@ import { UsageMeterService } from '../metering/usage-meter.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { IMAGE_PROVIDER, LLM_PROVIDER, OBJECT_STORAGE, SPEECH_PROVIDER } from '../providers/provider.constants.js';
 import { SocialService, channelsOf, masterHash, type PostRow } from './social.service.js';
+import { SOCIAL_HEYGEN_SPEECH, SOCIAL_DEFAULT_VOICE } from './social.constants.js';
 import { buildSrt, sceneWordRanges } from './social-timing.js';
 
-/** Stile delle illustrazioni, lo stesso dei cartoon dei corsi. */
 /** Stile delle immagini dei social: acceso e contrastato (non quello sobrio delle lezioni), pensato per il verticale. */
 export const SOCIAL_STYLE_SUFFIX =
   ', bold vibrant editorial illustration, saturated punchy colors, strong contrast, dramatic lighting, dynamic close-up composition, ' +
   'expressive modern characters, depth of field, vertical framing with the subject in the center, no text, no letters, no logos, high detail';
 const NEGATIVE = 'text, letters, words, captions, labels, watermark, signature, typography';
-const KEN_BURNS = ['in', 'out', 'left', 'right'] as const;
 const LEASE_MS = 10 * 60_000;
 const FPS = 30;
-const DEFAULT_PALETTE = ['#0f766e', '#f59e0b'];
+/** Colore principale e d'accento di default: l'accento giallo risalta su ogni immagine. */
+const DEFAULT_PALETTE: [string, string] = ['#0f766e', '#facc15'];
+/** Le parole dei social si dicono un po' più veloci del parlato normale. */
+const VOICE_SPEED = 1.08;
+/** Gli indirizzi dei file passati al render devono valere per tutto il montaggio. */
+const RENDER_URL_TTL_SEC = 2 * 3600;
+const MAX_CLIP_BYTES = 80 * 1024 * 1024;
 
 const PromptsOut = z.object({ prompts: z.array(z.string()) });
 const PROMPTS_SCHEMA = jsonSchemaOf(PromptsOut, 'ImagePrompts');
@@ -75,6 +83,7 @@ export class SocialMediaService implements OnModuleInit {
     @Inject(SPEECH_PROVIDER) private readonly speech: SpeechProvider,
     @Inject(IMAGE_PROVIDER) private readonly images: ImageProvider,
     @Inject(LLM_PROVIDER) private readonly llm: LLMProvider,
+    @Optional() @Inject(SOCIAL_HEYGEN_SPEECH) private readonly heygenSpeech: SpeechProvider | null = null,
   ) {}
 
   /** Dopo un riavvio: libera le riserve dei lavori rimasti appesi e li segna come interrotti. */
@@ -135,12 +144,14 @@ export class SocialMediaService implements OnModuleInit {
     });
     if (formats.length === 0) throw new BadRequestException('Video già aggiornati: niente da rifare.');
     const text = voiceText(master.data);
-    const needAudio = !post.audioKey || post.audioOf !== hash;
+    const needAudio = !post.audioKey || post.audioOf !== hash || !post.audioKey.includes(`-${voiceTag(this.voiceOf(series))}`);
     const illust = (post.illustrations ?? {}) as Record<string, string>;
-    const missingImages = master.data.scenes.filter((s) => !illust[sha(s.visual || s.text)]).length;
+    // Si prenota un'immagine per ogni battuta senza ancora un'immagine o uno spezzone (gli spezzoni non costano:
+    // la prenotazione in più si libera alla fine).
+    const missingImages = master.data.scenes.filter((s) => !illust[mediaKey(s)]).length;
     // Durata massima prevista: ~0,45 s per parola + coda. Si addebita poi quella reale (a minuti iniziati).
     const words = text.split(/\s+/).filter(Boolean).length;
-    const maxMinutes = (formats.length * (words * 0.45 + 4)) / 60;
+    const maxMinutes = (formats.length * (words * 0.45 + 5)) / 60;
     const items: BillItem[] = [
       ...(needAudio ? [{ feature: 'audio_narration', units: Math.max(0.1, text.length / 1000) }] : []),
       ...(missingImages ? [{ feature: 'image_generation', units: missingImages }] : []),
@@ -177,29 +188,27 @@ export class SocialMediaService implements OnModuleInit {
       const lang = series.language;
 
       // 1. Voce e sottotitoli.
+      const voice = this.voiceOf(series);
       let audio: Buffer;
       let marks: WordMark[];
       let audioKey = initial.audioKey;
       let audioSec = initial.audioSec ?? 0;
       let srtKey = initial.srtKey;
       if (needAudio) {
-        const engine = this.config.get('media', { infer: true }).speechEngine;
-        // Testo semplice, senza le pause lunghe delle lezioni: nei social il ritmo è veloce.
-        const tts = await this.speech.synthesizeWithMarks!({ text, language: ttsLocale(lang), engine });
+        const tts = await this.synthesize(tenantId, text, lang, voice);
         audio = Buffer.from(tts.bytes);
-        marks = tts.marks as WordMark[];
+        // I tempi della voce non hanno la punteggiatura: si rimettono le parole del copione (sottotitoli che vanno a capo sulle frasi).
+        marks = alignWordsToText(tts.marks, text);
         const ms = Math.max(mp3DurationMs(audio) || 0, marks.length ? marks[marks.length - 1]!.endMs : 0);
         audioSec = ms / 1000;
         const oldAudio = audioKey;
         const oldSrt = srtKey;
-        audioKey = `social/${tenantId}/${id}/voce-${hash}.mp3`;
+        audioKey = `social/${tenantId}/${id}/voce-${hash}-${voiceTag(voice)}.mp3`;
         srtKey = `social/${tenantId}/${id}/sottotitoli-${hash}.srt`;
         await this.storage.putObject(audioKey, audio, { contentType: tts.contentType || 'audio/mpeg' });
         await this.storage.putObject(srtKey, Buffer.from(buildSrt(marks), 'utf8'), { contentType: 'application/x-subrip' });
-        await this.storage.putObject(`social/${tenantId}/${id}/voce-${hash}.marks.json`, Buffer.from(JSON.stringify(marks)), { contentType: 'application/json' });
         for (const old of [oldAudio, oldSrt]) if (old && old !== audioKey && old !== srtKey) await this.storage.deleteObject(old).catch(() => undefined);
         actual['audio_narration'] = text.length / 1000;
-        void this.meter.record({ tenantId, courseId: null, provider: 'POLLY', model: `polly-${engine}`, unit: 'CHARACTERS', quantity: text.length, source: 'social_voice' });
         await this.prisma.socialPost.update({
           where: { id },
           data: { audioKey, audioMarks: marks as object, audioSec, audioOf: hash, srtKey, work: 'rendering' },
@@ -210,9 +219,31 @@ export class SocialMediaService implements OnModuleInit {
         await this.prisma.socialPost.update({ where: { id }, data: { work: 'rendering' } });
       }
 
-      // 2. Illustrazioni verticali (2:3): una sola immagine per tutti i formati, ritagliata da ciascuno.
-      const illustrations = { ...((initial.illustrations ?? {}) as Record<string, string>) };
-      const todo = master.scenes.filter((s) => !illustrations[sha(s.visual || s.text)]);
+      // 2. Immagine di ogni battuta: uno spezzone reale per le scene filmabili (se la ricerca video è attiva),
+      // altrimenti un'illustrazione verticale (2:3) che ogni formato ritaglia.
+      const media = { ...((initial.illustrations ?? {}) as Record<string, string>) };
+      const vertical = formats.some((f) => SOCIAL_FORMAT_SIZE[f].height > SOCIAL_FORMAT_SIZE[f].width);
+      const stock = this.stockVideos();
+      const usedClips = new Set<string>();
+      for (const s of master.scenes) {
+        const k = mediaKey(s);
+        if (media[k] || s.media !== 'stock' || !s.stockQuery || !stock) continue;
+        try {
+          const clip = await stock.find(s.stockQuery, { orientation: vertical ? 'portrait' : 'landscape', minSec: 4, exclude: usedClips });
+          if (!clip) continue;
+          usedClips.add(clip.id);
+          const res = await fetch(clip.url, { signal: AbortSignal.timeout(90_000) });
+          if (!res.ok) throw new Error(`download ${res.status}`);
+          const bytes = Buffer.from(await res.arrayBuffer());
+          if (bytes.byteLength > MAX_CLIP_BYTES) continue;
+          const key = `social/${tenantId}/${id}/clip-${k}.mp4`;
+          await this.storage.putObject(key, bytes, { contentType: 'video/mp4' });
+          media[k] = key;
+        } catch (err) {
+          this.logger.warn(`Spezzone non trovato per «${s.stockQuery}» (uscita ${id}): ${msg(err)}`);
+        }
+      }
+      const todo = master.scenes.filter((s) => !media[mediaKey(s)]);
       if (todo.length) {
         const prompts = await this.imagePrompts(tenantId, lang, todo.map((s) => s.visual || s.text));
         for (let i = 0; i < todo.length; i++) {
@@ -220,26 +251,22 @@ export class SocialMediaService implements OnModuleInit {
           try {
             const res = await this.images.generate({ prompt: `${prompts[i]}${SOCIAL_STYLE_SUFFIX}`, negativePrompt: NEGATIVE, width: 1024, height: 1536 } as Parameters<ImageProvider['generate']>[0]);
             const ext = res.contentType.includes('jpeg') ? 'jpg' : 'png';
-            const key = `social/${tenantId}/${id}/img-${sha(s.visual || s.text)}.${ext}`;
+            const key = `social/${tenantId}/${id}/img-${mediaKey(s)}.${ext}`;
             await this.storage.putObject(key, Buffer.from(res.bytes), { contentType: res.contentType });
-            illustrations[sha(s.visual || s.text)] = key;
+            media[mediaKey(s)] = key;
             actual['image_generation'] = (actual['image_generation'] ?? 0) + 1;
             void this.meter.record({ tenantId, courseId: null, provider: 'BEDROCK_IMAGE', model: this.config.get('media', { infer: true }).imageModelId, unit: 'IMAGES', quantity: 1, source: 'social_image' });
           } catch (err) {
             this.logger.warn(`Illustrazione non generata (uscita ${id}): ${msg(err)}`);
           }
         }
-        await this.prisma.socialPost.update({ where: { id }, data: { illustrations: illustrations as object } });
       }
-      const dataUrls: Array<string | undefined> = [];
+      await this.prisma.socialPost.update({ where: { id }, data: { illustrations: media as object } });
+      const sceneMedia: Array<SocialVideoSpec['beats'][number]['media']> = [];
       for (const s of master.scenes) {
-        const key = illustrations[sha(s.visual || s.text)];
-        if (!key) {
-          dataUrls.push(undefined);
-          continue;
-        }
-        const bytes = await this.storage.getObject(key);
-        dataUrls.push(`data:${key.endsWith('.jpg') ? 'image/jpeg' : 'image/png'};base64,${bytes.toString('base64')}`);
+        const key = media[mediaKey(s)];
+        const url = key ? await this.storage.getSignedUrl(key, { expiresInSec: RENDER_URL_TTL_SEC }) : null;
+        sceneMedia.push(url ? { kind: key!.endsWith('.mp4') ? 'video' : 'image', src: url, startSec: 0 } : undefined);
       }
 
       // 3. Un video per formato.
@@ -248,18 +275,20 @@ export class SocialMediaService implements OnModuleInit {
       let videos = { ...((await this.prisma.socialPost.findUniqueOrThrow({ where: { id }, select: { videos: true } })).videos as Record<string, StoredVideo>) };
       for (const f of formats) {
         try {
-          const spec: VideoSpec = {
+          const spec: SocialVideoSpec = {
             version: 1,
             canvas: { ...SOCIAL_FORMAT_SIZE[f], fps: FPS },
-            theme: { palette, bg: '#0b1220', fontFamily: 'Inter' },
-            voiceover: { text, lang },
-            scenes: master.scenes.map((s, i) => ({
+            palette,
+            hook: master.hook,
+            beats: master.scenes.map((s, i) => ({
               id: s.id,
-              durationHint: 'auto' as const,
-              layers: [],
-              wordRange: ranges[i],
-              illustration: { prompt: s.visual || s.text, src: dataUrls[i], kenBurns: KEN_BURNS[i % KEN_BURNS.length]! },
+              wordRange: ranges[i]!,
+              onScreen: s.onScreen,
+              emphasis: s.emphasis,
+              media: sceneMedia[i],
+              presenter: false,
             })),
+            ...(master.cta ? { cta: { text: master.cta, kicker: series.title } } : {}),
           };
           const out = await this.render({ spec, audio: new Uint8Array(audio), audioContentType: 'audio/mpeg', words: marks });
           const key = `social/${tenantId}/${id}/video-${f.replace(':', 'x')}-${hash}.mp4`;
@@ -279,7 +308,7 @@ export class SocialMediaService implements OnModuleInit {
 
       // 4. Copertine per canale (un fotogramma per formato). Non bloccano il resto.
       await this.prisma.socialPost.update({ where: { id }, data: { work: 'packaging' } });
-      await this.makeCovers(initial, series.title, channelsOf(series), dataUrls.find(Boolean), palette, hash);
+      await this.makeCovers(initial, series.title, channelsOf(series), sceneMedia.find((m) => m?.kind === 'image')?.src, palette, hash);
     } catch (err) {
       failure = msg(err);
       this.logger.warn(`Produzione uscita ${id} fallita: ${failure}`);
@@ -326,13 +355,39 @@ export class SocialMediaService implements OnModuleInit {
     await this.prisma.socialPost.update({ where: { id: post.id }, data: { covers: covers as object } });
   }
 
-  private async render(input: { spec: VideoSpec; audio: Uint8Array; audioContentType: string; words: WordMark[] }): Promise<{ bytes: Uint8Array; durationSec: number }> {
+  private async render(input: { spec: SocialVideoSpec; audio: Uint8Array; audioContentType: string; words: WordMark[] }): Promise<{ bytes: Uint8Array; durationSec: number }> {
     const cfg = this.config.get('cartoonVideo', { infer: true });
     const video = await import('@scorm/video');
     if (cfg.renderMode === 'lambda') {
-      return video.renderPillolaOnLambda(input, { region: cfg.lambdaRegion, functionName: cfg.lambdaFunctionName, serveUrl: cfg.lambdaServeUrl });
+      return video.renderSocialVideoOnLambda(input, { region: cfg.lambdaRegion, functionName: cfg.lambdaFunctionName, serveUrl: cfg.lambdaServeUrl });
     }
-    return video.renderPillola(input);
+    return video.renderSocialVideo(input);
+  }
+
+  /** Voce scelta nel filone, o quella predefinita (HeyGen se disponibile, altrimenti Polly). */
+  voiceOf(series: { voice: unknown }): SocialVoice {
+    const chosen = SocialVoice.nullable().catch(null).parse(series.voice ?? null);
+    if (chosen && (chosen.provider === 'polly' || this.heygenSpeech)) return chosen;
+    return this.heygenSpeech ? SOCIAL_DEFAULT_VOICE : { provider: 'polly', id: 'default', name: 'Voce standard' };
+  }
+
+  /** Voce con i tempi parola per parola, dal fornitore della voce scelta. */
+  private async synthesize(tenantId: string, text: string, lang: string, voice: SocialVoice) {
+    if (voice.provider === 'heygen' && this.heygenSpeech?.synthesizeWithMarks) {
+      const tts = await this.heygenSpeech.synthesizeWithMarks({ text, language: lang, voice: voice.id, speed: VOICE_SPEED });
+      void this.meter.record({ tenantId, courseId: null, provider: 'HEYGEN', model: 'heygen-voice-1', unit: 'CHARACTERS', quantity: text.length, source: 'social_voice', region: 'global' });
+      return tts;
+    }
+    const engine = this.config.get('media', { infer: true }).speechEngine;
+    const tts = await this.speech.synthesizeWithMarks!({ text, language: ttsLocale(lang), engine });
+    void this.meter.record({ tenantId, courseId: null, provider: 'POLLY', model: `polly-${engine}`, unit: 'CHARACTERS', quantity: text.length, source: 'social_voice' });
+    return tts;
+  }
+
+  /** Ricerca degli spezzoni video reali (Pexels), se è configurata la chiave. */
+  private stockVideos(): PexelsVideoSearch | null {
+    const key = this.config.get('stock', { infer: true }).pexelsApiKey;
+    return key ? new PexelsVideoSearch({ apiKey: key }) : null;
   }
 
   private async renderCover(props: { width: number; height: number; imageSrc?: string; title: string; kicker?: string; palette?: string[] }): Promise<{ bytes: Uint8Array; contentType: string }> {
@@ -373,7 +428,7 @@ export class SocialMediaService implements OnModuleInit {
     }
   }
 
-  private async paletteOf(tenantId: string, brandId: string | null): Promise<string[]> {
+  private async paletteOf(tenantId: string, brandId: string | null): Promise<[string, string]> {
     if (!brandId) return DEFAULT_PALETTE;
     const brand = await this.prisma.brand.findFirst({ where: { id: brandId, tenantId }, select: { definition: true } });
     const colors = (brand?.definition as { colors?: { primary?: string; secondary?: string } } | undefined)?.colors;
@@ -385,4 +440,14 @@ export class SocialMediaService implements OnModuleInit {
 /** Testo letto dalla voce: le scene una dopo l'altra (il gancio e l'invito finale sono già dentro). */
 export function voiceText(master: SocialMaster): string {
   return master.scenes.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ');
+}
+
+/** Chiave dell'immagine di una battuta: cambia se cambia ciò che deve mostrare. */
+function mediaKey(s: { media?: string; stockQuery?: string; visual?: string; text: string }): string {
+  return sha(s.media === 'stock' && s.stockQuery ? `stock:${s.stockQuery}` : s.visual || s.text);
+}
+
+/** Parte del nome del file della voce che dipende dalla voce scelta (cambiando voce, la voce si rifà). */
+function voiceTag(v: SocialVoice): string {
+  return sha(`${v.provider}:${v.id}`).slice(0, 8);
 }
