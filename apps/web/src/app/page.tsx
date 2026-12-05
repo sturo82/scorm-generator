@@ -3,7 +3,7 @@ import { ArrowRight, Check, ChevronDown, Database, FileCheck2, FolderTree, Gauge
 import type { LucideIcon } from 'lucide-react';
 import { HeroMock } from '@/components/landing/hero-mock';
 import { FeatureExplorer } from '@/components/landing/feature-explorer';
-import { AskDemo, BrandDemo, CostDemo, LessonFormats, SocialDemo, StudioDemo } from '@/components/landing/demos';
+import { AskDemo, BrandDemo, CostDemo, LessonFormats, PodcastDemo, SocialDemo, StudioDemo } from '@/components/landing/demos';
 import { Reveal } from '@/components/landing/reveal';
 
 const STEPS: Array<{ icon: LucideIcon; title: string; desc: string }> = [
@@ -19,6 +19,88 @@ const TRUST: Array<{ icon: LucideIcon; title: string; desc: string }> = [
   { icon: Gauge, title: 'Costi sotto controllo', desc: 'Preventivo in crediti prima di ogni generazione e consumi sempre visibili.' },
   { icon: FolderTree, title: 'Un posto per tutto il team', desc: 'Corsi in cartelle, libreria condivisa di video e immagini con l’indicazione di dove sono usati, brand multipli.' },
   { icon: Timer, title: 'Lavori lunghi in background', desc: 'Corsi, clip con avatar e montaggi girano sul server: chiudi la pagina e ritrovi il lavoro dove era arrivato.' },
+];
+
+
+const CATALOG: Array<{ title: string; items: string[] }> = [
+  {
+    title: 'Creare',
+    items: [
+      'Corso da un argomento, con fonti cercate per te (da 1 a 25)',
+      'Corso dai tuoi documenti: PDF, Word, PowerPoint, Excel, testo, sottotitoli',
+      'Video con avatar da un PDF di slide, con copioni da rivedere',
+      'Video con avatar dai tuoi video, un capitolo per video',
+      'Podcast con 1-4 conduttori virtuali e puntate scritte dall’AI',
+      'Contenuti social per LinkedIn, Instagram, TikTok, YouTube Shorts, Facebook e X',
+      'Avatar da foto o da descrizione, con la voce a tua scelta',
+      'Corsi in italiano, English, Español, Français e Deutsch',
+    ],
+  },
+  {
+    title: 'Rifinire',
+    items: [
+      'Editor a blocchi: aggiungi, duplica, elimina e riordina trascinando',
+      'Rigenera una lezione con un’istruzione («tono più formale»)',
+      'Immagini generate dall’AI, foto stock o dalla tua libreria',
+      'Voce narrante standard o Voce HD',
+      'Video YouTube e Vimeo, o caricati, con trascrizione modificabile',
+      'Test intermedi e test finale, creati, rifatti o tolti con un clic',
+      'Approvazione lezione per lezione, oppure «Approva tutto»',
+      'Quattro formati: studio, video, pillola e pillola interattiva',
+    ],
+  },
+  {
+    title: 'Studio video',
+    items: [
+      'Copioni modificabili con barra delle parole e «Adatta alla durata»',
+      'Linea del tempo: taglia, dividi, duplica, riordina i capitoli',
+      'Regia: automatica, presentatore, affiancata o sovrimpressione',
+      'Inquadratura, zoom sul volto e resa dell’immagine',
+      'Glossario di pronuncia per nomi e sigle',
+      'Copertina, schermata finale e sottotitoli incisi',
+      'Si rifanno solo le clip il cui copione è cambiato',
+      'Sezioni con un quiz ciascuna per le presentazioni lunghe',
+    ],
+  },
+  {
+    title: 'Pubblicare',
+    items: [
+      'Anteprima come la vedrà chi studia',
+      'Pacchetto SCORM 2004 4th Edition o SCORM 1.2',
+      '«Chiedi al corso» dentro il pacchetto, con ricerca semantica opzionale',
+      'MP4 per i video della libreria',
+      'Feed RSS per Spotify e Apple Podcasts, privato o pubblico',
+      'Kit social con una cartella per piattaforma: video, copertina, .srt e testo',
+      'Invio a Make, Zapier e n8n solo con il tuo clic',
+      'Formato Tormentone: problema, urlo del brand, logo a tutto schermo',
+    ],
+  },
+  {
+    title: 'Organizzare',
+    items: [
+      'Knowledge globale riusabile, con stato In coda, Elaborazione, Pronto',
+      'Knowledge strutturata: sintesi, argomenti e glossario dai tuoi file',
+      'Knowledge per singolo capitolo nei video',
+      'Libreria media condivisa, con l’indicazione di dove ogni file è usato',
+      'Corsi in cartelle e più brand con colori, logo e font',
+      'Dashboard con scorciatoie, ultimi lavori e contatori',
+      'Generazioni lunghe in background: chiudi la pagina e riprendi dopo',
+      'Idee salvate nei filoni social e nei podcast',
+    ],
+  },
+  {
+    title: 'Controllare',
+    items: [
+      'Preventivo massimo in crediti prima di ogni generazione',
+      'Wallet personale e wallet azienda, con ricarica da carta',
+      'Crediti usati per ogni corso nella scheda Pubblica',
+      'Pagina Utilizzo con consumi e funzioni del piano',
+      'Registro Audit di tutte le operazioni',
+      'Utenti con quattro ruoli e dati separati per azienda',
+      'Avatar visibili a tutta l’azienda o solo ad alcuni utenti',
+      'Consenso richiesto per gli avatar da foto',
+    ],
+  },
 ];
 
 const STATS: Array<[string, string]> = [
@@ -54,6 +136,7 @@ export default function HomePage() {
           <nav aria-label="Sezioni" className="hidden items-center gap-7 text-sm text-white/70 md:flex">
             <a href="#funzioni" className="transition-colors hover:text-white">Cosa fa</a>
             <a href="#prova" className="transition-colors hover:text-white">Provalo</a>
+            <a href="#tutto" className="transition-colors hover:text-white">Tutto incluso</a>
             <a href="#sicurezza" className="transition-colors hover:text-white">Sicurezza</a>
             <a href="#faq" className="transition-colors hover:text-white">Domande</a>
           </nav>
@@ -239,6 +322,36 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Podcast */}
+
+      <section className="border-y bg-[hsl(160_24%_6%)] py-20 text-white md:py-28">
+        <div className="mx-auto max-w-[1360px] px-5 sm:px-8">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-semibold uppercase tracking-wider text-emerald-300">Podcast</p>
+            <h2 className="mt-3 text-balance text-3xl font-bold tracking-tight md:text-4xl">Una serie con conduttori virtuali, da ascoltare ovunque</h2>
+            <p className="mt-4 text-pretty text-white/65 md:text-lg">
+              Scegli i partecipanti, descrivi la puntata e parti dai tuoi documenti: l’AI scrive il copione, tu lo correggi e registri le voci. Poi pubblichi con un feed RSS. Provalo qui sotto.
+            </p>
+          </Reveal>
+          <Reveal className="mt-12" delay={80}>
+            <PodcastDemo />
+          </Reveal>
+          <Reveal className="mx-auto mt-10 grid max-w-5xl gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4" delay={120}>
+            {[
+              ['Linea editoriale', 'Tema, ritmo e stile della conversazione e pubblico di riferimento.'],
+              ['Proponi idee', 'L’AI suggerisce gli argomenti delle prossime puntate e li salva.'],
+              ['Fonti per puntata', 'Con documenti o articoli la puntata si basa su quelli.'],
+              ['Le tue voci', 'Crei nuove voci dalla pagina Podcast, dove disponibile sul tuo account.'],
+            ].map(([t, d]) => (
+              <div key={t} className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+                <p className="font-semibold">{t}</p>
+                <p className="mt-1 text-white/60">{d}</p>
+              </div>
+            ))}
+          </Reveal>
+        </div>
+      </section>
+
       {/* Brand */}
       <section className="border-y bg-muted/40 py-20 md:py-28">
         <div className="mx-auto max-w-[1360px] px-5 sm:px-8">
@@ -252,6 +365,35 @@ export default function HomePage() {
           <Reveal className="mt-12" delay={80}>
             <BrandDemo />
           </Reveal>
+        </div>
+      </section>
+
+      {/* Catalogo */}
+
+      <section id="tutto" className="scroll-mt-20 py-20 md:py-28">
+        <div className="mx-auto max-w-[1360px] px-5 sm:px-8">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-semibold uppercase tracking-wider text-primary">Tutto incluso</p>
+            <h2 className="mt-3 text-balance text-3xl font-bold tracking-tight md:text-4xl">Ogni funzione, in un colpo d’occhio</h2>
+            <p className="mt-4 text-pretty text-muted-foreground md:text-lg">Quello che trovi oggi nella piattaforma, dall’idea alla pubblicazione.</p>
+          </Reveal>
+          <div className="mt-12 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {CATALOG.map((g, i) => (
+              <Reveal key={g.title} delay={(i % 3) * 70}>
+                <div className="h-full rounded-2xl border bg-card p-6 shadow-card">
+                  <h3 className="text-lg font-bold tracking-tight">{g.title}</h3>
+                  <ul className="mt-4 space-y-2.5 text-sm">
+                    {g.items.map((t) => (
+                      <li key={t} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                        <span className="text-foreground/85">{t}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </Reveal>
+            ))}
+          </div>
         </div>
       </section>
 

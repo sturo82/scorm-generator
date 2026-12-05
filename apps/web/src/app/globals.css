@@ -345,3 +345,15 @@
 @media (prefers-reduced-motion: reduce) {
   .landing-fade { animation: none; }
 }
+
+.landing-wave {
+  animation: landing-wave 0.9s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+@keyframes landing-wave {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-wave { animation: none; }
+}

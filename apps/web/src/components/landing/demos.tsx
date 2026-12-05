@@ -625,3 +625,171 @@ export function CostDemo() {
     </div>
   );
 }
+
+/* ═══════════════════════ Podcast ═══════════════════════ */
+const HOSTS = [
+  { id: 'marta', name: 'Marta', role: 'Conduttrice', trait: 'curiosa e diretta', color: 'bg-emerald-400' },
+  { id: 'luca', name: 'Luca', role: 'Esperto', trait: 'pacato, porta esempi concreti', color: 'bg-sky-400' },
+  { id: 'giulia', name: 'Giulia', role: 'Voce critica', trait: 'scettica, fa le domande scomode', color: 'bg-amber-400' },
+  { id: 'oscar', name: 'Oscar', role: 'Ospite', trait: 'racconta casi reali', color: 'bg-fuchsia-400' },
+] as const;
+
+const PODCAST_LINES: Array<[string, string]> = [
+  ['marta', 'Oggi parliamo di un problema che conosciamo tutti: la formazione che nessuno finisce.'],
+  ['luca', 'Il punto è che i contenuti sono lunghi e arrivano tutti insieme. Una puntata da dieci minuti si ascolta in auto.'],
+  ['giulia', 'Bello, ma come faccio a sapere che sia davvero basata sui nostri documenti e non inventata?'],
+  ['luca', 'Se carichi le fonti, la puntata si basa su quelle e non inventa oltre.'],
+];
+
+type PodStep = 'copione' | 'audio' | 'feed';
+
+export function PodcastDemo() {
+  const [active, setActive] = React.useState<string[]>(['marta', 'luca']);
+  const [step, setStep] = React.useState<PodStep>('copione');
+  const [visibility, setVisibility] = React.useState<'private' | 'public'>('private');
+  const [playing, setPlaying] = React.useState(false);
+  const [line, setLine] = React.useState(0);
+
+  const hosts = HOSTS.filter((h) => active.includes(h.id));
+  const lines = PODCAST_LINES.map(([id, t], i) => {
+    const h = hosts.find((x) => x.id === id) ?? hosts[i % hosts.length];
+    return { h, t };
+  });
+
+  React.useEffect(() => {
+    if (!playing) return;
+    if (reducedMotion()) return;
+    const t = setInterval(() => setLine((l) => (l + 1) % lines.length), 2600);
+    return () => clearInterval(t);
+  }, [playing, lines.length]);
+
+  function toggle(id: string) {
+    setActive((cur) => {
+      if (cur.includes(id)) return cur.length > 1 ? cur.filter((x) => x !== id) : cur;
+      return cur.length < 4 ? [...cur, id] : cur;
+    });
+    setStep('copione');
+    setPlaying(false);
+  }
+
+  const steps: Array<[PodStep, string]> = [['copione', '1 · Copione'], ['audio', '2 · Audio'], ['feed', '3 · Feed']];
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-white/50">Partecipanti ({hosts.length}/4)</p>
+        <ul className="mt-3 space-y-2">
+          {HOSTS.map((h) => {
+            const on = active.includes(h.id);
+            return (
+              <li key={h.id}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(h.id)}
+                  className={cn(
+                    'flex w-full items-center gap-3 rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300',
+                    on ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-white/10 hover:bg-white/[0.05]',
+                  )}
+                >
+                  <span className={cn('grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold text-black', h.color, !on && 'opacity-40')}>{h.name[0]}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{h.name} <span className="font-normal text-white/50">· {h.role}</span></span>
+                    <span className="block truncate text-xs text-white/55">{h.trait}</span>
+                  </span>
+                  {on && <Check className="ml-auto size-4 shrink-0 text-emerald-300" aria-hidden />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-3 text-xs text-white/50">Da 1 a 4 partecipanti, ognuno con il suo carattere e la sua voce. Ascolti l’anteprima della voce prima di scegliere.</p>
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+        <div role="tablist" aria-label="Fasi della puntata" className="flex gap-1.5 rounded-lg bg-black/30 p-1">
+          {steps.map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={step === id}
+              onClick={() => { setStep(id); if (id !== 'audio') setPlaying(false); }}
+              className={cn('flex-1 rounded-md px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 sm:text-sm', step === id ? 'bg-emerald-400 text-black' : 'text-white/65 hover:text-white')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="landing-fade mt-4 min-h-[270px]" key={step + hosts.length}>
+          {step === 'copione' && (
+            <>
+              <p className="text-xs text-white/50">Puntata di 10 minuti · basata sulle fonti che scegli · puoi correggere ogni battuta o premere «Riscrivi il copione»</p>
+              <ul className="mt-3 space-y-2.5">
+                {lines.map(({ h, t }, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <span className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold text-black', h.color)}>{h.name[0]}</span>
+                    <p className="rounded-xl rounded-tl-sm bg-white/[0.07] px-3 py-2 text-sm leading-snug text-white/85"><span className="font-semibold text-white">{h.name}: </span>{t}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {step === 'audio' && (
+            <>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPlaying((p) => !p)}
+                  className="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-black transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  {playing ? 'Pausa' : 'Registra l’audio'}
+                </button>
+                <p className="text-xs text-white/50">Se cambi il copione l’audio risulta «da rifare»: lo rigeneri con un clic.</p>
+              </div>
+              <div className="mt-5 flex h-20 items-center gap-[3px]" aria-hidden>
+                {Array.from({ length: 56 }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={cn('w-full rounded-full bg-emerald-300/70', playing && 'landing-wave')}
+                    style={{ height: `${18 + ((i * 37) % 62)}%`, animationDelay: `${(i % 9) * 90}ms` }}
+                  />
+                ))}
+              </div>
+              <p className="mt-4 rounded-xl bg-white/[0.07] px-3 py-2 text-sm text-white/85" aria-live="polite">
+                <span className="font-semibold">{lines[line % lines.length].h.name}: </span>{lines[line % lines.length].t}
+              </p>
+            </>
+          )}
+          {step === 'feed' && (
+            <>
+              <fieldset>
+                <legend className="text-xs font-semibold uppercase tracking-wider text-white/50">Visibilità</legend>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {([['private', 'Privato', 'Solo chi ha il link'], ['public', 'Pubblico', 'Per Spotify e Apple Podcasts']] as const).map(([id, l, d]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={visibility === id}
+                      onClick={() => setVisibility(id)}
+                      className={cn('rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300', visibility === id ? 'border-emerald-400/60 bg-emerald-400/10' : 'border-white/10 hover:bg-white/[0.05]')}
+                    >
+                      <span className="block text-sm font-semibold">{l}</span>
+                      <span className="block text-xs text-white/55">{d}</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-white/50">Indirizzo del feed RSS</p>
+              <p className="mt-1.5 break-all rounded-lg bg-black/40 px-3 py-2 font-mono text-xs text-emerald-200">https://…/feed/il-tuo-podcast.xml</p>
+              <p className="mt-3 text-xs text-white/55">
+                {visibility === 'public' ? 'Incolla l’indirizzo su Spotify e Apple Podcasts: le puntate pronte compaiono da sole.' : 'Il feed funziona solo per chi lo riceve da te: ideale per la formazione interna.'}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
