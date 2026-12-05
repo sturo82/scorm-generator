@@ -581,6 +581,16 @@ export const HELP_GUIDES: HelpGuide[] = [
       },
       {
         kind: 'steps',
+        title: 'Formato Tormentone',
+        items: [
+          { text: 'Nella scheda **Copione** scegli il formato **Tormentone: problema → urlo del brand** invece del classico.', detail: 'Il classico è una voce che spiega a scene rapide; il tormentone dura 15-25 secondi.' },
+          { text: 'L’AI scrive 3 problemi di chi guarda, ognuno seguito dall’**urlo del brand** con il logo a tutto schermo e sempre più forte, poi una risposta, l’urlo finale e la chiusura con il pulsante. Poi correggi tu ogni battuta.', detail: 'Costa quanto un testo breve. Sopra i 30 secondi un tormentone perde efficacia: K Coach ti avvisa di accorciare.' },
+          { text: 'Nelle **Impostazioni** del filone puoi attivare una piccola firma **«Creato con K.Coach»** nella chiusura del video e in fondo ai testi dei post (solo se ci sta nei limiti della piattaforma).' },
+          { text: 'Dove è attivo, spunta **Immagini Premium** nell’anteprima: immagini più fotografiche e pulite, soprattutto negli sfondi degli urli. Ogni immagine Premium costa 3,5 immagini normali e vale solo per quelle ancora da fare.' },
+        ],
+      },
+      {
+        kind: 'steps',
         title: '4 · Approvare e pubblicare',
         items: [
           { text: 'Rileggi tutto e premi **Approva**. Servono il copione e il testo di tutte le piattaforme. Se modifichi copione, testi o immagini dopo, l’uscita torna in **Bozza** e va approvata di nuovo.' },
@@ -598,7 +608,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         kind: 'callout',
         tone: 'cost',
         title: 'Costi',
-        text: 'Idee, copione e testi costano come un testo breve. I video usano crediti per voce, immagini e minuti di video, per ogni formato: il preventivo sul pulsante **Genera i video** dice quanto prima di partire. La voce già fatta e le immagini già create non si pagano due volte; la scheda del brand non costa a parte. Rigenerare un’immagine costa 1 immagine.',
+        text: 'Idee, copione e testi costano come un testo breve. I video usano crediti per voce, immagini e minuti di video, per ogni formato: il preventivo sul pulsante **Genera i video** dice quanto prima di partire. La voce già fatta e le immagini già create non si pagano due volte; la scheda del brand non costa a parte. Rigenerare un’immagine costa 1 immagine (3,5 se è Premium).',
       },
       {
         kind: 'callout',
@@ -609,7 +619,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     action: { label: 'Apri i Social', href: '/social/' },
     related: ['brand', 'avatar-voci'],
-    keywords: ['reel', 'tiktok', 'instagram', 'linkedin', 'shorts', 'facebook', 'post', 'webhook', 'make', 'zapier', 'logo', 'brand', 'colori', 'idee', 'immagini', 'copertina', 'kit'],
+    keywords: ['reel', 'tiktok', 'instagram', 'linkedin', 'shorts', 'facebook', 'post', 'webhook', 'make', 'zapier', 'logo', 'brand', 'colori', 'idee', 'immagini', 'copertina', 'kit', 'tormentone', 'jingle', 'urlo', 'premium'],
   },
   {
     id: 'avatar-voci',
