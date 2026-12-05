@@ -103,6 +103,14 @@ const CATALOG: Array<{ title: string; items: string[] }> = [
   },
 ];
 
+const ECO: Array<[string, string | null, boolean]> = [
+  ['K Coach', '/landing/eco/k-coach.png', true],
+  ['K LMS', null, false],
+  ['K Manager', '/landing/eco/k-manager.png', false],
+  ['K Live', '/landing/eco/k-live.png', false],
+  ['K Dataroom', '/landing/eco/k-dataroom.png', false],
+];
+
 const STATS: Array<[string, string]> = [
   ['6', 'piattaforme social'],
   ['2', 'standard SCORM'],
@@ -479,19 +487,30 @@ export default function HomePage() {
       </section>
 
       {/* Ecosistema */}
-      <section className="border-y bg-muted/40 py-14">
-        <div className="mx-auto flex max-w-[1360px] flex-col items-center gap-6 px-5 text-center sm:px-8">
-          <p className="text-sm text-muted-foreground">K Coach fa parte dell’ecosistema Knowkube</p>
-          <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5">
-            {[
-              ['K Manager', '/landing/eco/k-manager.png'],
-              ['K Live', '/landing/eco/k-live.png'],
-              ['K Dataroom', '/landing/eco/k-dataroom.png'],
-            ].map(([n, src]) => (
-              <li key={n} className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt="" width={44} height={44} className="size-11 rounded-xl shadow-card" />
+
+      <section className="border-y bg-muted/40 py-16">
+        <div className="mx-auto flex max-w-[1360px] flex-col items-center gap-8 px-5 text-center sm:px-8">
+          <Reveal>
+            <p className="text-sm font-semibold uppercase tracking-wider text-primary">Ecosistema Knowkube</p>
+            <h2 className="mt-2 text-balance text-2xl font-bold tracking-tight md:text-3xl">K Coach è uno dei prodotti Knowkube</h2>
+          </Reveal>
+          <ul className="grid w-full max-w-4xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {ECO.map(([n, src, here]) => (
+              <li
+                key={n}
+                aria-current={here ? 'true' : undefined}
+                className={`flex flex-col items-center gap-3 rounded-2xl border bg-card p-5 shadow-card ${here ? 'ring-2 ring-primary' : ''}`}
+              >
+                {src ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={src} alt="" width={56} height={56} className="size-14 rounded-2xl" />
+                ) : (
+                  <span aria-hidden className="grid size-14 place-items-center rounded-2xl bg-slate-800 text-2xl font-black text-white">
+                    K<span className="text-emerald-400">.</span>
+                  </span>
+                )}
                 <span className="text-sm font-semibold">{n}</span>
+                {here && <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Sei qui</span>}
               </li>
             ))}
           </ul>
